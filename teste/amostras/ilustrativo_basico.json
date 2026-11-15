@@ -1,0 +1,118 @@
+{
+ "data": {
+  "metrics": [
+   {
+    "name": "step_count",
+    "units": "count",
+    "data": [
+     {
+      "date": "2026-11-13 00:00:00 -0300",
+      "qty": 8123,
+      "source": "Apple Watch Ultra 2"
+     },
+     {
+      "date": "2026-11-14 00:00:00 -0300",
+      "qty": 4210,
+      "source": "Apple Watch Ultra 2"
+     }
+    ]
+   },
+   {
+    "name": "heart_rate",
+    "units": "count/min",
+    "data": [
+     {
+      "date": "2026-11-14 08:00:00 -0300",
+      "Min": 52,
+      "Avg": 61.4,
+      "Max": 88,
+      "source": "Apple Watch Ultra 2"
+     }
+    ]
+   },
+   {
+    "name": "blood_pressure",
+    "units": "mmHg",
+    "data": [
+     {
+      "date": "2026-11-14 09:00:00 -0300",
+      "systolic": 120,
+      "diastolic": 80
+     }
+    ]
+   },
+   {
+    "name": "sleep_analysis",
+    "units": "hr",
+    "data": [
+     {
+      "date": "2026-11-14 00:00:00 -0300",
+      "totalSleep": 7.1,
+      "asleep": 0,
+      "core": 3.9,
+      "deep": 1.2,
+      "rem": 2.0,
+      "awake": 0.4,
+      "inBed": 0,
+      "sleepStart": "2026-11-13 23:41:00 -0300",
+      "sleepEnd": "2026-11-14 07:12:00 -0300",
+      "source": "Apple Watch Ultra 2"
+     }
+    ]
+   }
+  ],
+  "workouts": [
+   {
+    "id": "6F1B2C3D-0000-4000-8000-000000000001",
+    "name": "Outdoor Run",
+    "start": "2026-11-14 06:30:00 -0300",
+    "end": "2026-11-14 07:05:00 -0300",
+    "duration": 2100,
+    "location": "Outdoor",
+    "activeEnergyBurned": {
+     "qty": 412.5,
+     "units": "kcal"
+    },
+    "distance": {
+     "qty": 5.62,
+     "units": "km"
+    },
+    "heartRate": {
+     "min": {
+      "qty": 98,
+      "units": "bpm"
+     },
+     "avg": {
+      "qty": 151,
+      "units": "bpm"
+     },
+     "max": {
+      "qty": 178,
+      "units": "bpm"
+     }
+    },
+    "route": [
+     {
+      "latitude": -23.55,
+      "longitude": -46.63,
+      "altitude": 760,
+      "timestamp": "2026-11-14 06:30:05 -0300"
+     }
+    ]
+   }
+  ],
+  "ecg": [
+   {
+    "classification": "Sinus Rhythm",
+    "start": "2026-11-14 10:00:00 -0300",
+    "averageHeartRate": 64,
+    "voltageMeasurements": [
+     {
+      "date": 1763125200.0,
+      "voltage": 0.1
+     }
+    ]
+   }
+  ]
+ }
+}

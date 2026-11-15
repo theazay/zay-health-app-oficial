@@ -1,0 +1,304 @@
+{
+ "data": {
+  "metrics": [
+   {
+    "name": "heart_rate",
+    "units": "count/min",
+    "data": [
+     {
+      "date": "2026-11-13 06:58:04 -0300",
+      "Min": 61,
+      "Avg": 61,
+      "Max": 61,
+      "source": "Apple Watch Ultra 2"
+     },
+     {
+      "date": "2026-11-13 07:03:47 -0300",
+      "Min": 118,
+      "Avg": 118,
+      "Max": 118,
+      "source": "Apple Watch Ultra 2"
+     },
+     {
+      "Max": 74,
+      "date": "2026-11-13 08:45:47 -0300",
+      "Min": 74,
+      "Avg": 74
+     }
+    ]
+   },
+   {
+    "name": "step_count",
+    "units": "count",
+    "data": [
+     {
+      "qty": 1.5661734416503,
+      "date": "2026-11-13 07:03:00 -0300",
+      "source": ""
+     },
+     {
+      "qty": 0.238438236598287,
+      "date": "2026-11-13 07:03:01 -0300",
+      "source": ""
+     }
+    ]
+   },
+   {
+    "name": "sleep_analysis",
+    "units": "hr",
+    "data": [
+     {
+      "date": "2026-11-12 23:41:30 -0300",
+      "start": "2026-11-12 23:41:30 -0300",
+      "end": "2026-11-13 00:22:00 -0300",
+      "startDate": "2026-11-12 23:41:30 -0300",
+      "endDate": "2026-11-13 00:22:00 -0300",
+      "qty": 0.675,
+      "value": "Core",
+      "source": "Apple Watch Ultra 2"
+     },
+     {
+      "date": "2026-11-13 00:22:00 -0300",
+      "start": "2026-11-13 00:22:00 -0300",
+      "end": "2026-11-13 01:03:00 -0300",
+      "startDate": "2026-11-13 00:22:00 -0300",
+      "endDate": "2026-11-13 01:03:00 -0300",
+      "qty": 0.6833333333333333,
+      "value": "Deep",
+      "source": "Apple Watch Ultra 2"
+     },
+     {
+      "date": "2026-11-13 01:03:00 -0300",
+      "start": "2026-11-13 01:03:00 -0300",
+      "end": "2026-11-13 01:10:30 -0300",
+      "startDate": "2026-11-13 01:03:00 -0300",
+      "endDate": "2026-11-13 01:10:30 -0300",
+      "qty": 0.125,
+      "value": "Awake",
+      "source": "Apple Watch Ultra 2"
+     },
+     {
+      "date": "2026-11-13 01:10:30 -0300",
+      "start": "2026-11-13 01:10:30 -0300",
+      "end": "2026-11-13 01:58:00 -0300",
+      "startDate": "2026-11-13 01:10:30 -0300",
+      "endDate": "2026-11-13 01:58:00 -0300",
+      "qty": 0.7916666666666666,
+      "value": "REM",
+      "source": "Apple Watch Ultra 2"
+     }
+    ]
+   }
+  ],
+  "workouts": [
+   {
+    "id": "4F2C9A1E-7B3D-4E8A-9C61-2D5F8E0A1B11",
+    "name": "Outdoor Run",
+    "start": "2026-11-13 07:02:11 -0300",
+    "end": "2026-11-13 07:38:41 -0300",
+    "duration": 2132.481709957123,
+    "source": {
+     "name": "Apple Watch Ultra 2",
+     "identifier": "com.apple.health.9B1D7C42-3E6A-4F0B-8C21-5A7E9D0F1C33"
+    },
+    "location": "Outdoor",
+    "isIndoor": false,
+    "activeEnergyBurned": {
+     "qty": 412.6,
+     "units": "kcal"
+    },
+    "totalEnergy": {
+     "qty": 468.9,
+     "units": "kcal"
+    },
+    "intensity": {
+     "qty": 10.2,
+     "units": "kcal/hr·kg"
+    },
+    "distance": {
+     "qty": 5.21,
+     "units": "km"
+    },
+    "speed": {
+     "qty": 8.795,
+     "units": "km/hr"
+    },
+    "avgSpeed": {
+     "qty": 8.41,
+     "units": "km"
+    },
+    "maxSpeed": {
+     "qty": 12.6,
+     "units": "km"
+    },
+    "elevationUp": {
+     "qty": 38.4,
+     "units": "m"
+    },
+    "elevationDown": {
+     "qty": 36.9,
+     "units": "m"
+    },
+    "temperature": {
+     "qty": 21.5,
+     "units": "degC"
+    },
+    "humidity": {
+     "qty": 78,
+     "units": "%"
+    },
+    "stepCadence": {
+     "qty": 162,
+     "units": "count/min"
+    },
+    "flightsClimbed": {
+     "qty": 4,
+     "units": "count"
+    },
+    "heartRate": {
+     "min": {
+      "qty": 96,
+      "units": "count/min"
+     },
+     "avg": {
+      "qty": 151.4,
+      "units": "count/min"
+     },
+     "max": {
+      "qty": 174,
+      "units": "count/min"
+     }
+    },
+    "avgHeartRate": {
+     "qty": 151.4,
+     "units": "count/min"
+    },
+    "maxHeartRate": {
+     "qty": 174,
+     "units": "count/min"
+    },
+    "heartRateData": [
+     {
+      "date": "2026-11-13 07:02:11 -0300",
+      "Min": 96,
+      "Avg": 104.5,
+      "Max": 113,
+      "units": "count/min",
+      "source": "Apple Watch Ultra 2"
+     },
+     {
+      "date": "2026-11-13 07:03:00 -0300",
+      "Min": 115,
+      "Avg": 120.55882352941177,
+      "Max": 122.99999999999999,
+      "units": "count/min",
+      "source": "Apple Watch Ultra 2"
+     },
+     {
+      "date": "2026-11-13 07:04:00 -0300",
+      "Min": 124,
+      "Avg": 131.2,
+      "Max": 138,
+      "units": "count/min",
+      "source": "Apple Watch Ultra 2"
+     }
+    ],
+    "heartRateRecovery": [
+     {
+      "date": "2026-11-13 07:38:43 -0300",
+      "Min": 168,
+      "Avg": 168,
+      "Max": 168,
+      "units": "count/min",
+      "source": "Apple Watch Ultra 2"
+     },
+     {
+      "date": "2026-11-13 07:38:48 -0300",
+      "Min": 165,
+      "Avg": 165,
+      "Max": 165,
+      "units": "count/min",
+      "source": "Apple Watch Ultra 2"
+     },
+     {
+      "date": "2026-11-13 07:38:53 -0300",
+      "Min": 161,
+      "Avg": 161,
+      "Max": 161,
+      "units": "count/min",
+      "source": "Apple Watch Ultra 2"
+     }
+    ],
+    "activeEnergy": [
+     {
+      "date": "2026-11-13 07:02:00 -0300",
+      "qty": 9.8,
+      "units": "kcal",
+      "source": ""
+     },
+     {
+      "date": "2026-11-13 07:03:00 -0300",
+      "qty": 12.4,
+      "units": "kcal",
+      "source": ""
+     }
+    ],
+    "stepCount": [
+     {
+      "date": "2026-11-13 07:02:00 -0300",
+      "qty": 131,
+      "units": "count",
+      "source": ""
+     },
+     {
+      "date": "2026-11-13 07:03:00 -0300",
+      "qty": 158,
+      "units": "count",
+      "source": ""
+     }
+    ],
+    "effortScore": {
+     "qty": 7,
+     "units": "appleEffortScore"
+    },
+    "route": [
+     {
+      "latitude": -23.587412,
+      "longitude": -46.657631,
+      "altitude": 761.42,
+      "horizontalAccuracy": 4.8,
+      "verticalAccuracy": 3.9,
+      "timestamp": "2026-11-13 07:02:12 -0300",
+      "speed": 0.53,
+      "speedAccuracy": 2.33
+     },
+     {
+      "latitude": -23.587398,
+      "longitude": -46.657609,
+      "altitude": 761.51,
+      "course": 52.7,
+      "courseAccuracy": 18.4,
+      "horizontalAccuracy": 4.1,
+      "verticalAccuracy": 3.6,
+      "timestamp": "2026-11-13 07:02:13 -0300",
+      "speed": 2.21,
+      "speedAccuracy": 0.61
+     },
+     {
+      "latitude": -23.587381,
+      "longitude": -46.657583,
+      "altitude": 761.63,
+      "course": 54.1,
+      "courseAccuracy": 11.2,
+      "horizontalAccuracy": 3.9,
+      "verticalAccuracy": 3.5,
+      "timestamp": "2026-11-13 07:02:14 -0300",
+      "speed": 2.43,
+      "speedAccuracy": 0.52
+     }
+    ],
+    "metadata": {}
+   }
+  ]
+ }
+}

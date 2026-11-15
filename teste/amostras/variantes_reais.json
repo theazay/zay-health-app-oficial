@@ -1,0 +1,55 @@
+{
+ "_comentario": "Formas REAIS que fogem do exemplo da documentação (docs/formato-hae.md): FC sem 'source' (10.0.4/iOS 27), fonte vazia em métrica somada, fonte com apóstrofo curvo e lista fora de ordem, data em 12 horas com U+202F, sono resumido sem totalSleep, trecho de sono com date null, treino com activities e FC em bpm, alerta de FC com source objeto e epoch.",
+ "data": {
+  "metrics": [
+   {"name": "heart_rate", "units": "count/min", "data": [
+    {"Max": 74, "date": "2026-11-14 08:45:47 -0300", "Min": 74, "Avg": 74},
+    {"Max": 81, "date": "2026-11-14 08:46:52 -0300", "Min": 81, "Avg": 81}
+   ]},
+   {"name": "step_count", "units": "count", "data": [
+    {"date": "2026-11-14 08:00:00 -0300", "qty": 412, "source": ""},
+    {"date": "2026-11-14 09:00:00 -0300", "qty": 1033.5, "source": "iPhone (64)|Ana’s Apple Watch"}
+   ]},
+   {"name": "resting_heart_rate", "units": "count/min", "data": [
+    {"date": "2026-11-14 7:57:00 am -0300", "qty": 52}
+   ]},
+   {"name": "sleep_analysis", "units": "hr", "data": [
+    {"date": "2026-11-14 05:30:30 -0300", "asleep": 0, "core": 4.1, "deep": 1.05, "rem": 1.7,
+     "awake": 0.35, "inBed": 0, "sleepStart": "2026-11-13 23:20:30 -0300",
+     "sleepEnd": "2026-11-14 06:32:30 -0300", "inBedStart": "2026-11-13 23:20:30 -0300",
+     "inBedEnd": "2026-11-14 06:32:30 -0300", "source": "Ana’s Apple Watch"}
+   ]},
+   {"name": "apple_stand_hour", "units": "count", "data": [
+    {"date": "2026-11-14 10:00:00 -0300", "qty": 1, "source": ""}
+   ]},
+   {"name": "handwashing", "units": "s", "data": [
+    {"date": "2026-11-14 12:01:00 -0300", "start": "2026-11-14 12:01:00 -0300",
+     "end": "2026-11-14 12:01:24 -0300", "qty": 24, "value": "Completed", "source": "Ana’s Apple Watch"}
+   ]}
+  ],
+  "workouts": [
+   {"id": "A1B2C3D4-0000-4000-8000-00000000AAAA", "name": "Caminhada ao Ar Livre",
+    "start": "2026-11-14 17:02:11 -0300", "end": "2026-11-14 17:40:02 -0300", "duration": 2231.4,
+    "location": "Ar livre", "isIndoor": false,
+    "activeEnergyBurned": {"qty": 802.3, "units": "kJ"},
+    "distance": {"qty": 3.41, "units": "km"},
+    "heartRate": {"min": {"qty": 88, "units": "bpm"}, "avg": {"qty": 112, "units": "bpm"},
+                  "max": {"qty": 131, "units": "bpm"}},
+    "heartRateData": [{"date": "2026-11-14 17:02:11 -0300", "Min": 88, "Avg": 95, "Max": 101, "units": "bpm"}],
+    "stepCount": [{"date": "2026-11-14 17:03:00 -0300", "qty": 96, "units": "count"}],
+    "activities": [{"id": "x", "index": 0, "activityType": "walking", "activityTypeCode": 52,
+                    "start": "2026-11-14 17:02:11 -0300", "end": "2026-11-14 17:40:02 -0300"}],
+    "metadata": {},
+    "route": [
+     {"latitude": -23.5612, "longitude": -46.6559, "altitude": 781.2, "timestamp": "2026-11-14 17:02:12 -0300", "speed": 1.3},
+     {"latitude": -23.5614, "longitude": -46.6561, "altitude": 781.5, "timestamp": "2026-11-14 17:02:13 -0300", "speed": 1.4}
+    ]}
+  ],
+  "heartRateNotifications": [
+   {"heartNotification": "low_heart_rate_notification", "start": "2026-11-14 03:10:00 -0300",
+    "end": "2026-11-14 03:20:00 -0300", "threshold": 40,
+    "source": {"name": "Ana’s Apple Watch", "identifier": "com.apple.health.0F5C0000-AAAA-4BBB-8CCC-000000000001"},
+    "heartRateData": [{"qty": 39, "units": "count/min", "start": 1763100600.0123, "end": 1763100600.0123}]}
+  ]
+ }
+}

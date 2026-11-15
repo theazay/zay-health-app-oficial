@@ -1,0 +1,17 @@
+# dados de saúde e o token NUNCA entram no repositório
+/dados/
+/backups/
+health-config.json
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.db.bak-*
+
+# ambiente
+*.log
+__pycache__/
+*.pyc
+.pytest_cache/
+.vscode/
+.idea/

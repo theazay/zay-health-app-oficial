@@ -1,0 +1,106 @@
+{
+ "data": {
+  "metrics": [
+   {
+    "name": "step_count",
+    "units": "count",
+    "data": [
+     {
+      "qty": 11873,
+      "date": "2026-11-13 00:00:00 -0300",
+      "source": "Apple Watch Ultra 2|iPhone"
+     },
+     {
+      "qty": 2140,
+      "date": "2026-11-14 00:00:00 -0300",
+      "source": "Apple Watch Ultra 2|iPhone"
+     }
+    ]
+   },
+   {
+    "name": "active_energy",
+    "units": "kcal",
+    "data": [
+     {
+      "qty": 742.31,
+      "date": "2026-11-13 00:00:00 -0300",
+      "source": "Apple Watch Ultra 2"
+     },
+     {
+      "qty": 96.4,
+      "date": "2026-11-14 00:00:00 -0300",
+      "source": "Apple Watch Ultra 2"
+     }
+    ]
+   },
+   {
+    "name": "heart_rate",
+    "units": "count/min",
+    "data": [
+     {
+      "date": "2026-11-13 00:00:00 -0300",
+      "Min": 47,
+      "Avg": 71.84211,
+      "Max": 164,
+      "source": "Apple Watch Ultra 2"
+     },
+     {
+      "date": "2026-11-14 00:00:00 -0300",
+      "Min": 49,
+      "Avg": 58.30769,
+      "Max": 92,
+      "source": "Apple Watch Ultra 2"
+     }
+    ]
+   },
+   {
+    "name": "resting_heart_rate",
+    "units": "count/min",
+    "data": [
+     {
+      "qty": 52,
+      "date": "2026-11-13 00:00:00 -0300",
+      "source": "Apple Watch Ultra 2"
+     }
+    ]
+   },
+   {
+    "name": "heart_rate_variability",
+    "units": "ms",
+    "data": [
+     {
+      "qty": 48.6,
+      "date": "2026-11-13 00:00:00 -0300",
+      "source": "Apple Watch Ultra 2"
+     },
+     {
+      "qty": 55.1,
+      "date": "2026-11-14 00:00:00 -0300",
+      "source": "Apple Watch Ultra 2"
+     }
+    ]
+   },
+   {
+    "name": "sleep_analysis",
+    "units": "hr",
+    "data": [
+     {
+      "date": "2026-11-14 00:00:00 -0300",
+      "totalSleep": 6.35,
+      "asleep": 0,
+      "core": 3.9,
+      "deep": 0.85,
+      "rem": 1.6,
+      "sleepStart": "2026-11-13 23:41:30 -0300",
+      "sleepEnd": "2026-11-14 06:47:00 -0300",
+      "inBed": 0,
+      "inBedStart": "2026-11-13 23:41:30 -0300",
+      "inBedEnd": "2026-11-14 06:47:00 -0300",
+      "awake": 0.4,
+      "source": "Apple Watch Ultra 2"
+     }
+    ]
+   }
+  ]
+ }
+}

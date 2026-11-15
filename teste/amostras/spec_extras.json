@@ -1,0 +1,124 @@
+{
+ "data": {
+  "stateOfMind": [
+   {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "start": "2026-11-13T22:40:12Z",
+    "end": "2026-11-13T22:40:12Z",
+    "kind": "momentary_emotion",
+    "labels": [
+     "calm",
+     "confident"
+    ],
+    "associations": [
+     "work",
+     "fitness"
+    ],
+    "valence": 0.42,
+    "valenceClassification": "slightly_pleasant"
+   },
+   {
+    "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    "start": "2026-11-14T01:05:33Z",
+    "end": "2026-11-14T01:05:33Z",
+    "kind": "daily_mood",
+    "labels": [],
+    "associations": [],
+    "valence": 0,
+    "valenceClassification": "neutral"
+   }
+  ],
+  "ecg": [
+   {
+    "start": "2026-11-13 09:15:02 -0300",
+    "end": "2026-11-13 09:15:32 -0300",
+    "classification": "Sinus Rhythm",
+    "averageHeartRate": 64,
+    "numberOfVoltageMeasurements": 15379,
+    "voltageMeasurements": [
+     {
+      "date": 1794572102.862702,
+      "voltage": -10.53,
+      "units": "mcV"
+     },
+     {
+      "date": 1794572102.864653,
+      "voltage": -8.96,
+      "units": "mcV"
+     },
+     {
+      "date": 1794572102.866604,
+      "voltage": -7.15,
+      "units": "mcV"
+     },
+     {
+      "date": 1794572102.868555,
+      "voltage": 23.084741592407227,
+      "units": "mcV"
+     }
+    ],
+    "samplingFrequency": 512.6171875,
+    "source": "ECG"
+   }
+  ],
+  "heartRateNotifications": [
+   {
+    "heartNotification": "high_heart_rate_notification",
+    "start": "2026-11-13 15:20:10 -0300",
+    "end": "2026-11-13 15:30:10 -0300",
+    "threshold": 120,
+    "source": {
+     "name": "Apple Watch Ultra 2",
+     "identifier": "com.apple.health.9B1D7C42-3E6A-4F0B-8C21-5A7E9D0F1C33"
+    },
+    "heartRateData": [
+     {
+      "qty": 124,
+      "units": "count/min",
+      "start": 1794594065.780546,
+      "end": 1794594065.780546
+     },
+     {
+      "qty": 127,
+      "units": "count/min",
+      "start": 1794594220.781977,
+      "end": 1794594220.781977
+     },
+     {
+      "qty": 122,
+      "units": "count/min",
+      "start": 1794594435.783012,
+      "end": 1794594435.783012
+     }
+    ]
+   }
+  ],
+  "medications": [
+   {
+    "displayText": "Vitamin D3",
+    "nickname": "",
+    "start": "2026-11-13 08:12:00 -0300",
+    "end": "2026-11-13 08:12:00 -0300",
+    "scheduledDate": "2026-11-13 08:00:00 -0300",
+    "status": "Taken",
+    "isArchived": false,
+    "dosage": 1,
+    "scheduledDosage": 1,
+    "units": "count",
+    "codings": []
+   },
+   {
+    "displayText": "Vitamin D3",
+    "nickname": "",
+    "start": "2026-11-12 08:00:00 -0300",
+    "end": "2026-11-12 08:00:00 -0300",
+    "scheduledDate": "2026-11-12 08:00:00 -0300",
+    "status": "Not Interacted",
+    "isArchived": false,
+    "scheduledDosage": 1,
+    "units": "count",
+    "codings": []
+   }
+  ]
+ }
+}
