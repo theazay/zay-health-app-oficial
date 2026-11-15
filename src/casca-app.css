@@ -1,0 +1,22 @@
+/* A casca de fora da interface (abrindo, receptor fora do ar, sem dados, erro de desenho):
+   o vazio e a luz do tema padrão (Monarca), sem depender do CSS da interface. */
+html, body { margin: 0; background: #04060a; }
+.fora {
+  min-height: 100vh; display: grid; place-items: center; padding: 24px; box-sizing: border-box;
+  color: #e9eff4; font: 15px/1.5 'Inter Tight', system-ui, sans-serif;
+}
+.fora-caixa { max-width: 520px; text-align: center; }
+.fora-caixa .marca-zay { color: #b99cff; }
+.fora-marca { margin: 6px 0 18px; font: 600 12px/1 'Rajdhani', system-ui, sans-serif; letter-spacing: .24em; color: #b99cff; }
+.fora-marca span { color: #7f8e9d; }
+.fora h1 { margin: 0 0 8px; font: 600 22px/1.25 'Rajdhani', system-ui, sans-serif; letter-spacing: .02em; }
+.fora p { margin: 0 0 16px; color: #aab7c4; }
+.fora-erro {
+  text-align: left; white-space: pre-wrap; font: 12px/1.45 'JetBrains Mono', monospace; color: #ff9aa8;
+  background: #0a0e15; border: 1px solid #1b2230; border-radius: 8px; padding: 10px 12px; margin: 0 0 16px;
+}
+.fora-bt {
+  display: inline-block; cursor: pointer; text-decoration: none; color: #04060a; background: #b99cff;
+  border: 0; border-radius: 8px; padding: 9px 16px; font: 600 14px/1 'Inter Tight', system-ui, sans-serif;
+}
+.fora-bt:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

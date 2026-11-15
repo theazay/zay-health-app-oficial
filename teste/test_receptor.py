@@ -500,6 +500,9 @@ class BaseHTTP(unittest.TestCase):
 
     def setUp(self):
         self.pasta = Path(tempfile.mkdtemp())
+        # sem build da interface: "/" é o painel (test_app.py monta um dist/ de mentira)
+        self._pasta_app = servidor.PASTA_APP
+        servidor.PASTA_APP = self.pasta / "sem-app"
         self.ctx = servidor.Contexto(self.pasta, {"token": TOKEN, "limite_mb": self.LIMITE_MB,
                                                   "receptor_na_rede": True, "porta": 1})
         self.srv = servidor.ServidorHTTP(("127.0.0.1", 0), servidor.Servidor, self.ctx)
@@ -511,6 +514,7 @@ class BaseHTTP(unittest.TestCase):
         self.ctx.aguardar()
         self.srv.shutdown()
         self.srv.server_close()
+        servidor.PASTA_APP = self._pasta_app
         shutil.rmtree(self.pasta, ignore_errors=True)
 
     def _req(self, caminho, corpo=None, cabecalhos=None, metodo=None):

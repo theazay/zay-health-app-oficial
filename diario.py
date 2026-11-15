@@ -1,0 +1,276 @@
+# -*- coding: utf-8 -*-
+"""
+O DIÁRIO de alimentação e água (1.1, 15/11/2026): o que o dono lança à mão no app.
+
+Mora num banco PRÓPRIO, <casa>/dados/diario.db — nunca no saude.db: aquele é derivado
+dos brutos e o `reprocessar` o reconstrói do zero; o diário é a verdade digitada pelo
+dono e não tem bruto de onde voltar.
+
+  refeicoes  um lançamento por refeição: hora, tipo, o que comeu (texto livre), porção
+             (leve/normal/pesado), qualidade (1–5) e, se o dono detalhar, os ITENS com
+             gramas e os números (kcal, proteína, carboidrato, gordura) já calculados na tela
+  agua       um lançamento por copo/garrafa (ml)
+  alimentos  alimentos do próprio dono (por 100 g), além da tabela embutida na interface
+  ajustes    as metas (água pelo peso/treino ou fixa, kcal opcional)
+
+Tudo validado campo a campo aqui; a tela só manda. Só biblioteca padrão.
+"""
+import json
+import math
+import re
+import secrets
+import sqlite3
+import threading
+from datetime import datetime
+from pathlib import Path
+
+TIPOS = ("cafe", "almoco", "lanche", "jantar", "ceia", "outro")
+PORCOES = ("leve", "normal", "pesado")
+METAS_PADRAO = {
+    "aguaModo": "peso",          # 'peso' (ml por kg + treino) | 'fixa'
+    "aguaMlKg": 35,              # ml por kg de peso
+    "aguaFixaMl": 3000,
+    "pesoKg": None,              # None = o último peso do app Saúde
+    "extraTreinoMl": 500,        # a cada 30 min de exercício (anel verde)
+    "kcalMeta": None,            # None = sem meta de calorias
+}
+_LIMITES_METAS = {"aguaMlKg": (20, 60), "aguaFixaMl": (500, 8000), "pesoKg": (30, 300),
+                  "extraTreinoMl": (0, 1500), "kcalMeta": (800, 6000)}
+_RE_DIA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_RE_HORA = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+_RE_ID = re.compile(r"^[a-z0-9]{1,32}$")
+_CONTROLE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+_trava = threading.Lock()
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS refeicoes (
+    id TEXT PRIMARY KEY, dia TEXT NOT NULL, hora TEXT NOT NULL, tipo TEXT NOT NULL,
+    descricao TEXT NOT NULL DEFAULT '', porcao TEXT, qualidade INTEGER,
+    itens TEXT NOT NULL DEFAULT '[]', criado_em TEXT, atualizado_em TEXT);
+CREATE INDEX IF NOT EXISTS refeicoes_dia ON refeicoes(dia);
+CREATE TABLE IF NOT EXISTS agua (
+    id TEXT PRIMARY KEY, dia TEXT NOT NULL, hora TEXT NOT NULL, ml INTEGER NOT NULL,
+    criado_em TEXT);
+CREATE INDEX IF NOT EXISTS agua_dia ON agua(dia);
+CREATE TABLE IF NOT EXISTS alimentos (
+    id TEXT PRIMARY KEY, nome TEXT NOT NULL, kcal REAL NOT NULL, prot REAL NOT NULL,
+    carb REAL NOT NULL, gord REAL NOT NULL, porcoes TEXT NOT NULL DEFAULT '[]', criado_em TEXT);
+CREATE TABLE IF NOT EXISTS ajustes (chave TEXT PRIMARY KEY, valor TEXT NOT NULL);
+"""
+
+
+def _arquivo(pasta_dados):
+    return Path(pasta_dados) / "diario.db"
+
+
+def _conectar(pasta_dados):
+    con = sqlite3.connect(str(_arquivo(pasta_dados)), timeout=10)
+    con.row_factory = sqlite3.Row
+    con.executescript(_SCHEMA)
+    return con
+
+
+def _agora():
+    return datetime.now().isoformat(timespec="seconds")
+
+
+# ------------------------------------------------------------- validação ---
+
+def _texto(v, nome, maximo):
+    if v is None:
+        return ""
+    if not isinstance(v, str):
+        raise ValueError(f"{nome} deve ser texto")
+    v = _CONTROLE.sub("", v).strip()
+    if len(v) > maximo:
+        raise ValueError(f"{nome} passa de {maximo} caracteres")
+    return v
+
+
+def _numero(v, nome, minimo, maximo, inteiro=False):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        raise ValueError(f"{nome} deve ser número")
+    if v < minimo or v > maximo:
+        raise ValueError(f"{nome} fora da faixa ({minimo}–{maximo})")
+    return int(round(v)) if inteiro else round(float(v), 2)
+
+
+def _dia_hora(o):
+    dia, hora = o.get("dia"), o.get("hora")
+    if not (isinstance(dia, str) and _RE_DIA.match(dia)):
+        raise ValueError("dia inválido (AAAA-MM-DD)")
+    if not (isinstance(hora, str) and _RE_HORA.match(hora)):
+        raise ValueError("hora inválida (HH:MM)")
+    return dia, hora
+
+
+def _id(o):
+    i = o.get("id")
+    if i is None or i == "":
+        return secrets.token_hex(8)
+    if not (isinstance(i, str) and _RE_ID.match(i)):
+        raise ValueError("id inválido")
+    return i
+
+
+def validar_refeicao(o):
+    if not isinstance(o, dict):
+        raise ValueError("refeição deve ser um objeto")
+    dia, hora = _dia_hora(o)
+    tipo = o.get("tipo")
+    if tipo not in TIPOS:
+        raise ValueError("tipo de refeição inválido")
+    porcao = o.get("porcao")
+    if porcao is not None and porcao not in PORCOES:
+        raise ValueError("porção inválida (leve, normal ou pesado)")
+    qualidade = o.get("qualidade")
+    if qualidade is not None:
+        qualidade = _numero(qualidade, "qualidade", 1, 5, inteiro=True)
+    itens_in = o.get("itens") or []
+    if not isinstance(itens_in, list) or len(itens_in) > 40:
+        raise ValueError("itens: no máximo 40 alimentos por refeição")
+    itens = []
+    for it in itens_in:
+        if not isinstance(it, dict):
+            raise ValueError("item inválido")
+        nome = _texto(it.get("nome"), "nome do alimento", 80)
+        if not nome:
+            raise ValueError("item sem nome")
+        item = {"nome": nome, "gramas": _numero(it.get("gramas"), "gramas", 0.1, 5000)}
+        for k in ("kcal", "prot", "carb", "gord"):
+            item[k] = _numero(it.get(k, 0), k, 0, 20000)
+        ref = it.get("alimento")
+        if ref is not None:
+            if not (isinstance(ref, str) and re.fullmatch(r"[a-z0-9-]{1,40}", ref)):
+                raise ValueError("referência de alimento inválida")
+            item["alimento"] = ref
+        itens.append(item)
+    descricao = _texto(o.get("descricao"), "descrição", 300)
+    if not descricao and not itens:
+        raise ValueError("diga o que comeu (ou detalhe os alimentos)")
+    return {"id": _id(o), "dia": dia, "hora": hora, "tipo": tipo, "descricao": descricao,
+            "porcao": porcao, "qualidade": qualidade, "itens": itens}
+
+
+def validar_agua(o):
+    if not isinstance(o, dict):
+        raise ValueError("água deve ser um objeto")
+    dia, hora = _dia_hora(o)
+    return {"id": _id(o), "dia": dia, "hora": hora, "ml": _numero(o.get("ml"), "ml", 10, 3000, inteiro=True)}
+
+
+def validar_alimento(o):
+    if not isinstance(o, dict):
+        raise ValueError("alimento deve ser um objeto")
+    nome = _texto(o.get("nome"), "nome", 80)
+    if not nome:
+        raise ValueError("alimento sem nome")
+    a = {"id": _id(o), "nome": nome}
+    for k in ("kcal", "prot", "carb", "gord"):
+        a[k] = _numero(o.get(k, 0), f"{k} por 100 g", 0, 1000)
+    porcoes = []
+    for p in (o.get("porcoes") or [])[:6]:
+        if not isinstance(p, dict):
+            raise ValueError("porção inválida")
+        rot = _texto(p.get("rotulo"), "nome da porção", 40)
+        if rot:
+            porcoes.append({"rotulo": rot, "gramas": _numero(p.get("gramas"), "gramas da porção", 1, 2000)})
+    a["porcoes"] = porcoes
+    return a
+
+
+def validar_metas(o):
+    if not isinstance(o, dict):
+        raise ValueError("metas deve ser um objeto")
+    m = dict(METAS_PADRAO)
+    for k, v in o.items():
+        if k not in METAS_PADRAO:
+            continue                            # campo desconhecido: ignorado
+        if k == "aguaModo":
+            if v not in ("peso", "fixa"):
+                raise ValueError("aguaModo deve ser 'peso' ou 'fixa'")
+            m[k] = v
+        elif v is None and k in ("pesoKg", "kcalMeta"):
+            m[k] = None
+        else:
+            lo, hi = _LIMITES_METAS[k]
+            m[k] = _numero(v, k, lo, hi, inteiro=k != "pesoKg")
+    return m
+
+
+# ------------------------------------------------------------ leitura ------
+
+def ler(pasta_dados):
+    """O diário inteiro (anos de lançamentos cabem com folga)."""
+    con = _conectar(pasta_dados)
+    try:
+        refeicoes = []
+        for r in con.execute("SELECT * FROM refeicoes ORDER BY dia, hora, criado_em"):
+            d = dict(r)
+            d["itens"] = json.loads(d["itens"] or "[]")
+            refeicoes.append(d)
+        agua = [dict(r) for r in con.execute("SELECT id, dia, hora, ml FROM agua ORDER BY dia, hora, criado_em")]
+        alimentos = []
+        for r in con.execute("SELECT id, nome, kcal, prot, carb, gord, porcoes FROM alimentos ORDER BY nome"):
+            d = dict(r)
+            d["porcoes"] = json.loads(d["porcoes"] or "[]")
+            alimentos.append(d)
+        metas = dict(METAS_PADRAO)
+        linha = con.execute("SELECT valor FROM ajustes WHERE chave = 'metas'").fetchone()
+        if linha:
+            try:
+                metas = validar_metas(json.loads(linha["valor"]))
+            except ValueError:
+                pass
+        return {"refeicoes": refeicoes, "agua": agua, "alimentos": alimentos, "metas": metas}
+    finally:
+        con.close()
+
+
+# ------------------------------------------------------------ gravação -----
+
+ACOES = ("refeicao", "apagar-refeicao", "agua", "apagar-agua", "alimento", "apagar-alimento", "metas")
+
+
+def agir(pasta_dados, acao, dados):
+    """Uma gravação da tela. Devolve o diário inteiro depois dela."""
+    if acao not in ACOES:
+        raise ValueError("ação desconhecida")
+    with _trava:
+        con = _conectar(pasta_dados)
+        try:
+            agora = _agora()
+            if acao == "refeicao":
+                r = validar_refeicao(dados)
+                con.execute(
+                    "INSERT INTO refeicoes (id, dia, hora, tipo, descricao, porcao, qualidade, itens,"
+                    " criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?)"
+                    " ON CONFLICT(id) DO UPDATE SET dia=excluded.dia, hora=excluded.hora,"
+                    " tipo=excluded.tipo, descricao=excluded.descricao, porcao=excluded.porcao,"
+                    " qualidade=excluded.qualidade, itens=excluded.itens, atualizado_em=excluded.atualizado_em",
+                    (r["id"], r["dia"], r["hora"], r["tipo"], r["descricao"], r["porcao"], r["qualidade"],
+                     json.dumps(r["itens"], ensure_ascii=False), agora, agora))
+            elif acao == "agua":
+                a = validar_agua(dados)
+                con.execute("INSERT OR REPLACE INTO agua (id, dia, hora, ml, criado_em) VALUES (?,?,?,?,?)",
+                            (a["id"], a["dia"], a["hora"], a["ml"], agora))
+            elif acao == "alimento":
+                a = validar_alimento(dados)
+                con.execute("INSERT OR REPLACE INTO alimentos (id, nome, kcal, prot, carb, gord, porcoes,"
+                            " criado_em) VALUES (?,?,?,?,?,?,?,?)",
+                            (a["id"], a["nome"], a["kcal"], a["prot"], a["carb"], a["gord"],
+                             json.dumps(a["porcoes"], ensure_ascii=False), agora))
+            elif acao == "metas":
+                con.execute("INSERT OR REPLACE INTO ajustes (chave, valor) VALUES ('metas', ?)",
+                            (json.dumps(validar_metas(dados)),))
+            else:
+                tabela = {"apagar-refeicao": "refeicoes", "apagar-agua": "agua",
+                          "apagar-alimento": "alimentos"}[acao]
+                i = (dados or {}).get("id") if isinstance(dados, dict) else None
+                if not (isinstance(i, str) and _RE_ID.match(i)):
+                    raise ValueError("id inválido")
+                con.execute(f"DELETE FROM {tabela} WHERE id = ?", (i,))   # tabela de lista fechada
+            con.commit()
+        finally:
+            con.close()
+    return ler(pasta_dados)

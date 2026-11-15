@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Zay Health — receptor local do Health Auto Export (fase de prova)
+Zay Health — receptor local do Health Auto Export + a interface (build em dist/)
 
 O Apple Watch não tem API na nuvem: os dados vivem no HealthKit do iPhone. O
 app "Health Auto Export" (plano Premium) lê o HealthKit e faz POST de um JSON
@@ -27,7 +27,7 @@ Segurança (dados de saúde nunca saem desta máquina):
 - Encerrar o servidor é POST com o token (link de site nenhum derruba o receptor).
 
 Uso:
-  python servidor.py               sobe o receptor e abre o painel
+  python servidor.py               sobe o receptor e abre o app
   python servidor.py --silencioso  sobe sem abrir o navegador
   python servidor.py reprocessar   reconstrói o saude.db a partir dos brutos
 """
@@ -56,16 +56,35 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import banco_saude
+import diario
 import ingestao
+import ia
+import inicio
+import marcas
 import painel
+import retrato
 import trava
 import vinculo
 
-VERSAO_APP = "0.3"
+VERSAO_APP = "1.1"
 APP_ID = "zay-health"
 
 ROTAS_RECEPTOR = ("/hae", "/api/receber/hae")
 ROTA_PAREAR = "/parear"
+ROTAS_IA_POST = ("/api/ia/ligar", "/api/ia/selecao", "/api/ia/modelo", "/api/ia/chave",
+                 "/api/ia/explicar", "/api/ia/diario")
+LIMITE_IA = 64 * 1024                  # o resumo do dia cabe com folga
+# a interface (React, build em dist/): servida só a este PC, como o painel
+ROTAS_APP_POST = ("/api/marcas", "/api/inicio", "/api/diario")
+LIMITE_APP = 512 * 1024                # marcas do alerta: milhares de dias cabem
+PASTA_APP = Path(__file__).resolve().parent / "dist"
+_RE_ARQUIVO_APP = re.compile(r"^/assets/[A-Za-z0-9._-]+$")
+_TIPOS_APP = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+              ".woff2": "font/woff2", ".woff": "font/woff", ".svg": "image/svg+xml",
+              ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json"}
+_CSP_APP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "font-src 'self' data:; img-src 'self' data:; connect-src 'self'; "
+            "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 CONFIG_PADRAO = {
     "porta": 8810,
@@ -359,6 +378,36 @@ class Contexto:
         self._trabalhador = None
         self.pasta_recebidos.mkdir(parents=True, exist_ok=True)
         banco_saude.conectar(self.arq_banco).close()
+        ia.configurar(self.pasta_dados)         # ia.json (escolhas da tela; nada de chave)
+        self._trava_retrato = threading.Lock()
+        self._retrato = (None, b"")             # (marca dos dados, JSON pronto)
+
+    # ---------------------------------------------------- a interface ---
+
+    def marca_dados(self):
+        """Muda quando chega envio novo, quando a fila termina de traduzir ou depois de
+        uma importação. A tela pergunta isto a cada meio minuto (é barato)."""
+        con = banco_saude.conectar(self.arq_banco)
+        try:
+            n, ultimo, pend, quando = con.execute(
+                "SELECT COUNT(*), COALESCE(MAX(id), 0),"
+                " COALESCE(SUM(status = 'pendente'), 0), MAX(recebido_em)"
+                " FROM recebimentos").fetchone()
+        finally:
+            con.close()
+        return {"marca": f"{n}.{ultimo}.{pend}", "ultimoEnvio": quando, "naFila": pend}
+
+    def retrato_json(self):
+        """O retrato (retrato.montar) em JSON, refeito só quando a marca muda (~3 s)."""
+        with self._trava_retrato:
+            marca = self.marca_dados()["marca"]
+            if self._retrato[0] != marca:
+                obj = retrato.montar(self.arq_banco)
+                obj["marca"] = marca
+                corpo = json.dumps(_finitos(obj), ensure_ascii=False, allow_nan=False,
+                                   separators=(",", ":")).encode("utf-8")
+                self._retrato = (marca, corpo)
+            return self._retrato[1]
 
     # ---------------------------------------------------------- segurança ---
 
@@ -687,11 +736,12 @@ class Servidor(BaseHTTPRequestHandler):
         self._faltam = None       # bytes do corpo ainda não lidos (None = não sei / nada lido)
         return super().parse_request()
 
-    def _responder(self, codigo, corpo, tipo="application/json; charset=utf-8", extra=None):
+    def _responder(self, codigo, corpo, tipo="application/json; charset=utf-8", extra=None,
+                   cache="no-store"):
         self.send_response(codigo)
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(corpo)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         for k, v in (extra or {}).items():
@@ -744,6 +794,17 @@ class Servidor(BaseHTTPRequestHandler):
             if not (cliente_local(ip) and host_local(self.headers.get("Host"))
                     and self.headers.get("X-Zay-Painel") == "1"):
                 return 403, {"erro": "só o painel deste computador gera código"}
+            return None
+        if rota in ROTAS_APP_POST:
+            if not (cliente_local(ip) and host_local(self.headers.get("Host"))
+                    and self.headers.get("X-Zay-Painel") == "1"):
+                return 403, {"erro": "só a tela deste computador grava isto"}
+            return None
+        if rota in ROTAS_IA_POST:
+            # a IA é do painel deste PC: Host local + cabeçalho que site nenhum põe sem preflight
+            if not (cliente_local(ip) and host_local(self.headers.get("Host"))
+                    and self.headers.get("X-Zay-Painel") == "1"):
+                return 403, {"erro": "a IA só se configura e se usa neste computador"}
             return None
         if rota not in ROTAS_RECEPTOR:
             return 404, {"erro": "nao encontrado"}
@@ -928,7 +989,44 @@ class Servidor(BaseHTTPRequestHandler):
             self._responder(403, b'{"erro":"o painel so abre neste computador"}')
             return
 
-        if rota == "/":
+        if rota in ("/", "/index.html") and (PASTA_APP / "index.html").is_file():
+            self._responder(200, (PASTA_APP / "index.html").read_bytes(),
+                            "text/html; charset=utf-8", {"Content-Security-Policy": _CSP_APP})
+            return
+
+        if _RE_ARQUIVO_APP.match(rota):
+            arq = PASTA_APP / "assets" / rota[len("/assets/"):]
+            tipo = _TIPOS_APP.get(arq.suffix.lower())
+            if tipo and arq.is_file():
+                # nome com hash do build: o conteúdo nunca muda sob o mesmo nome
+                self._responder(200, arq.read_bytes(), tipo,
+                                cache="private, max-age=31536000, immutable")
+            else:
+                self._responder(404, b'{"erro":"nao encontrado"}')
+            return
+
+        if rota == "/api/retrato":
+            self._responder(200, self.ctx.retrato_json())
+            return
+
+        if rota == "/api/marca":
+            self._json(200, self.ctx.marca_dados())
+            return
+
+        if rota == "/api/marcas":
+            self._json(200, marcas.ler(self.ctx.pasta_dados))
+            return
+
+        if rota == "/api/inicio":
+            self._json(200, inicio.estado())
+            return
+
+        if rota == "/api/diario":
+            self._json(200, diario.ler(self.ctx.pasta_dados))
+            return
+
+        if rota in ("/", "/painel"):
+            # o painel do receptor (diagnóstico, vincular o iPhone): em "/" só sem o build
             con = banco_saude.conectar(self.ctx.arq_banco)   # WAL: lê sem esperar gravação
             try:
                 dados = banco_saude.resumo(con)
@@ -944,6 +1042,10 @@ class Servidor(BaseHTTPRequestHandler):
                    f"script-src 'nonce-{nonce}'; connect-src 'self'; img-src 'self' data:; "
                    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
             self._html(200, html, csp)
+            return
+
+        if rota in ("/api/ia/perfis", "/api/ia/estado"):
+            self._json(200, ia.listar_perfis())
             return
 
         if rota == "/api/info":
@@ -985,6 +1087,72 @@ class Servidor(BaseHTTPRequestHandler):
             if host:
                 self.ctx.endereco_alcancado = host
 
+    def _post_ia(self, rota):
+        """/api/ia/* (só local, X-Zay-Painel). A IA devolve TEXTO; nada dela vai ao banco."""
+        try:
+            corpo = json.loads(self._ler_corpo(LIMITE_IA).decode("utf-8") or "{}")
+            if not isinstance(corpo, dict):
+                raise ValueError("corpo deve ser um objeto JSON")
+        except ErroHTTP as e:
+            self._recusar(e.codigo, {"erro": str(e)})
+            return
+        except (ValueError, UnicodeDecodeError):
+            self._json(400, {"erro": "corpo não é JSON"})
+            return
+        try:
+            if rota == "/api/ia/ligar":
+                self._json(200, ia.gravar_ligada(corpo.get("ligada")))
+            elif rota == "/api/ia/selecao":
+                self._json(200, ia.gravar_selecao(corpo.get("provedor")))
+            elif rota == "/api/ia/modelo":
+                self._json(200, ia.gravar_modelo(corpo.get("modelo")))
+            elif rota == "/api/ia/chave":
+                self._json(200, ia.guardar_chave(corpo.get("provedor"), corpo.get("chave")))
+            elif rota == "/api/ia/diario":
+                r = ia.explicar(corpo.get("resumo"), tipo="diario")
+                _log(f"IA: comentário do diário pedido ({r['provedor']} · {r['modelo']})")
+                self._json(200, r)
+            else:
+                r = ia.explicar(corpo.get("resumo"))
+                _log(f"IA: explicação do dia pedida ({r['provedor']} · {r['modelo']})")
+                self._json(200, r)
+        except PermissionError as e:
+            self._json(403, {"erro": str(e)})
+        except ValueError as e:
+            self._json(400, {"erro": str(e)})
+        except RuntimeError as e:
+            self._json(502, {"erro": str(e)})
+        except OSError as e:
+            self._json(500, {"erro": f"não consegui gravar ({type(e).__name__})"})
+
+    def _post_app(self, rota):
+        """/api/marcas, /api/inicio e /api/diario (só local, X-Zay-Painel)."""
+        try:
+            corpo = json.loads(self._ler_corpo(LIMITE_APP).decode("utf-8") or "{}")
+            if not isinstance(corpo, dict):
+                raise ValueError("corpo deve ser um objeto JSON")
+        except ErroHTTP as e:
+            self._recusar(e.codigo, {"erro": str(e)})
+            return
+        except (ValueError, UnicodeDecodeError):
+            self._json(400, {"erro": "corpo não é JSON"})
+            return
+        try:
+            if rota == "/api/marcas":
+                self._json(200, marcas.gravar(self.ctx.pasta_dados, corpo))
+            elif rota == "/api/diario":
+                self._json(200, diario.agir(self.ctx.pasta_dados, corpo.get("acao"), corpo.get("dados")))
+            else:
+                r = inicio.definir(corpo.get("ligado"))
+                _log("Iniciar com o Windows: " + ("ligado" if r["ligado"] else "desligado"))
+                self._json(200, r)
+        except ValueError as e:
+            self._json(400, {"erro": str(e)})
+        except RuntimeError as e:
+            self._json(409, {"erro": str(e)})
+        except OSError as e:
+            self._json(500, {"erro": f"não consegui gravar ({type(e).__name__})"})
+
     def do_POST(self):
         ip = self._ip()
         try:
@@ -1011,6 +1179,14 @@ class Servidor(BaseHTTPRequestHandler):
                     ok = self.ctx.pareamento.renovar()
                 self._json(200 if ok else 429, {"ok": ok} if ok else
                            {"erro": "muitas tentativas erradas na última hora; espere"})
+                return
+
+            if rota in ROTAS_IA_POST:
+                self._post_ia(rota)
+                return
+
+            if rota in ROTAS_APP_POST:
+                self._post_app(rota)
                 return
 
             try:
@@ -1272,7 +1448,7 @@ def _assumir_porta(host, porta, ctx):
 
 
 USO = """uso:
-  python servidor.py               sobe o receptor e abre o painel
+  python servidor.py               sobe o receptor e abre o app
   python servidor.py --silencioso  sobe sem abrir o navegador
   python servidor.py reprocessar   reconstrói o banco a partir dos brutos (servidor desligado)"""
 
@@ -1404,7 +1580,8 @@ def main():
     nome = nome_local()
     print("=" * 68)
     print("  Zay Health — receptor do Health Auto Export")
-    print(f"  Painel (só neste PC):   {url}")
+    print(f"  App (só neste PC):      {url}")
+    print(f"  Painel do receptor:     {url}/painel")
     if na_rede and ips:
         print(f"  Vincular o iPhone:      http://{ips[0]}:{porta}/parear"
               + (f"   (ou http://{nome}:{porta}/parear)" if nome else ""))

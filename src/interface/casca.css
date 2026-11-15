@@ -1,0 +1,127 @@
+/* ================== CENTRAL — A CASCA ==================
+ * Trilho de áreas à esquerda (a marca no topo; o pé fica livre para a pílula
+ * do laboratório), topo com o dia e a faixa de dias, e o miolo. Tudo sob
+ * .p-fusao; nenhuma regra global. Sem cor cravada fora de tema.css (só
+ * sombra rgba(0,0,0,x)).
+ */
+.p-fusao {
+  position: relative;
+  min-height: 100vh;
+  background:
+    radial-gradient(60% 40% at 62% -6%, color-mix(in srgb, var(--acento) 7%, transparent), transparent 70%),
+    var(--vacuo);
+  color: var(--tinta);
+  font: 400 14.5px/1.45 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+.p-fusao *, .p-fusao *::before, .p-fusao *::after { box-sizing: border-box; }
+.p-fusao h1, .p-fusao h2, .p-fusao h3, .p-fusao p, .p-fusao ul, .p-fusao ol, .p-fusao dl, .p-fusao dd { margin: 0; padding: 0; }
+.p-fusao ul { list-style: none; }
+.p-fusao button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: left; border-radius: 0; }
+.p-fusao button:disabled { cursor: default; }
+.p-fusao :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.p-fusao ::selection { background: var(--acento); color: var(--breu); }
+.p-fusao .ic { flex: none; display: block; }
+.p-fusao .num { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -0.01em; }
+.p-fusao .num-u { font: 500 0.62em/1 var(--sans); color: var(--tinta-3); margin-left: 0.3em; letter-spacing: 0; }
+.p-fusao .fraco { color: var(--tinta-3); }
+.p-fusao b { font-weight: 600; color: var(--tinta); }
+.p-fusao .rotulo-sis { font: 600 12px/1 var(--voz); letter-spacing: 0.22em; text-transform: uppercase; color: var(--tinta-3); }
+
+/* ---------------- controles ---------------- */
+.p-fusao .bt { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; font: 600 14px/1 var(--voz); letter-spacing: 0.06em;
+  color: var(--tinta); background: var(--laje-2); box-shadow: inset 0 -1px 0 var(--fio-2); white-space: nowrap;
+  transition: background-color 100ms ease-out, box-shadow 100ms ease-out; }
+.p-fusao .bt:hover { background: var(--laje-3); box-shadow: inset 0 -1px 0 var(--acento); }
+.p-fusao .bt-forte { background: var(--acento); color: var(--breu); box-shadow: none; text-transform: uppercase; letter-spacing: 0.1em; font-size: 13px; }
+.p-fusao .bt-forte:hover { background: var(--claro); box-shadow: var(--brilho); }
+.p-fusao .bt-txt { font: 500 13px/1.2 var(--sans); color: var(--tinta-2); box-shadow: inset 0 -1px 0 var(--fio-2); padding-bottom: 1px; }
+.p-fusao .bt-txt:hover { color: var(--claro); box-shadow: inset 0 -1px 0 var(--acento); }
+.p-fusao .bt-ic { display: inline-grid; place-items: center; width: 32px; height: 32px; color: var(--tinta-2); border-radius: 6px; transition: background-color 100ms, color 100ms; }
+.p-fusao .bt-ic:hover:not(:disabled), .p-fusao .bt-ic.on { background: var(--laje-2); color: var(--claro); }
+.p-fusao .bt-ic:disabled { opacity: 0.3; }
+
+.p-fusao .seg { display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.p-fusao .seg button { font: 600 14.5px/1 var(--voz); letter-spacing: 0.05em; color: var(--tinta-3); padding: 9px 11px 10px; box-shadow: inset 0 -1px 0 transparent; transition: color 100ms, box-shadow 100ms; }
+.p-fusao .seg button:hover { color: var(--tinta); }
+.p-fusao .seg button.on { color: var(--claro); box-shadow: inset 0 -2px 0 var(--acento); }
+.p-fusao .seg-miudo button { font: 500 13px/1 var(--sans); letter-spacing: 0; padding: 7px 9px 8px; }
+
+/* ---------------- a casca ---------------- */
+.p-fusao .casca { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-height: 100vh; }
+
+.p-fusao .trilho { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 22px 14px 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--breu) 92%, transparent), var(--vacuo));
+  box-shadow: inset -1px 0 0 var(--fio); }
+.p-fusao .lockup { display: flex; align-items: center; gap: 9px; padding: 0 8px 26px; }
+.p-fusao .lockup-marca { color: var(--acento); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--acento) 55%, transparent)); }
+.p-fusao .lockup-zay { font: 700 17px/1 var(--voz); letter-spacing: 0.2em; color: var(--claro); text-shadow: 0 0 12px color-mix(in srgb, var(--acento) 60%, transparent); }
+.p-fusao .lockup-sub { font: 500 11px/1 var(--voz); letter-spacing: 0.14em; color: var(--tinta-3); white-space: nowrap; }
+.p-fusao .trilho-grupo { display: flex; flex-direction: column; gap: 2px; }
+/* o pé do trilho para ANTES do canto inferior esquerdo: ali mora a pílula do laboratório */
+.p-fusao .trilho-pe { margin-top: auto; padding: 12px 0 72px; box-shadow: inset 0 1px 0 var(--fio); }
+.p-fusao .trilho-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 10px; border-radius: 7px; color: var(--tinta-2);
+  font: 600 15.5px/1 var(--voz); letter-spacing: 0.05em; transition: background-color 100ms, color 100ms; position: relative; }
+.p-fusao .trilho-item:hover { background: var(--laje); color: var(--tinta); }
+.p-fusao .trilho-item.on { background: var(--laje-2); color: var(--claro); }
+.p-fusao .trilho-item.on .ic { color: var(--acento); }
+
+.p-fusao .palco { min-width: 0; display: flex; flex-direction: column; }
+
+/* ---------------- o topo: dia + faixa de dias ---------------- */
+.p-fusao .topo { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 22px; padding: 14px 32px 12px;
+  background: color-mix(in srgb, var(--vacuo) 88%, transparent); backdrop-filter: blur(10px); box-shadow: inset 0 -1px 0 var(--fio); }
+.p-fusao .topo-dia { flex: none; width: 196px; }
+.p-fusao .topo-titulo { font: 600 21px/1.1 var(--voz); letter-spacing: 0.02em; color: var(--claro); white-space: nowrap; }
+.p-fusao .topo-ano { color: var(--tinta-3); }
+.p-fusao .topo-sub { margin-top: 4px; font-size: 12.5px; color: var(--tinta-3); white-space: nowrap; }
+.p-fusao .topo-faixa { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; }
+.p-fusao .topo-acoes { flex: none; display: flex; align-items: center; gap: 6px; }
+.p-fusao .ancora { position: relative; }
+
+.p-fusao .faixa { position: relative; flex: 1; min-width: 0; display: flex; justify-content: space-between; gap: 1px; }
+.p-fusao .faixa-dia { position: relative; z-index: 1; flex: 1; min-width: 0; max-width: 30px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 5px 0 4px; border-radius: 5px; transition: background-color 100ms; }
+.p-fusao .faixa-dia:hover:not(:disabled) { background: var(--laje-2); }
+.p-fusao .faixa-dia:disabled { opacity: 0.35; }
+.p-fusao .faixa-sem { font: 500 10px/1 var(--sans); color: var(--tinta-3); }
+.p-fusao .faixa-barra { width: 70%; height: 16px; border-radius: 3px; background: var(--nv); opacity: 0.62; transition: opacity 260ms, transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1), filter 260ms; }
+.p-fusao .faixa-dia.nv-semDados .faixa-barra { background: none; box-shadow: inset 0 0 0 1px var(--fio-2); height: 16px; }
+.p-fusao .faixa-dia.nv-normal .faixa-barra { opacity: 0.45; }
+.p-fusao .faixa-num { font: 500 11px/1 var(--mono); color: var(--tinta-3); }
+.p-fusao .faixa-dia.inicio-mes .faixa-num { color: var(--tinta); }
+.p-fusao .faixa-dia.on { background: none; }
+.p-fusao .faixa-dia.on .faixa-barra { opacity: 1; transform: scaleY(1.15); filter: drop-shadow(0 0 5px color-mix(in srgb, var(--nv) 60%, transparent)); }
+.p-fusao .faixa-dia.on.nv-semDados .faixa-barra { background: none; box-shadow: inset 0 0 0 1px var(--tinta-2); }
+.p-fusao .faixa-dia.on .faixa-num, .p-fusao .faixa-dia.on .faixa-sem { color: var(--claro); }
+
+/* ---------------- popovers (calendário e tema) ---------------- */
+.p-fusao .pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; padding: 14px; background: var(--laje-2); border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--fio-2), 0 18px 48px rgba(0, 0, 0, 0.55); }
+.p-fusao .pop-titulo { font: 600 12px/1 var(--voz); letter-spacing: 0.2em; text-transform: uppercase; color: var(--tinta-3); padding: 2px 6px 10px; }
+.p-fusao .pop-cal { width: 292px; }
+.p-fusao .cal-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.p-fusao .cal-mes { font: 600 16px/1 var(--voz); letter-spacing: 0.04em; text-transform: capitalize; color: var(--claro); }
+.p-fusao .cal-grade { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.p-fusao .cal-sem { text-align: center; font: 500 10.5px/1 var(--sans); color: var(--tinta-3); padding: 4px 0 6px; }
+.p-fusao .cal-dia { height: 32px; display: grid; place-items: center; border-radius: 5px; font: 500 12px/1 var(--mono); color: var(--tinta);
+  background: color-mix(in srgb, var(--nv) 26%, var(--breu)); box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--nv) 80%, transparent); }
+.p-fusao .cal-dia.nv-semDados { background: var(--laje); box-shadow: none; color: var(--tinta-3); }
+.p-fusao .cal-dia:disabled { background: none; color: color-mix(in srgb, var(--tinta-3) 45%, transparent); }
+.p-fusao .cal-dia:hover:not(:disabled) { background: color-mix(in srgb, var(--nv) 40%, var(--breu)); }
+.p-fusao .cal-dia.on { outline: 1.5px solid var(--claro); outline-offset: 1px; }
+.p-fusao .cal-legenda { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; font-size: 11.5px; color: var(--tinta-3); }
+.p-fusao .cal-legenda span { display: inline-flex; align-items: center; gap: 5px; }
+.p-fusao .cal-legenda i { width: 9px; height: 9px; border-radius: 2px; background: var(--nv); }
+.p-fusao .cal-legenda .nv-semDados i { background: none; box-shadow: inset 0 0 0 1px var(--tinta-3); }
+
+.p-fusao .pop-tema { width: 260px; padding: 12px 8px; }
+.p-fusao .tema-op { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 8px; border-radius: 6px; }
+.p-fusao .tema-op:hover { background: var(--laje-3); }
+.p-fusao .tema-op.on { background: var(--laje-3); }
+.p-fusao .tema-op .ic { margin-left: auto; color: var(--acento); }
+.p-fusao .tema-amostra { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 8px rgba(0, 0, 0, 0.4); }
+.p-fusao .tema-nome { font: 600 15px/1 var(--voz); letter-spacing: 0.04em; color: var(--tinta); }
+.p-fusao .tema-op small { font-size: 12px; color: var(--tinta-3); }
+
+/* ---------------- miolo ---------------- */
+.p-fusao .miolo { padding: 28px 32px 72px; max-width: 1480px; width: 100%; }

@@ -1,7 +1,9 @@
 # Zay Health
 
-Dados de saúde do Apple Watch (Ultra 2) dentro da família Zay — **fase de prova**:
-por enquanto o app só recebe e mostra o que chegou.
+Dados de saúde do Apple Watch (Ultra 2) dentro da família Zay. O receptor recebe o que o
+iPhone manda e a interface (1.0) mostra: a nota de prontidão do dia, sono, coração, hábitos,
+treinos, tendências, o alerta do corpo e (1.1) o diário de alimentação e água, com metas e
+lembretes — tudo neste PC, sem nuvem.
 
 ## Como os dados chegam
 
@@ -35,8 +37,10 @@ não sobe para a nuvem. Para mudar o lugar: variável de ambiente `ZAY_HEALTH_CA
 
    Libera só a porta 8810 e só para aparelhos da mesma rede local (nada da internet).
 
-2. **Subir o receptor:** `python servidor.py` nesta pasta. O painel abre em
-   `http://localhost:8810`. Se o Windows mostrar o aviso do Firewall, clique em
+2. **Subir o receptor:** `npm install` e `npm run build` (uma vez, e de novo a cada
+   atualização da interface); depois `python servidor.py` nesta pasta. O app abre em
+   `http://localhost:8810` e o painel do receptor (vincular o iPhone, envios recusados)
+   em `http://localhost:8810/painel`. Se o Windows mostrar o aviso do Firewall, clique em
    **Permitir acesso** — nunca em *Cancelar* (o Cancelar cria uma regra de bloqueio
    que vence a do passo 1).
 
@@ -72,13 +76,28 @@ nomes de treino e algumas unidades vêm traduzidos), iPhone em 24 horas.
 
 | Comando | O que faz |
 |---|---|
-| `python servidor.py` | sobe o receptor e abre o painel |
+| `python servidor.py` | sobe o receptor e abre o app (o painel do receptor fica em `/painel`) |
 | `python servidor.py --silencioso` | sobe sem abrir o navegador |
 | `python servidor.py reprocessar` | reconstrói o banco a partir dos brutos (com o servidor desligado; o atual vira `.bak`) |
-| `python -m unittest discover -s teste -v` | testes |
+| `python -m unittest discover -s teste -v` | testes do receptor |
+| `npm run build` | gera a interface em `dist/` (é o que o receptor serve em `/`) |
+| `npm run dev` | Vite em :5184 com proxy de `/api` para o receptor — mexer na interface com hot-reload |
+| `npm run teste` | testes do motor (Vitest) |
+| `npm run verificar` | motor + build + receptor |
 | `python teste/demo_painel.py` | painel de demonstração com dados de exemplo (porta 8811, só local) |
 
+## Subir junto com o Windows
+
+O receptor não sobe sozinho depois que o PC desliga — e sem ele o iPhone não tem para onde
+mandar. Em **Sistema · Iniciar com o Windows** (desligado por padrão) o app põe um atalho na
+pasta Inicializar do Windows que roda `pythonw servidor.py --silencioso` (sem janela, sem
+abrir o navegador). Desligar lá apaga o atalho.
+
 ## Limites conhecidos
+
+- **A noite chega depois do resto.** As fases do sono dependem do relógio passar o sono
+  ao iPhone, o que pode levar horas depois de acordar; a automação *Fases do sono* roda a
+  cada 6 h. O app mostra o dia sem a noite e avisa "a noite ainda não chegou".
 
 - **iPhone bloqueado = dados trancados.** O iOS só deixa ler o HealthKit com o
   aparelho desbloqueado; a sincronização automática é "quando der" e os dados

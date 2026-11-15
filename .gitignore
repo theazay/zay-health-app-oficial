@@ -15,3 +15,7 @@ __pycache__/
 .pytest_cache/
 .vscode/
 .idea/
+
+# a interface: dependências e build não são código-fonte
+node_modules/
+dist/

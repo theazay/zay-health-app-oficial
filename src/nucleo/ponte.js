@@ -1,0 +1,178 @@
+// PONTE: a única porta entre a interface e o receptor (padrão da família: Track/Timesheet).
+// Nenhuma regra nasce aqui — busca, guarda e avisa. A conta é do motor (src/motor/*).
+//
+//  - GET /api/retrato  → os dados inteiros (o mesmo formato do retrato do laboratório)
+//  - GET /api/marca    → a cada 30 s (e ao voltar para a aba): mudou = chegou envio novo do
+//                        iPhone ou a fila terminou de traduzir → busca o retrato de novo.
+//                        Foi o que faltava no lab: lá a foto não se atualizava sozinha.
+//  - GET/POST /api/marcas → as marcas "bem / fiquei mal" do alerta do corpo (no disco do PC)
+//  - GET/POST /api/diario → o diário de alimentação e água (1.1; banco próprio, diario.db)
+//  - preferências de tela (tema) ficam neste navegador (localStorage), como no lab.
+import { useMemo, useSyncExternalStore } from 'react'
+import { noitesDosTrechos, noitesPorDia } from '../motor/sono.js'
+
+const CHAVE_PREF = 'zay-health:pref'
+const CAB = { 'Content-Type': 'application/json', 'X-Zay-Painel': '1' }
+const INTERVALO = 30000
+
+let estado = {
+  fase: 'carregando',            // 'carregando' | 'pronto' | 'erro'
+  erro: '',
+  base: null, noites: {}, listaNoites: [], dias: [], hoje: null,
+  marcas: { marcas: {}, ignorados: {} },
+  diario: { refeicoes: [], agua: [], alimentos: [], metas: {} },
+  recepcao: { ultimoEnvio: null, naFila: 0, foraDoAr: false, verificadoEm: null },
+  atualizando: false,
+}
+let marcaAtual = null
+let diaEscolhido = null          // null = "hoje" (segue o dia novo quando ele chega)
+let pref = (() => {
+  try { return JSON.parse(localStorage.getItem(CHAVE_PREF)) || {} } catch { return {} }
+})()
+const ouvintes = new Set()
+const avisar = () => ouvintes.forEach(f => f())
+const mudar = m => { estado = { ...estado, ...m }; avisar() }
+const assinar = f => { ouvintes.add(f); return () => ouvintes.delete(f) }
+
+/** O "hoje": o último dia com medidas do relógio. A noite pode chegar horas depois (o relógio
+ *  passa o sono ao iPhone quando quer) — o dia aparece antes e a noite entra quando chegar. */
+function hojeDe(base, dias) {
+  for (let i = dias.length - 1; i >= 0; i--) {
+    const o = base.dias[dias[i]]
+    if (o && (o.vfc !== undefined || o.fcRepouso !== undefined)) return dias[i]
+  }
+  return dias[dias.length - 1] || null
+}
+
+function montar(base) {
+  const listaNoites = noitesDosTrechos(base.trechosSono || [])
+  const dias = Object.keys(base.dias || {}).sort()
+  return { base, listaNoites, noites: noitesPorDia(listaNoites), dias, hoje: hojeDe(base, dias) }
+}
+
+async function pegar(rota) {
+  const r = await fetch(rota, { headers: { 'X-Zay-Painel': '1' }, cache: 'no-store' })
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}))
+    throw new Error(j.erro || `HTTP ${r.status}`)
+  }
+  return r.json()
+}
+
+async function buscarRetrato() {
+  const base = await pegar('/api/retrato')
+  marcaAtual = base.marca || null
+  return montar(base)
+}
+
+/** Primeira carga (e "tentar de novo" na tela de erro). */
+export async function carregar() {
+  mudar({ fase: 'carregando', erro: '' })
+  try {
+    const [dados, marcas, diario] = await Promise.all([buscarRetrato(), pegar('/api/marcas'), pegar('/api/diario')])
+    mudar({ ...dados, marcas, diario, fase: 'pronto' })
+    vigiar()
+  } catch (e) {
+    mudar({ fase: 'erro', erro: String(e.message || e) })
+  }
+}
+
+/** Confere a marca; se mudou, busca o retrato de novo (sem piscar a tela). */
+export async function conferir() {
+  if (estado.fase !== 'pronto' || estado.atualizando) return
+  let m
+  try {
+    m = await pegar('/api/marca')
+  } catch {
+    mudar({ recepcao: { ...estado.recepcao, foraDoAr: true, verificadoEm: new Date().toISOString() } })
+    return
+  }
+  const recepcao = { ultimoEnvio: m.ultimoEnvio, naFila: m.naFila, foraDoAr: false, verificadoEm: new Date().toISOString() }
+  if (m.marca === marcaAtual) { mudar({ recepcao }); return }
+  mudar({ recepcao, atualizando: true })
+  try {
+    const dados = await buscarRetrato()
+    mudar({ ...dados, atualizando: false })
+  } catch {
+    mudar({ atualizando: false })
+  }
+}
+
+let vigiando = false
+function vigiar() {
+  if (vigiando || typeof window === 'undefined') return
+  vigiando = true
+  conferir()
+  setInterval(conferir, INTERVALO)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) conferir() })
+}
+
+function setPref(mudanca) {
+  pref = { ...pref, ...mudanca }
+  try { localStorage.setItem(CHAVE_PREF, JSON.stringify(pref)) } catch { /* sem storage: só memória */ }
+  avisar()
+}
+
+function setDia(d) {
+  diaEscolhido = d && d !== estado.hoje ? d : null
+  avisar()
+}
+
+/** Grava as marcas do alerta: aparece na hora; se o receptor recusar, volta ao que era. */
+async function gravarMarcas(novo) {
+  const antes = estado.marcas
+  mudar({ marcas: novo })
+  try {
+    const r = await fetch('/api/marcas', { method: 'POST', headers: CAB, body: JSON.stringify(novo) })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) throw new Error(j.erro || `HTTP ${r.status}`)
+    mudar({ marcas: j })
+  } catch (e) {
+    mudar({ marcas: antes })
+    throw e
+  }
+}
+
+/** Uma gravação do diário (acao: refeicao | apagar-refeicao | agua | apagar-agua | alimento |
+ *  apagar-alimento | metas). O receptor valida e devolve o diário inteiro, que vira o estado. */
+async function gravarDiario(acao, dados) {
+  const r = await fetch('/api/diario', { method: 'POST', headers: CAB, body: JSON.stringify({ acao, dados }) })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j.erro || `HTTP ${r.status}`)
+  mudar({ diario: j })
+  return j
+}
+
+const ler = () => ({ estado, pref, diaEscolhido })
+let foto = ler()
+const fotografar = () => {
+  const f = ler()
+  if (f.estado !== foto.estado || f.pref !== foto.pref || f.diaEscolhido !== foto.diaEscolhido) foto = f
+  return foto
+}
+
+/** Estado cru (carregando/erro) — para a casca decidir o que mostrar. */
+export function useEstadoPonte() {
+  return useSyncExternalStore(assinar, fotografar).estado
+}
+
+/**
+ * const { dados, noites, listaNoites, dias, hoje, dia, setDia, pref, setPref, marcas, ignorados,
+ *         gravarMarcas, recepcao, atualizando, diario, gravarDiario } = usePonte()
+ * (o mesmo formato do useLab() do laboratório, mais marcas e recepção)
+ */
+export function usePonte() {
+  const { estado: e, pref: p, diaEscolhido: escolhido } = useSyncExternalStore(assinar, fotografar)
+  const dia = escolhido && e.base && e.base.dias[escolhido] ? escolhido : e.hoje
+  return useMemo(() => ({
+    dados: e.base, noites: e.noites, listaNoites: e.listaNoites, dias: e.dias, hoje: e.hoje,
+    dia, setDia, pref: p, setPref, origem: 'receptor',
+    marcas: e.marcas.marcas, ignorados: e.marcas.ignorados, gravarMarcas,
+    recepcao: e.recepcao, atualizando: e.atualizando,
+    diario: e.diario, gravarDiario,
+  }), [e, p, dia])
+}
+
+if (typeof window !== 'undefined') {
+  window.__zh = { get estado() { return estado }, conferir, carregar }
+}
