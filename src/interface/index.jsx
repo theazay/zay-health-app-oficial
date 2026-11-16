@@ -17,7 +17,8 @@ import { diaLongo, somarDias, diaDaSemana, NIVEIS, duracaoH, numero } from '../n
 import Marca from './marca.jsx'
 import { Icone } from './icones.jsx'
 import { useFora, useLargura } from './pecas.jsx'
-import { CentralCtx, temaValido } from './contexto.js'
+import { CentralCtx, temaValido, TEMAS } from './contexto.js'
+import { BotoesDaJanela, propsDeArrasto, pintarBorda } from './moldura/Moldura.jsx'
 import { prontidao, SEMANA_CURTA, mesLongo } from './dados.js'
 import { MovCtx, useReduzido, useDeslizeDoDia, useIndicador } from './movimento.js'
 import TelaCentral from './telas/Central.jsx'
@@ -29,6 +30,7 @@ import { Tendencias as TelaTendencias } from './st/Tendencias.jsx'
 import { Ctx as StCtx, Ic } from './st/pecas.jsx'
 import TelaSistema from './telas/Sistema.jsx'
 import TelaAlimentacao, { useDiario } from './telas/Alimentacao.jsx'
+import TelaReceptor from './telas/Receptor.jsx'
 import { Gaveta } from './telas/Explicacao.jsx'
 import './tema.css'
 import './casca.css'
@@ -37,16 +39,26 @@ import './movimento.css'
 import './st/status.css'
 import './fusao.css'
 import './alimentacao.css'
+import './receptor.css'
 
 const TELAS = {
   central: TelaCentral, sono: TelaSono, coracao: TelaCoracao, habitos: TelaHabitos,
-  treinos: TelaTreinos, tendencias: TelaTendencias, alimentacao: TelaAlimentacao, sistema: TelaSistema,
+  treinos: TelaTreinos, tendencias: TelaTendencias, alimentacao: TelaAlimentacao, sistema: TelaSistema, receptor: TelaReceptor,
 }
 
 export default function Interface({ rota = '' }) {
   const app = usePonte()
   const area = TELAS[String(rota).split('/')[0]] ? String(rota).split('/')[0] : 'central'
   const tema = temaValido(app.pref.fusaoTema)
+  // a borda da janela do app (Windows 11) acende na luz do tema, como nos irmãos com tema
+  useEffect(() => {
+    const luz = (TEMAS.find(t => t.id === tema) || TEMAS[0]).cor
+    pintarBorda(luz)
+    // a barra de rolagem da página mora no <html>, fora do .p-fusao: a luz do tema vai para lá
+    document.documentElement.style.setProperty('--zh-luz', luz)
+    // o painel do receptor (HTML do servidor) pinta com o mesmo tema
+    fetch('/api/tema', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Zay-Painel': '1' }, body: JSON.stringify({ tema }) }).catch(() => {})
+  }, [tema])
   const ir = useCallback(id => {
     window.location.hash = id === 'central' ? '#/' : `#/${id}`
   }, [])
@@ -107,6 +119,7 @@ export default function Interface({ rota = '' }) {
       <StCtx.Provider value={stCtx}>
       <MovCtx.Provider value={mov}>
         <div className="p-fusao" data-tema={tema} ref={raiz}>
+          <BotoesDaJanela />
           <div className="casca">
             <Trilho area={area} ir={ir} p={p} />
             <div className="palco">
@@ -154,7 +167,7 @@ function Trilho({ area, ir, p }) {
   }
   const item = (j, k) => (
     <button key={j.id} type="button" style={{ '--i': k }}
-      className={`st-trilho-item ${area === j.id ? 'ativo' : ''} ${j.id === 'central' ? 'principal' : ''}`}
+      className={`st-trilho-item ${area === j.id || (j.id === 'sistema' && area === 'receptor') ? 'ativo' : ''} ${j.id === 'central' ? 'principal' : ''}`}
       onClick={() => ir(j.id)} aria-current={area === j.id ? 'page' : undefined}>
       <Ic nome={j.ic} tam={18} />
       <span className="st-trilho-txt">
@@ -165,7 +178,7 @@ function Trilho({ area, ir, p }) {
   )
   return (
     <nav className="trilho fu-trilho" aria-label="Áreas">
-      <div className="lockup">
+      <div className="lockup" {...propsDeArrasto}>
         <Marca tamanho={30} className="lockup-marca" />
         <span className="lockup-zay">ZAY</span>
         <small className="lockup-sub">status window</small>
@@ -185,7 +198,7 @@ function Topo({ tema }) {
   const i = dias.indexOf(dia)
   const ano = dia.slice(0, 4)
   return (
-    <header className="topo">
+    <header className="topo" {...propsDeArrasto}>
       <div className="topo-dia">
         <h1 className="topo-titulo">{diaLongo(dia)}{ano !== hoje.slice(0, 4) ? <span className="topo-ano"> {ano}</span> : null}</h1>
         <p className="topo-sub">{dia === hoje ? 'hoje · o dia mais recente que chegou' : `${Math.round((new Date(`${hoje}T12:00:00Z`) - new Date(`${dia}T12:00:00Z`)) / 864e5)} dias atrás`}</p>

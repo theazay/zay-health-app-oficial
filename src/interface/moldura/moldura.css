@@ -1,0 +1,77 @@
+/* (Porte do Zay Track 4.0, src/console/moldura/, com as cores do tema do Health.)
+ * A barra de título do próprio app (janela nativa sem a legenda do Windows).
+ * Só existe quando o launcher trocou a moldura — ver Moldura.jsx. Todo seletor
+ * mora sob `.p-fusao`; `html.moldura-propria` / `html.moldura-max` são as
+ * marcas que o useMoldura() põe na raiz do documento. */
+
+/* quanto o canto superior direito perde para os botões (3 × 46 px): quem
+   mora ali (o selo de rank) soma isto ao próprio `right` */
+.p-fusao { --moldura-botoes: 0px; --moldura-altura: 32px; }
+html.moldura-propria .p-fusao { --moldura-botoes: 138px; }
+
+/* os três botões: fixos no canto, colados na borda como os do Windows, acima
+   de véus e modais (para minimizar com uma folha aberta) */
+.p-fusao .janela-ctl {
+  position: fixed; top: 0; right: 0; z-index: 2000;
+  display: flex; height: var(--moldura-altura, 32px);
+  font-family: var(--voz, 'Chakra Petch', sans-serif);
+  user-select: none;
+}
+.p-fusao .janela-ctl .jc {
+  position: relative;
+  width: 46px; height: 32px; padding: 0; margin: 0;
+  display: grid; place-items: center;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  appearance: none; cursor: default;
+  color: var(--tinta-2);
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+/* holograma frio: um véu de luz e um fio aceso embaixo, sem caixa cinza */
+.p-fusao .janela-ctl .jc::after {
+  content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 1px;
+  background: var(--acento); opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+.p-fusao .janela-ctl .jc:hover {
+  background: color-mix(in srgb, var(--acento) 9%, transparent);
+  color: var(--claro, #fff);
+}
+.p-fusao .janela-ctl .jc:hover::after { opacity: 0.55; }
+.p-fusao .janela-ctl .jc:active {
+  background: color-mix(in srgb, var(--acento) 16%, transparent);
+}
+.p-fusao .janela-ctl .jc:focus-visible {
+  outline: 1px solid var(--acento); outline-offset: -4px;
+  color: var(--claro, #fff);
+}
+/* fechar: alerta sóbrio — brasa apagada, não vermelho de semáforo */
+.p-fusao .janela-ctl .jc-fechar::after { background: var(--moldura-alerta, #d98d7c); }
+.p-fusao .janela-ctl .jc-fechar:hover {
+  background: color-mix(in srgb, var(--moldura-alerta, #d98d7c) 20%, transparent);
+  color: #f3cbc1;
+}
+.p-fusao .janela-ctl .jc-fechar:active {
+  background: color-mix(in srgb, var(--moldura-alerta, #d98d7c) 32%, transparent);
+}
+.p-fusao .janela-ctl .jc-fechar:focus-visible { outline-color: var(--moldura-alerta, #d98d7c); }
+.p-fusao .janela-ctl svg { display: block; }
+
+/* a faixa de cima é página: 4 px que pedem o redimensionar nativo */
+.p-fusao .janela-borda {
+  position: fixed; top: 0; left: 0; right: 0; height: 4px; z-index: 2010; display: flex;
+}
+.p-fusao .janela-borda .jb-topo { flex: 1; cursor: ns-resize; }
+.p-fusao .janela-borda .jb-canto { flex: none; width: 10px; }
+.p-fusao .janela-borda .jb-esq { cursor: nwse-resize; }
+.p-fusao .janela-borda .jb-dir { cursor: nesw-resize; }
+
+/* a faixa que arrasta não seleciona texto nem mostra cursor de texto */
+html.moldura-propria .p-fusao [data-arrasta] { user-select: none; cursor: default; }
+html.moldura-propria .p-fusao [data-arrasta] :is(a, button, input, select, textarea, [role='button']) { cursor: revert; }
+
+@media (prefers-reduced-motion: reduce) {
+  .p-fusao .janela-ctl .jc, .p-fusao .janela-ctl .jc::after { transition: none; }
+}
+
+/* Health: o topo (dia + faixa + calendário) não passa por baixo dos três botões */
+html.moldura-propria .p-fusao .topo { padding-right: calc(32px + var(--moldura-botoes)); }

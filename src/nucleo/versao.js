@@ -1,9 +1,44 @@
 // Versão do Zay Health e o HISTÓRICO (quem mostra é Sistema · Sobre).
 // Regra da família: funcionalidade nova visível = bump aqui + entrada no TOPO do histórico.
 // A versão do receptor (servidor.py, VERSAO_APP) anda junto: é o mesmo app.
-export const ZAY_HEALTH_VERSAO = '1.1'
+export const ZAY_HEALTH_VERSAO = '1.3.2'
 
 export const HISTORICO = [
+  {
+    versao: '1.3.2', data: '15/11/2026', titulo: 'O app avisa quando o Firewall barra o iPhone',
+    itens: [
+      'O app confere (só lendo) se o Firewall do Windows deixa o iPhone chegar até ele. Se estiver barrando, avisa na bandeja ao abrir e mostra na tela Receptor do iPhone o motivo e o comando exato para resolver, com botão de copiar.',
+      'Nasceu de hoje: a regra do Firewall ficou presa ao receptor antigo (Python) e, com o app instalado, nenhum envio entrou por horas sem aviso nenhum.',
+      'O Status da bandeja e o Sistema dizem se o Firewall libera o iPhone.',
+    ],
+  },
+  {
+    versao: '1.3.1', data: '15/11/2026', titulo: 'Barra de rolagem no tema',
+    itens: ['A barra de rolagem ficou fina e discreta, na luz do tema escolhido (nada do cinza do Windows), como nos irmãos.'],
+  },
+  {
+    versao: '1.3', data: '15/11/2026', titulo: 'No padrão da família',
+    itens: [
+      'Resgate dos dados: se o app achar os seus dados numa cópia que o Windows guardou dentro do app Claude (onde o receptor rodava antes), ele pergunta e os traz para o lugar certo — a pasta atual vira backup, nada é apagado.',
+      'O painel do receptor virou a tela Receptor do iPhone, dentro do app e no tema: vincular o iPhone (com botões de copiar), o código de pareamento, os envios recusados e os últimos envios.',
+      'A janela ganhou a moldura da família: sem a barra do Windows, botões no tema e a borda acesa na luz do tema escolhido.',
+      'A bandeja é a mesma dos irmãos: Abrir, Receptor do iPhone, Status do servidor, Relatório de diagnóstico, Reiniciar, as pastas (dados, backups, logs, configurações), Iniciar com o Windows e Encerrar.',
+      'Dados e backups: um backup automático por dia (diário, marcas, tema, IA e configuração; os 30 mais recentes e o último de cada mês) e a chave "sqlite" no config para guardar o banco onde você quiser (ex.: D:/Databases/zay-health).',
+      'A configuração mora na pasta config, como nos irmãos (a bandeja abre).',
+      'Encerrou pela bandeja? A tela avisa "O Zay Health foi encerrado" e para de gravar, com Tentar reconectar.',
+    ],
+  },
+  {
+    versao: '1.2', data: '15/11/2026', titulo: 'O aplicativo',
+    itens: [
+      'O Zay Health virou um programa de verdade: janela própria (não abre mais no navegador), ícone na bandeja do Windows e instalador com atalho no menu Iniciar e na área de trabalho.',
+      'Fechar a janela só a esconde: o app continua na bandeja recebendo do iPhone. Para sair de vez, bandeja → Encerrar.',
+      'Abrir de novo traz a janela que já está aberta (uma instância só).',
+      'Iniciar com o Windows agora abre o app escondido na bandeja; também dá para ligar pelo menu da bandeja.',
+      'Barra de título escura, combinando com o app.',
+      'Maximizado numa tela larga, o app ocupa a janela inteira: acabou a faixa vazia à direita da Central.',
+    ],
+  },
   {
     versao: '1.1', data: '15/11/2026', titulo: 'Alimentação e água',
     itens: [

@@ -11,13 +11,14 @@ import react from '@vitejs/plugin-react'
  *    e o "iniciar com o Windows" — todos pelas rotas locais do receptor).
  * O laboratório de UI é outro Vite (worktree ../zay-health-ui-lab, porta 5183).
  */
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
   publicDir: false,
   server: {
     port: 5184,
     strictPort: true,
-    proxy: { '/api': { target: 'http://127.0.0.1:8810', changeOrigin: true } },
+    // `--mode sandbox`: o servidor de teste (teste/servidor_sandbox.py, 8820) sobre uma CÓPIA da base
+    proxy: { '/api': { target: `http://127.0.0.1:${mode === 'sandbox' ? 8820 : 8810}`, changeOrigin: true } },
   },
   build: {
     target: 'es2019',
@@ -29,4 +30,4 @@ export default defineConfig({
     environment: 'node',
     include: ['teste/**/*.test.js'],
   },
-})
+}))

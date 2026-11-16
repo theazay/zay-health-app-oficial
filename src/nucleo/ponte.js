@@ -16,7 +16,8 @@ const CAB = { 'Content-Type': 'application/json', 'X-Zay-Painel': '1' }
 const INTERVALO = 30000
 
 let estado = {
-  fase: 'carregando',            // 'carregando' | 'pronto' | 'erro'
+  fase: 'carregando',            // 'carregando' | 'pronto' | 'erro' | 'encerrado'
+  encerradoPor: null,            // 'bandeja' (Encerrar) | 'sumiu' (parou de responder)
   erro: '',
   base: null, noites: {}, listaNoites: [], dias: [], hoje: null,
   marcas: { marcas: {}, ignorados: {} },
@@ -99,12 +100,46 @@ export async function conferir() {
 }
 
 let vigiando = false
+let timers = []
 function vigiar() {
   if (vigiando || typeof window === 'undefined') return
   vigiando = true
   conferir()
-  setInterval(conferir, INTERVALO)
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) conferir() })
+  timers.push(setInterval(conferir, INTERVALO))
+  timers.push(setInterval(vigiaVivo, 4000))
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && estado.fase === 'pronto') conferir() })
+}
+
+/* O VIGIA (padrão da família: Track/Timesheet/Finance). /api/vivo a cada 4 s: "encerrando" (bandeja
+   → Encerrar) ou 2 falhas seguidas = o app não está mais aí. A tela para de gravar e diz isso. */
+let falhasVivo = 0
+async function vigiaVivo() {
+  if (estado.fase !== 'pronto') return
+  try {
+    const r = await fetch('/api/vivo', { cache: 'no-store', headers: { 'X-Zay-Painel': '1' } })
+    const j = r.ok ? await r.json() : null
+    if (j && j.encerrando) { marcarEncerrado('bandeja'); return }
+    if (j) { falhasVivo = 0; return }
+  } catch { /* conta como falha */ }
+  falhasVivo += 1
+  if (falhasVivo >= 2) marcarEncerrado('sumiu')
+}
+
+export function marcarEncerrado(por) {
+  timers.forEach(clearInterval)
+  timers = []
+  vigiando = false
+  mudar({ fase: 'encerrado', encerradoPor: por })
+  try { window.close() } catch { /* janela que não abrimos: o navegador recusa */ }
+}
+
+/** "Tentar reconectar": o app voltou? recarrega a página inteira (a interface pode ter mudado). */
+export async function reconectar() {
+  try {
+    const r = await fetch('/api/vivo', { cache: 'no-store', headers: { 'X-Zay-Painel': '1' } })
+    if (r.ok) { window.location.reload(); return true }
+  } catch { /* segue encerrado */ }
+  return false
 }
 
 function setPref(mudanca) {

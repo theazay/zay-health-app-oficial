@@ -8,6 +8,7 @@ import { ZAY_HEALTH_VERSAO, HISTORICO, PROJETO, OWNER, CO_OWNERS } from '../../n
 import { Painel } from '../pecas.jsx'
 import { Icone } from '../icones.jsx'
 import { PainelIA } from './AlertaIA.jsx'
+import { AvisoFirewall } from './Receptor.jsx'
 
 const CAB = { 'Content-Type': 'application/json', 'X-Zay-Painel': '1' }
 
@@ -42,6 +43,7 @@ function Recepcao({ i }) {
         <div><dt>Eventos do relógio</dt><dd className="num">{numero((dados.eventos || []).length)}</dd></div>
         <div><dt>Dia mais recente</dt><dd className="num">{diaComAno(hoje)}</dd></div>
       </dl>
+      <AvisoFirewall compacto />
       <p className="fraco sis-nota">A tela confere a cada 30 segundos e se atualiza sozinha quando chega envio novo.
         A noite costuma chegar horas depois do resto: o relógio passa o sono ao iPhone quando termina de processar.</p>
     </Painel>
@@ -49,15 +51,59 @@ function Recepcao({ i }) {
 }
 
 function Vincular({ i }) {
+  const { ir } = useCentral()
   return (
     <Painel i={i} titulo="Vincular o iPhone" sub="o código vale para um aparelho; 5 erros travam até gerar outro">
-      <p className="sis-texto">O código de 6 dígitos, o link que cria as automações no Health Auto Export, os envios
-        recusados e os cabeçalhos de cada envio ficam no <b>painel do receptor</b>.</p>
+      <p className="sis-texto">O código de 6 dígitos, o endereço para o Safari do iPhone, a regra do Firewall, os envios
+        recusados e os últimos envios ficam na tela <b>Receptor do iPhone</b> (também na bandeja).</p>
       <div className="acoes-linha">
-        <a className="bt bt-forte" href="/painel" target="_blank" rel="noopener noreferrer">
-          <Icone nome="celular" tamanho={16} /> Abrir o painel do receptor
-        </a>
+        <button type="button" className="bt bt-forte" onClick={() => ir('receptor')}>
+          <Icone nome="celular" tamanho={16} /> Abrir o receptor
+        </button>
       </div>
+    </Painel>
+  )
+}
+
+/** Dados e backups — a seção que todo app da família tem. Nunca mostra pasta da máquina: só o modo,
+ *  e os botões que abrem as pastas (no aplicativo). O banco muda de lugar pela chave "sqlite". */
+function DadosEBackups({ i }) {
+  const [s, setS] = useState(null)
+  const [aviso, setAviso] = useState('')
+  useEffect(() => {
+    fetch('/api/saude', { headers: { 'X-Zay-Painel': '1' } }).then(r => (r.ok ? r.json() : null)).then(setS).catch(() => setS(null))
+  }, [])
+  const abrir = async alvo => {
+    setAviso('')
+    const r = await fetch('/api/sistema/abrir', { method: 'POST', headers: CAB, body: JSON.stringify({ alvo }) }).catch(() => null)
+    if (!r || !r.ok) setAviso('As pastas abrem pelo aplicativo (ou pela bandeja → Abrir pasta de dados / backups).')
+  }
+  return (
+    <Painel i={i} titulo="Dados e backups" sub="tudo neste PC, nada em nuvem">
+      {!s ? <p className="fraco">Consultando o receptor…</p> : (
+        <>
+          <dl className="sis-tabela">
+            <div><dt>Base</dt><dd>banco SQLite local</dd></div>
+            <div><dt>Onde</dt><dd>{s.bancoNoPadrao ? 'na pasta de dados do app' : 'no caminho escolhido no config'}</dd></div>
+            <div><dt>Tamanho</dt><dd className="num">{numero(s.bancoMb, 1)} MB</dd></div>
+            <div><dt>Backups automáticos</dt><dd className="num">{numero(s.backups.quantos)}</dd></div>
+            <div><dt>Último backup</dt><dd className="num">{s.backups.ultimo ? diaComAno(s.backups.ultimo) : '—'}</dd></div>
+            <div><dt>Envios guardados</dt><dd className="num">{numero(s.envios)}</dd></div>
+          </dl>
+          <ul className="sis-lista sis-nota">
+            <li>Um backup por dia (os 30 mais recentes e o último de cada mês): o diário, as marcas do alerta, o tema, a IA e a configuração. O banco do relógio não entra — ele se reconstrói dos envios guardados.</li>
+            <li>Para guardar o banco em outro lugar (ex.: <code>D:/Databases/zay-health/saude.db</code>), ponha esse caminho em <code>"sqlite"</code> no health-config.json da pasta de configuração (bandeja → Abrir configurações) e reinicie o app: o banco atual é copiado para lá e o original fica onde estava. Pasta do OneDrive é recusada.</li>
+          </ul>
+          {s.aplicativo && (
+            <div className="acoes-linha">
+              <button type="button" className="bt" onClick={() => abrir('dados')}>Abrir pasta de dados</button>
+              <button type="button" className="bt" onClick={() => abrir('backups')}>Abrir backups</button>
+              <button type="button" className="bt" onClick={() => abrir('config')}>Abrir configurações</button>
+            </div>
+          )}
+          {aviso && <p className="sis-aviso" role="status">{aviso}</p>}
+        </>
+      )}
     </Painel>
   )
 }
@@ -88,7 +134,7 @@ function IniciarComWindows({ i }) {
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j.erro || `HTTP ${r.status}`)
       setE(j)
-      setAviso(j.ligado ? 'Ligado: no próximo login do Windows o receptor sobe sozinho, sem janela.' : 'Desligado: o receptor só sobe quando você abrir o Zay Health.')
+      setAviso(j.ligado ? 'Ligado: no próximo login do Windows o Zay Health abre sozinho na bandeja.' : 'Desligado: o Zay Health só abre quando você abrir.')
     } catch (err) {
       setAviso(String(err.message || err))
     }
@@ -105,8 +151,8 @@ function IniciarComWindows({ i }) {
           </button>
           <div>
             <b>{e.ligado ? 'Ligado' : 'Desligado'}</b>
-            <p>Com isto ligado, o receptor sobe sozinho quando você entra no Windows (sem janela e sem abrir o navegador),
-              e o iPhone sempre tem para onde mandar. Sem ele, o dia só entra depois que você abrir o Zay Health.</p>
+            <p>Com isto ligado, o Zay Health abre sozinho quando você entra no Windows, escondido na bandeja (sem abrir a
+              janela), e o iPhone sempre tem para onde mandar. Sem ele, o dia só entra depois que você abrir o Zay Health.</p>
           </div>
         </div>
       )}
@@ -171,7 +217,7 @@ export default function TelaSistema() {
     <div className="tela tela-sistema">
       <header className="tela-topo">
         <p className="rotulo-sis">Sistema</p>
-        <h2 className="tela-titulo">Recepção, IA, aparência e sobre</h2>
+        <h2 className="tela-titulo">Recepção, dados, IA, aparência e sobre</h2>
       </header>
       <div className="duas">
         <Recepcao i={0} />
@@ -181,10 +227,11 @@ export default function TelaSistema() {
         <Historico i={2} />
         <IniciarComWindows i={3} />
       </div>
-      <PainelIA i={4} />
-      <Aparencia i={5} />
+      <DadosEBackups i={4} />
+      <PainelIA i={5} />
+      <Aparencia i={6} />
       <div className="duas">
-        <Painel i={6} titulo="De onde vem a prontidão" sub="transparência da nota">
+        <Painel i={7} titulo="De onde vem a prontidão" sub="transparência da nota">
           <ul className="sis-lista">
             <li>Compara o dia com os <b>28 dias anteriores</b> dele mesmo (mediana e desvio robusto), não com tabela de população.</li>
             <li>Sete medidas somam ou tiram pontos a partir de 68: HRV (variabilidade da frequência cardíaca), FC em repouso, sono, sono reparador, respiração, temperatura do pulso e esforço de ontem.</li>
@@ -192,7 +239,7 @@ export default function TelaSistema() {
             <li>É uma medida do app para o dia a dia, não um diagnóstico.</li>
           </ul>
         </Painel>
-        <Sobre i={7} />
+        <Sobre i={8} />
       </div>
     </div>
   )

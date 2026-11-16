@@ -19,3 +19,7 @@ __pycache__/
 # a interface: dependências e build não são código-fonte
 node_modules/
 dist/
+
+# o empacotamento: saídas e o ícone são gerados
+/empacotamento/dist/
+/empacotamento/icone.ico

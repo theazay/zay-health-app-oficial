@@ -1,7 +1,10 @@
 # Zay Health — contexto para o Claude
 
 Sétimo app da oficina. Dados de saúde do **Apple Watch Ultra 2** do dono.
-**Versão 1.1 (15/11/2026): o receptor + a interface + o diário de alimentação e água.** A interface (React/Vite, como os
+**Versão 1.3 (15/11/2026): um APLICATIVO no padrão da família** (1.2 virou app; 1.3 alinhou
+bandeja, moldura, receptor como tela, backups, config\ e a chave "sqlite" aos irmãos) — ("eu não quero versão de navegador") —
+`Zay Health.exe` com janela própria (WebView2), bandeja e instalador, rodando o receptor por
+dentro; a interface e (1.1) o diário de alimentação e água. A interface (React/Vite, como os
 irmãos) nasceu no laboratório de UI (worktree `../zay-health-ui-lab`, branch `ui-lab`,
 proposta `fusao`; briefs em `lab/briefs/`) e foi migrada para `src/interface/`. O
 receptor (`servidor.py`, Python puro) serve o build em `/` e o painel de diagnóstico
@@ -17,7 +20,22 @@ com fontes: `docs/formato-hae.md` (pesquisa de 14/11/2026).
 
 ## Comandos
 
-- `python servidor.py` — sobe o receptor na porta **8810** e abre o app (`/`; painel em `/painel`)
+- `python launcher.py` — **o app** do código-fonte: janela nativa + bandeja + o receptor dentro
+  (`--bandeja` sobe escondido; `--sem-janela` cai no navegador). Instância única (mutex `ZayHealth`):
+  abrir de novo chama `GET /api/janela` e só traz a janela. Assume um `python servidor.py` avulso
+  da mesma casa (`subir_receptor(..., assumir_mesma_versao=True)`).
+- `Gerar instalador.bat` / `.\empacotamentouild.ps1` — régua + `Zay Health.exe` (PyInstaller,
+  onedir, oficina em `%LOCALAPPDATA%\zay-ferramentas\zay-health-desktop`, fora do OneDrive) +
+  `empacotamento\dist\instalador\Zay-Health-Setup-<v>.exe` (Inno Setup, por usuário, sem admin,
+  programa em `%LOCALAPPDATA%\Programs\Zay Health`; dados NUNCA no pacote nem no desinstalar)
+- `python servidor.py` — o receptor avulso, sem janela (porta **8810**; o app em `/`)
+- `python teste/servidor_sandbox.py` + `npx vite --mode sandbox` — o servidor de TESTE (8820, fechado
+  para a rede) sobre uma CÓPIA descartável da base, e o Vite (5184) apontando para ele. É assim que se
+  olha a interface pelo Claude (previews `zay-health-sandbox` e `zay-health-dev-sandbox`)
+- **NUNCA subir o receptor/app com a base REAL pelo Claude** (preview, Start-Process, pythonw): o
+  Claude desktop é pacote da Microsoft Store e o Windows DESVIA as gravações em `%LOCALAPPDATA%` dos
+  processos que ele lança para `Packages\Claude_*\LocalCache\Local\` — de 14 a 15/11/2026 todos os
+  envios foram parar lá e o app do dono viu a pasta vazia. O app tem `oferecer_resgate` para isso.
 - `npm run build` — interface em `dist/` (gitignorado; sem ele `/` cai no painel)
 - `npm run dev` — Vite em :5184 com proxy de `/api` para o receptor (dados reais, hot-reload)
 - `npm run teste` — Vitest do motor (`teste/motor.test.js`). **Rode sempre** ao mexer em `src/motor/`
@@ -66,8 +84,12 @@ com fontes: `docs/formato-hae.md` (pesquisa de 14/11/2026).
    Vagas: 6 conexões por aparelho, 32 no total, o painel tem vaga reservada.
 7. **Token e config fora do git.** Token curto, sem caracteres ambíguos e sem vírgula
    (o link do app separa cabeçalhos por vírgula).
-8. **Só biblioteca padrão do Python**, compatível com 3.8+. (A interface é JS/React; o
-   `node_modules/` e o `dist/` ficam fora do git.)
+8. **O receptor é só biblioteca padrão do Python**, compatível com 3.8+ — `python servidor.py`
+   sobe sem instalar nada. A CASCA do app (`launcher.py`: janela, bandeja) usa pywebview, pystray
+   e Pillow, como os irmãos, e sem elas cai para o navegador sem parar de receber. A interface é
+   JS/React; `node_modules/`, `dist/` e `empacotamento/dist/` ficam fora do git.
+   **Versão em quatro lugares:** `VERSAO_APP` (servidor.py), `ZAY_HEALTH_VERSAO` (versao.js),
+   `AppVersao` (empacotamento/instalador.iss) e `versao-info.txt`.
 9. Textos em pt-BR; todo texto vindo do iPhone passa por escape no painel; nenhum
    caminho de pasta da máquina aparece no painel.
 10. **A interface só fala com o receptor pela ponte** (`src/nucleo/ponte.js`): nenhuma
@@ -120,9 +142,34 @@ com fontes: `docs/formato-hae.md` (pesquisa de 14/11/2026).
   refeicoes (itens detalhados em JSON), agua, alimentos (os do dono, por 100 g), ajustes (metas).
   `GET /api/diario` (tudo) e `POST /api/diario {acao, dados}` (refeicao, apagar-refeicao, agua,
   apagar-agua, alimento, apagar-alimento, metas), validado campo a campo. Testes: `teste/test_diario.py`.
-- `inicio.py` — "Iniciar com o Windows": `Zay Health.vbs` na pasta Inicializar
-  (`pythonw servidor.py --silencioso`), desligado por padrão; `GET/POST /api/inicio`.
+- `launcher.py` — o APLICATIVO (1.2/1.3): `JanelaApp` (pywebview; fechar = esconder, o app segue na
+  bandeja recebendo) com a MOLDURA da família (`_Moldura`/`_ApiJanela`, porte do Track; a borda acende
+  na luz do tema — `pintarBorda` em `src/interface/moldura/`, como o Finance), bandeja IGUAL à dos
+  irmãos + "Receptor do iPhone" (abre `#/receptor` na janela; `teste/test_launcher.py` confere a
+  ordem e o que cada item faz), Status/diagnóstico/Reiniciar, `oferecer_resgate` (cópia presa no
+  cache do Claude → pergunta, backup da casa, traz), mutex, logs em `<casa>\logs\` (`launcher.log` e
+  `receptor.log` — sem console, o print do receptor vai para lá), `desenhar_marca` (bandeja e .ico).
+  Encerrar: `/api/encerrar` com o token derruba o serve_forever e o vigia fecha o app inteiro.
+- `firewall.py` — (1.3.2) o Firewall do Windows deixa o iPhone chegar até ESTE programa? Só LÊ, pela
+  interface COM `HNetCfg.FwPolicy2` (rápida e sem administrador; `Get-NetFirewallPortFilter` leva ~20 s
+  e nega parte das regras). Regras de app da Store/serviço (com `LocalUserOwner`/`LocalAppPackageId`)
+  não valem para um .exe comum. `avaliar` é puro (`teste/test_firewall.py`); `Conferidor` guarda 60 s.
+  `GET /api/firewall[?novo=1]`, linha no Status, aviso na bandeja ao abrir e na tela Receptor. Nunca
+  mexe no Firewall — devolve o comando (`Set-NetFirewallRule ... -Program Any` para a regra presa a
+  outro programa; `New-NetFirewallRule` sem regra). 15/11/2026: a regra estava presa ao python.exe e o
+  `Zay Health.exe` ficou barrado por horas, em silêncio.
+- `inicio.py` — "Iniciar com o Windows": `Zay Health.vbs` na pasta Inicializar que abre o APP
+  na bandeja (`Zay Health.exe --bandeja`; do código-fonte, `pythonw launcher.py --bandeja`),
+  desligado por padrão; `GET/POST /api/inicio` e o item da bandeja.
   `ZAY_HEALTH_INICIO_DIR` desvia a pasta (os testes usam).
+- **Padrão da família (1.3):** config em `<casa>\config\health-config.json` (`arquivo_config`,
+  `realocar_config` — o launcher move o da raiz uma vez); a chave `"sqlite"` (null = `dados\saude.db`;
+  um caminho = lá, com o `diario.db` ao lado; caminho novo vazio recebe uma CÓPIA do banco atual no
+  início; OneDrive é recusado) em `banco_da_casa`; `backups.py` (um zip por dia em `<casa>ackups\`:
+  diario.db, marcas, tema, IA, config — o saude.db não, ele se refaz dos brutos; poda: 30 + o último de
+  cada mês); `GET /api/vivo` (+ `marcar_encerrando`), `/api/saude` (Status, Dados e backups — sem
+  pasta da máquina), `/api/receptor` (a tela Receptor) e `POST /api/sistema/abrir` (só no app).
+  O `/painel` HTML ficou só para o `python servidor.py` sem build — a interface usa a tela Receptor.
 - **Arquivos da interface:** `/` e `/assets/<nome>` (só arquivos diretos de `dist/assets`,
   nome validado por regex, tipos conhecidos, cache imutável — o nome tem hash), CSP
   `script-src 'self'`. Tudo só para 127.0.0.1 com Host local, como o painel.
@@ -149,6 +196,11 @@ com fontes: `docs/formato-hae.md` (pesquisa de 14/11/2026).
   dependem do relógio sincronizar com o iPhone; a temperatura do pulso da madrugada pode
   chegar antes delas. O app mostra o dia sem a noite e avisa "a noite ainda não chegou"; a automação
   "Fases do sono" do Health Auto Export roda a cada 6 h.
+- **Janela larga (1.2):** o miolo NÃO tem teto de largura (tinha 1480 px e o app maximizado
+  deixava uma faixa morta à direita — print do dono, 15/11/2026). `teste/layout.test.js` (Vitest)
+  reprova se um max-width voltar; `teste/layout-janela.js` mede de verdade na página (com o
+  `npm run dev`: `fetch('/teste/layout-janela.js')` + eval + `__medirJanela([...telas])`) — rodar em
+  1280, 1600, 1920, 2000, 2560 e 3440 px ao mexer em casca/grade.
 - **Cache por base de dados na interface:** as memorizações por dia (`prontidao`,
   `primeiroDia`...) são `WeakMap` pelo objeto `dados` — envio novo = objeto novo = conta
   refeita. Cache só por dia (como no lab, onde o retrato era imutável) mostraria número velho.

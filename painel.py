@@ -70,36 +70,60 @@ SECOES = {
     "heartRateNotifications": "Alertas de frequência cardíaca",
 }
 
+# os seis temas da família (os mesmos de src/interface/tema.css): (luz, vácuo, breu)
+TEMAS = {
+    "monarca": ("#b99cff", "#06050c", "#0a0813"), "prata": ("#d6e4ee", "#04060a", "#070a10"),
+    "despertar": ("#5cd6ff", "#03070b", "#060b11"), "ambar": ("#ffbe5c", "#080705", "#0d0b08"),
+    "carmesim": ("#ff6b83", "#090506", "#0f0809"), "chama": ("#ff8a47", "#090605", "#0f0a08"),
+}
+
+
+def css_do_tema(tema, fontes=None):
+    """As variáveis do painel na luz do tema escolhido no app (1.2: o painel segue o tema)."""
+    luz, vacuo, breu = TEMAS.get(tema) or TEMAS["monarca"]
+    faces = "".join(
+        f"@font-face{{font-family:'{nome}';font-weight:{peso};font-display:swap;src:url('{url}') format('woff2')}}"
+        for nome, peso, url in (fontes or ()))
+    return (faces + f":root{{--fundo:{vacuo};--painel:color-mix(in srgb,{luz} 5%,{breu});"
+            f"--linha:color-mix(in srgb,{luz} 16%,transparent);--texto:#e9eff4;--suave:#aab7c4;"
+            f"--fraco:#7f8e9d;--acento:{luz};--alerta:#ffe7a8;--erro:#ff6b7d;--azul:{luz};"
+            f"--fundo-2:color-mix(in srgb,{luz} 12%,{breu})}}")
+
+
 CSS = """
-:root{--fundo:#0f1214;--painel:#171b1f;--linha:#262c33;--texto:#e7ebee;--suave:#97a3ad;
---fraco:#6b7680;--acento:#3ddc97;--alerta:#f2b84b;--erro:#ff6b6b;--azul:#6cb6ff}
 *{box-sizing:border-box}
 body{margin:0;background:var(--fundo);color:var(--texto);
-font:14px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif}
+font:14px/1.5 "Inter Tight","Segoe UI",system-ui,-apple-system,sans-serif}
+.voltar{display:inline-flex;align-items:center;gap:6px;color:var(--acento);text-decoration:none;
+font:600 12px/1 "Rajdhani","Segoe UI",sans-serif;letter-spacing:.14em;text-transform:uppercase;
+padding:7px 12px 7px 9px;border:1px solid var(--linha);border-radius:8px}
+.voltar:hover{border-color:var(--acento);background:var(--fundo-2)}
+.marca{font:700 13px/1 "Rajdhani","Segoe UI",sans-serif;letter-spacing:.24em;color:var(--acento)}
+.marca small{color:var(--fraco);letter-spacing:.12em;font-weight:600;margin-left:6px}
 main{max-width:1080px;margin:0 auto;padding:28px 16px 64px}
 header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22px}
-h1{font-size:20px;margin:0;font-weight:650;letter-spacing:.2px}
+h1{font:600 22px/1.1 "Rajdhani","Segoe UI",sans-serif;margin:0;letter-spacing:.03em}
 h1 small{color:var(--fraco);font-weight:400;font-size:13px;margin-left:6px}
 h2{font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--suave);
 margin:30px 0 10px;font-weight:600}
 .estado{margin-left:auto;display:flex;align-items:center;gap:8px;padding:6px 12px;
 border-radius:999px;background:var(--painel);border:1px solid var(--linha);font-size:13px}
 .ponto{width:8px;height:8px;border-radius:50%;background:var(--fraco)}
-.ponto.ok{background:var(--acento);box-shadow:0 0 0 4px rgba(61,220,151,.15)}
+.ponto.ok{background:var(--acento);box-shadow:0 0 0 4px color-mix(in srgb,var(--acento) 18%,transparent)}
 .ponto.alerta{background:var(--alerta)}.ponto.erro{background:var(--erro)}
 .cartao{background:var(--painel);border:1px solid var(--linha);border-radius:12px;padding:18px 20px}
-.ligar{border-color:#2d4a3e}
+.ligar{border-color:color-mix(in srgb,var(--acento) 35%,transparent)}
 .passos{list-style:none;margin:14px 0 0;padding:0;counter-reset:p}
 .passos>li{counter-increment:p;display:grid;grid-template-columns:28px 1fr;gap:12px;
 padding:14px 0;border-top:1px solid var(--linha)}
 .passos>li::before{content:counter(p);width:24px;height:24px;border-radius:50%;
-background:#20302a;color:var(--acento);display:grid;place-items:center;font-size:12px;font-weight:700}
+background:var(--fundo-2);color:var(--acento);display:grid;place-items:center;font-size:12px;font-weight:700}
 .passos p{margin:2px 0 8px;color:var(--suave)}
 .linha-copia{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0}
 .codigo{font:700 30px/1 ui-monospace,"Cascadia Mono",Consolas,monospace;letter-spacing:6px;
 color:var(--acento)}
 code{font:13px/1.4 ui-monospace,"Cascadia Mono",Consolas,monospace;color:var(--texto);
-background:#0b0e10;border:1px solid var(--linha);border-radius:6px;padding:4px 8px;
+background:var(--fundo);border:1px solid var(--linha);border-radius:6px;padding:4px 8px;
 overflow-wrap:anywhere}
 button{background:transparent;color:var(--azul);border:1px solid var(--linha);border-radius:6px;
 padding:4px 10px;font:inherit;font-size:12px;cursor:pointer}
@@ -118,7 +142,7 @@ td small,.fraco{color:var(--fraco)}
 .vazio{color:var(--fraco);padding:18px 20px}
 .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;
 border:1px solid var(--linha);color:var(--suave)}
-.tag.ok{color:var(--acento);border-color:#2d4a3e}.tag.erro{color:var(--erro);border-color:#5a2c2c}
+.tag.ok{color:var(--acento);border-color:color-mix(in srgb,var(--acento) 35%,transparent)}.tag.erro{color:var(--erro);border-color:#5a2c2c}
 .tag.pendente{color:var(--alerta);border-color:#5a4a2c}
 details summary{cursor:pointer;color:var(--azul);font-size:12px}
 details pre{white-space:pre-wrap;font-size:12px;color:var(--suave);margin:6px 0 0}
@@ -320,7 +344,8 @@ def _bloco_recusas(recusas):
 
 
 def renderizar(dados, config, ips, versao, nonce="", recusas=(), alcancado=None,
-               nome_local=None, codigo="000000", codigo_restante=600):
+               nome_local=None, codigo="000000", codigo_restante=600, tema="monarca", fontes=None,
+               voltar=None):
     """codigo=None → pareamento bloqueado (o cartão mostra o botão de gerar outro)."""
     porta = int(config.get("porta") or 8810)
     classe, texto_estado = _estado(dados)
@@ -429,9 +454,10 @@ def renderizar(dados, config, ips, versao, nonce="", recusas=(), alcancado=None,
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Zay Health · receptor</title><style>{CSS}</style></head>
+<title>Zay Health · receptor</title><style>{css_do_tema(tema, fontes)}{CSS}</style></head>
 <body><main>
-<header><h1>Zay Health<small>receptor · v{_e(versao)}</small></h1>
+<header>{f'<a class="voltar" href="{_e(voltar)}">&larr; Voltar ao app</a>' if voltar else ''}
+<h1>Painel do receptor<small>ZAY · status window · v{_e(versao)}</small></h1>
 <div class="estado"><i class="ponto {classe}"></i>{_e(texto_estado)}</div></header>
 {_vincular(config, ips, porta, nome_local, codigo, codigo_restante, alcancado, aberto=not algum_ok)}
 {_bloco_recusas(recusas)}

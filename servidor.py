@@ -55,8 +55,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import backups
 import banco_saude
 import diario
+import firewall
 import ingestao
 import ia
 import inicio
@@ -66,8 +68,18 @@ import retrato
 import trava
 import vinculo
 
-VERSAO_APP = "1.1"
+VERSAO_APP = "1.3.2"
 APP_ID = "zay-health"
+# o aplicativo (launcher.py) pendura aqui: True quando o receptor mora no app (janela + bandeja),
+# e a função que traz a janela para a frente (GET /api/janela — a 2ª instância chama)
+APLICATIVO = False
+MOSTRAR_JANELA = None
+# o app está encerrando (bandeja/API): /api/vivo avisa a página antes de a porta sumir (padrão da família)
+_ENCERRANDO = [False]
+
+
+def marcar_encerrando():
+    _ENCERRANDO[0] = True
 
 ROTAS_RECEPTOR = ("/hae", "/api/receber/hae")
 ROTA_PAREAR = "/parear"
@@ -75,7 +87,7 @@ ROTAS_IA_POST = ("/api/ia/ligar", "/api/ia/selecao", "/api/ia/modelo", "/api/ia/
                  "/api/ia/explicar", "/api/ia/diario")
 LIMITE_IA = 64 * 1024                  # o resumo do dia cabe com folga
 # a interface (React, build em dist/): servida só a este PC, como o painel
-ROTAS_APP_POST = ("/api/marcas", "/api/inicio", "/api/diario")
+ROTAS_APP_POST = ("/api/marcas", "/api/inicio", "/api/diario", "/api/tema", "/api/sistema/abrir")
 LIMITE_APP = 512 * 1024                # marcas do alerta: milhares de dias cabem
 PASTA_APP = Path(__file__).resolve().parent / "dist"
 _RE_ARQUIVO_APP = re.compile(r"^/assets/[A-Za-z0-9._-]+$")
@@ -92,6 +104,10 @@ CONFIG_PADRAO = {
     "token": None,
     "limite_mb": 256,
     "agrupamento": "",
+    # onde fica o banco (padrão da família: a chave "sqlite" do config). null = o padrão, em
+    # <casa>\dados\saude.db; um caminho = lá (ex.: "D:/Databases/zay-health/saude.db"); o
+    # diario.db mora ao lado. Mudou o caminho? No próximo início o banco atual é copiado para lá.
+    "sqlite": None,
 }
 
 # sem 0/o/1/l/i: o token pode ser digitado à mão no iPhone
@@ -192,9 +208,70 @@ def _validar_config(cfg):
     elif not isinstance(agr, str):
         erros.append('"agrupamento" deve ser texto')
 
+    sq = cfg.get("sqlite")
+    if sq is not None and not (isinstance(sq, str) and sq.strip().lower().endswith(".db")):
+        erros.append('"sqlite" deve ser null (o padrão) ou o caminho do arquivo do banco, '
+                     'terminando em .db (ex.: "D:/Databases/zay-health/saude.db")')
+
     if erros:
         raise SystemExit("health-config.json com problema:\n  - " + "\n  - ".join(erros))
     return cfg
+
+
+def arquivo_config(casa):
+    """O config mora em <casa>/config/ (padrão da família: a pasta que a bandeja abre); um
+    health-config.json antigo na raiz da casa vale até o app realocá-lo (realocar_config)."""
+    novo = Path(casa) / "config" / "health-config.json"
+    velho = Path(casa) / "health-config.json"
+    return novo if novo.exists() or not velho.exists() else velho
+
+
+def realocar_config(casa):
+    """Uma vez: o health-config.json da raiz vai para config/ (o launcher chama no início)."""
+    novo = Path(casa) / "config" / "health-config.json"
+    velho = Path(casa) / "health-config.json"
+    if velho.exists() and not novo.exists():
+        novo.parent.mkdir(parents=True, exist_ok=True)
+        velho.replace(novo)
+        return True
+    return False
+
+
+def _copiar_sqlite(origem, destino):
+    """Cópia consistente (API de backup do SQLite) — vale com o WAL no meio."""
+    tmp = destino.with_name(destino.name + ".copiando")
+    a = sqlite3.connect(str(origem))
+    b = sqlite3.connect(str(tmp))
+    try:
+        a.backup(b)
+    finally:
+        b.close()
+        a.close()
+    tmp.replace(destino)
+
+
+def banco_da_casa(casa, config):
+    """O arquivo do saude.db pela chave "sqlite" (padrão da família). Caminho novo e vazio com o
+    banco antigo no padrão: copia o antigo (e o diario.db) para lá — o original fica onde estava.
+    Recusa pasta do OneDrive (dado de saúde não sobe para a nuvem — regra nº 1)."""
+    padrao = Path(casa) / "dados" / "saude.db"
+    sq = config.get("sqlite")
+    if not sq:
+        return padrao
+    alvo = Path(str(sq).strip()).expanduser()
+    if not alvo.is_absolute():
+        raise RuntimeError('"sqlite" precisa ser um caminho completo (ex.: "D:/Databases/zay-health/saude.db").')
+    if em_pasta_de_nuvem(alvo):
+        raise RuntimeError('"sqlite" aponta para dentro do OneDrive: dado de saúde não vai para a nuvem. '
+                           'Escolha uma pasta local (ex.: "D:/Databases/zay-health/saude.db").')
+    alvo.parent.mkdir(parents=True, exist_ok=True)
+    if not alvo.exists() and padrao.exists() and alvo.resolve() != padrao.resolve():
+        _copiar_sqlite(padrao, alvo)
+        _log(f"banco copiado para o caminho do config (\"sqlite\"): {alvo.name}")
+        d_velho, d_novo = padrao.with_name("diario.db"), alvo.with_name("diario.db")
+        if d_velho.exists() and not d_novo.exists():
+            _copiar_sqlite(d_velho, d_novo)
+    return alvo
 
 
 def carregar_config(arq):
@@ -358,10 +435,16 @@ class ErroHTTP(Exception):
 class Contexto:
     """Estado do servidor. Os testes criam um com pasta temporária."""
 
-    def __init__(self, pasta_dados, config, arq_banco=None):
+    def __init__(self, pasta_dados, config, arq_banco=None, arq_config=None):
         self.pasta_dados = Path(pasta_dados)
+        self.casa = self.pasta_dados.parent
+        self.arq_config = Path(arq_config) if arq_config else None
         self.pasta_recebidos = self.pasta_dados / "recebidos"
         self.arq_banco = Path(arq_banco) if arq_banco else self.pasta_dados / "saude.db"
+        self.pasta_bancos = self.arq_banco.parent          # o diario.db mora ao lado do saude.db
+        self.no_ar_desde = time.time()
+        # o Firewall do Windows deixa o iPhone chegar até ESTE programa? (só lê; ver firewall.py)
+        self.firewall = firewall.Conferidor(int(config.get("porta") or 8810), sys.executable)
         self.config = config
         self.limite_bytes = int(float(config.get("limite_mb") or 256) * 1024 * 1024)
         self.id_casa = hashlib.sha256(
@@ -382,7 +465,89 @@ class Contexto:
         self._trava_retrato = threading.Lock()
         self._retrato = (None, b"")             # (marca dos dados, JSON pronto)
 
+    # ---------------------------------------------------- backups ------
+
+    def backup_do_dia(self):
+        """O backup automático de hoje (se ainda não houver). Nunca derruba nada."""
+        try:
+            novo = backups.fazer(self.casa, self.pasta_dados, self.pasta_bancos, self.arq_config)
+            if novo:
+                _log(f"backup automático: {novo.name}")
+        except Exception as e:  # noqa: BLE001
+            _log(f"backup automático falhou ({type(e).__name__}: {e})")
+
+    def iniciar_backups(self):
+        """No início e a cada hora confere se o de hoje já existe (o app pode ficar dias no ar)."""
+        def laco():
+            while True:
+                self.backup_do_dia()
+                time.sleep(3600)
+        threading.Thread(target=laco, name="zay-backups", daemon=True).start()
+
     # ---------------------------------------------------- a interface ---
+
+    def saude(self):
+        """O estado para a bandeja (Status), o Sobre e a seção Dados e backups. Sem caminho de
+        pasta nenhum (regra da família: a interface nunca mostra pastas da máquina)."""
+        con = banco_saude.conectar(self.arq_banco)
+        try:
+            envios, ultimo = con.execute("SELECT COUNT(*), MAX(recebido_em) FROM recebimentos").fetchone()
+        finally:
+            con.close()
+        bks = backups.listar(backups.pasta(self.casa))
+        try:
+            tamanho = self.arq_banco.stat().st_size
+        except OSError:
+            tamanho = 0
+        return {
+            "versao": VERSAO_APP, "aplicativo": bool(APLICATIVO), "modo": "sqlite",
+            "bancoNoPadrao": self.arq_banco.resolve() == (self.pasta_dados / "saude.db").resolve(),
+            "bancoArquivo": self.arq_banco.name, "bancoMb": round(tamanho / 1048576, 1),
+            "envios": envios, "ultimoEnvio": ultimo, "noArDesde": int(self.no_ar_desde),
+            "backups": {"quantos": len(bks), "ultimo": bks[0]["dia"] if bks else None},
+            "ia": bool(ia.preferencias().get("ligada")),
+            "firewall": self.estado_firewall(),
+        }
+
+    def estado_firewall(self, forcar=False):
+        if not self.config.get("receptor_na_rede"):
+            return {"verificado": False, "libera": None, "motivo": "receptor fechado para a rede", "comando": None}
+        return self.firewall.estado(forcar=forcar, esperar=forcar)
+
+    def receptor(self):
+        """Tudo o que a tela Receptor mostra (o que antes só o painel HTML tinha)."""
+        porta = self.config.get("porta") or 8810
+        ips = ips_da_rede()
+        nome = nome_local()
+        codigo, restante = self.codigo_pareamento()
+        url_ip = f"http://{ips[0]}:{porta}/parear" if ips else None
+        url_nome = f"http://{nome}:{porta}/parear" if nome else None
+        return {
+            "naRede": bool(self.config.get("receptor_na_rede")), "porta": porta, "ips": ips,
+            "urlParear": url_ip, "urlParearNome": url_nome,
+            "urlEnvio": (url_ip or url_nome or "").replace("/parear", "/hae") or None,
+            "token": self.config.get("token") or "",
+            "codigo": codigo, "codigoRestante": restante,
+            "alcancado": self.endereco_alcancado, "recusas": list(self.recusas),
+            "regraFirewall": (f'New-NetFirewallRule -DisplayName "Zay Health - receptor ({porta})" '
+                              f'-Direction Inbound -Action Allow -Protocol TCP -LocalPort {porta} '
+                              f'-RemoteAddress LocalSubnet -Profile Any'),
+        }
+
+    def tema(self):
+        """O tema escolhido no app (o painel do receptor pinta com ele). Padrão: Monarca."""
+        try:
+            t = json.loads((self.pasta_dados / "interface.json").read_text(encoding="utf-8")).get("tema")
+        except (OSError, ValueError, AttributeError):
+            t = None
+        return t if t in painel.TEMAS else "monarca"
+
+    def gravar_tema(self, tema):
+        if tema not in painel.TEMAS:
+            raise ValueError("tema desconhecido")
+        _gravar_atomico(self.pasta_dados / "interface.json",
+                        json.dumps({"tema": tema}).encode("utf-8"))
+        return {"tema": tema}
 
     def marca_dados(self):
         """Muda quando chega envio novo, quando a fila termina de traduzir ou depois de
@@ -1022,7 +1187,35 @@ class Servidor(BaseHTTPRequestHandler):
             return
 
         if rota == "/api/diario":
-            self._json(200, diario.ler(self.ctx.pasta_dados))
+            self._json(200, diario.ler(self.ctx.pasta_bancos))
+            return
+
+        if rota == "/api/vivo":
+            self._json(200, {"vivo": True, "encerrando": _ENCERRANDO[0], "versao": VERSAO_APP})
+            return
+
+        if rota == "/api/saude":
+            self._json(200, self.ctx.saude())
+            return
+
+        if rota == "/api/receptor":
+            self._json(200, self.ctx.receptor())
+            return
+
+        if rota == "/api/firewall":
+            forcar = "novo=1" in (urlparse(self.path).query or "")
+            self._json(200, self.ctx.estado_firewall(forcar=forcar))
+            return
+
+        if rota == "/api/janela":
+            # o aplicativo já aberto traz a janela para a frente (2º clique no atalho)
+            ok = False
+            if callable(MOSTRAR_JANELA):
+                try:
+                    ok = bool(MOSTRAR_JANELA())
+                except Exception:  # noqa: BLE001
+                    ok = False
+            self._json(200, {"ok": ok})
             return
 
         if rota in ("/", "/painel"):
@@ -1034,11 +1227,13 @@ class Servidor(BaseHTTPRequestHandler):
                 con.close()
             nonce = secrets.token_urlsafe(16)
             codigo, restante = self.ctx.codigo_pareamento()     # (None, 0) = travado
+            com_app = (PASTA_APP / "index.html").is_file()
             html = painel.renderizar(
                 dados, self.ctx.config, ips_da_rede(), VERSAO_APP, nonce=nonce,
                 recusas=list(self.ctx.recusas), alcancado=self.ctx.endereco_alcancado,
-                nome_local=nome_local(), codigo=codigo, codigo_restante=restante)
-            csp = ("default-src 'none'; style-src 'unsafe-inline'; "
+                nome_local=nome_local(), codigo=codigo, codigo_restante=restante,
+                tema=self.ctx.tema(), fontes=_fontes_do_app(), voltar="/#/sistema" if com_app else None)
+            csp = ("default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; "
                    f"script-src 'nonce-{nonce}'; connect-src 'self'; img-src 'self' data:; "
                    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
             self._html(200, html, csp)
@@ -1050,6 +1245,7 @@ class Servidor(BaseHTTPRequestHandler):
 
         if rota == "/api/info":
             self._json(200, {"app": APP_ID, "versao": VERSAO_APP, "casa": self.ctx.id_casa,
+                             "aplicativo": bool(APLICATIVO),
                              "receptor_na_rede": bool(self.ctx.config.get("receptor_na_rede")),
                              "porta": self.server.server_address[1]})
             return
@@ -1140,8 +1336,12 @@ class Servidor(BaseHTTPRequestHandler):
         try:
             if rota == "/api/marcas":
                 self._json(200, marcas.gravar(self.ctx.pasta_dados, corpo))
+            elif rota == "/api/tema":
+                self._json(200, self.ctx.gravar_tema(corpo.get("tema")))
             elif rota == "/api/diario":
-                self._json(200, diario.agir(self.ctx.pasta_dados, corpo.get("acao"), corpo.get("dados")))
+                self._json(200, diario.agir(self.ctx.pasta_bancos, corpo.get("acao"), corpo.get("dados")))
+            elif rota == "/api/sistema/abrir":
+                self._json(200, self._abrir_pasta(corpo.get("alvo")))
             else:
                 r = inicio.definir(corpo.get("ligado"))
                 _log("Iniciar com o Windows: " + ("ligado" if r["ligado"] else "desligado"))
@@ -1153,6 +1353,20 @@ class Servidor(BaseHTTPRequestHandler):
         except OSError as e:
             self._json(500, {"erro": f"não consegui gravar ({type(e).__name__})"})
 
+    def _abrir_pasta(self, alvo):
+        """Abre uma pasta do app no Explorer — só no aplicativo (padrão do Timesheet). O caminho
+        nunca volta para a tela."""
+        pastas = {"dados": self.ctx.pasta_dados, "backups": backups.pasta(self.ctx.casa),
+                  "logs": self.ctx.casa / "logs", "config": self.ctx.casa / "config",
+                  "banco": self.ctx.pasta_bancos}
+        if alvo not in pastas:
+            raise ValueError("pasta desconhecida")
+        if not APLICATIVO or os.name != "nt":
+            raise RuntimeError("abrir pastas só pelo aplicativo")
+        pastas[alvo].mkdir(parents=True, exist_ok=True)
+        os.startfile(str(pastas[alvo]))   # noqa: S606 — nunca explorer.exe <caminho>
+        return {"ok": True}
+
     def do_POST(self):
         ip = self._ip()
         try:
@@ -1163,6 +1377,7 @@ class Servidor(BaseHTTPRequestHandler):
             rota = self._rota()
 
             if rota == "/api/encerrar":
+                marcar_encerrando()
                 self._descartar_resto()
                 self.close_connection = True
                 self._json(200, {"ok": True, "msg": "encerrando"})
@@ -1421,13 +1636,15 @@ def _info_porta(porta):
         return None
 
 
-def _assumir_porta(host, porta, ctx):
+def _assumir_porta(host, porta, ctx, mesma_versao=False):
     """Se uma versão MAIS ANTIGA deste app, da mesma casa, ocupa a porta, pede
-    para ela encerrar. Cópia de outra pasta ou versão mais nova: não mexe."""
+    para ela encerrar. Cópia de outra pasta ou versão mais nova: não mexe.
+    `mesma_versao=True` (o aplicativo): também assume um receptor avulso da MESMA versão."""
     info = _info_porta(porta)
     if not info or info.get("app") != APP_ID or info.get("casa") != ctx.id_casa:
         return None
-    if _versao_tupla(info.get("versao")) >= _versao_tupla(VERSAO_APP):
+    v_dela, v_minha = _versao_tupla(info.get("versao")), _versao_tupla(VERSAO_APP)
+    if v_dela > v_minha or (v_dela == v_minha and not (mesma_versao and not info.get("aplicativo"))):
         return None
     print(f"Zay Health {info.get('versao', '?')} na porta {porta} — encerrando para "
           "assumir com esta versão...")
@@ -1445,6 +1662,73 @@ def _assumir_porta(host, porta, ctx):
         except OSError:
             continue
     return None
+
+
+def _fontes_do_app():
+    """As fontes do build (nome com hash) para o painel do receptor falar a mesma voz do app."""
+    pasta = PASTA_APP / "assets"
+    saida = []
+    for nome, peso, prefixo in (("Rajdhani", 600, "rajdhani-latin-600-normal-"),
+                                ("Inter Tight", 400, "inter-tight-latin-400-normal-")):
+        achados = sorted(pasta.glob(prefixo + "*.woff2")) if pasta.is_dir() else []
+        if achados:
+            saida.append((nome, peso, "/assets/" + achados[0].name))
+    return saida
+
+
+class JaRodando(Exception):
+    """Esta mesma casa já tem um receptor desta versão (ou mais nova) no ar."""
+
+    def __init__(self, porta, versao):
+        super().__init__(f"o Zay Health {versao} já está no ar na porta {porta}")
+        self.porta, self.versao = porta, versao
+
+
+def subir_receptor(casa, config, assumir_mesma_versao=False):
+    """Abre o banco, toma a trava da casa e liga o servidor HTTP (ainda sem servir).
+    É o que `python servidor.py` e o aplicativo (launcher.py) fazem para subir.
+    `assumir_mesma_versao`: o aplicativo pede para um receptor avulso (python servidor.py)
+    da mesma casa encerrar e assume a porta — a janela e a bandeja precisam ser donas dele.
+    → {servidor, ctx, trava, porta, na_rede, url, retomados}; JaRodando / RuntimeError."""
+    ctx = Contexto(casa / "dados", config, arq_banco=banco_da_casa(casa, config),
+                   arq_config=arquivo_config(casa))  # RuntimeError: banco de outra versão / caminho ruim
+    porta = config["porta"]
+    na_rede = config["receptor_na_rede"] is True
+    host = "0.0.0.0" if na_rede else "127.0.0.1"
+    url = f"http://localhost:{porta}"
+    trava_srv = trava.do_servidor(ctx.pasta_dados)
+    servidor = None
+
+    if trava_srv.tomar():
+        try:
+            servidor = ServidorHTTP((host, porta), Servidor, ctx)
+        except OSError:
+            servidor = _assumir_porta(host, porta, ctx, assumir_mesma_versao)
+    else:
+        servidor = _assumir_porta(host, porta, ctx, assumir_mesma_versao)
+        if servidor is not None:
+            for _ in range(20):                           # ela solta a trava ao sair
+                if trava_srv.tomar():
+                    break
+                time.sleep(0.5)
+            else:
+                servidor.server_close()
+                servidor = None
+    if servidor is None:
+        info = _info_porta(porta)
+        if info and info.get("app") == APP_ID and info.get("casa") == ctx.id_casa:
+            raise JaRodando(porta, info.get("versao"))
+        if not trava_srv.tomar():
+            raise RuntimeError("O Zay Health já está rodando com esta pasta de dados (em outra "
+                               "porta). Encerre-o antes.")
+        if info and info.get("app") == APP_ID:
+            raise RuntimeError(f"Outra cópia do Zay Health (outra pasta de dados) ocupa a porta "
+                               f"{porta}. Encerre-a ou troque \"porta\" no config.")
+        raise RuntimeError(f"A porta {porta} está ocupada por outro programa. "
+                           "Troque \"porta\" no health-config.json.")
+    ctx.iniciar_backups()
+    return {"servidor": servidor, "ctx": ctx, "trava": trava_srv, "porta": porta,
+            "na_rede": na_rede, "url": url, "retomados": ctx.retomar_pendentes()}
 
 
 USO = """uso:
@@ -1488,12 +1772,12 @@ def _main_reprocessar(casa, config):
         _erro("Uma importação do export.zip está rodando. Espere terminar.")
     try:
         try:
-            ctx = Contexto(dados, config)
+            ctx = Contexto(dados, config, arq_banco=banco_da_casa(casa, config))
         except RuntimeError as e:
             if "MAIS NOVA" in str(e):
                 _erro(str(e))
             # schema antigo: guarda como .bak (com o WAL incorporado) e começa do zero
-            antigo = dados / "saude.db"
+            antigo = banco_da_casa(casa, config)
             import sqlite3 as _sq
             con = _sq.connect(str(antigo))
             try:
@@ -1507,7 +1791,7 @@ def _main_reprocessar(casa, config):
                 if p.exists():
                     p.unlink()
             print(f"Banco de versão anterior guardado como {destino.name}")
-            ctx = Contexto(dados, config)
+            ctx = Contexto(dados, config, arq_banco=antigo)
         reprocessar(ctx)
     finally:
         t_imp.soltar()
@@ -1522,7 +1806,7 @@ def main():
     _console_utf8()
     silencioso = "--silencioso" in args
     casa = pasta_casa()
-    config = carregar_config(casa / "health-config.json")
+    config = carregar_config(arquivo_config(casa))
     if em_pasta_de_nuvem(casa):
         print("ATENÇÃO: a pasta de dados está dentro do OneDrive — os dados de saúde "
               "vão para a nuvem. Ajuste ZAY_HEALTH_CASA se não for isso que você quer.")
@@ -1532,50 +1816,18 @@ def main():
         return
 
     try:
-        ctx = Contexto(casa / "dados", config)
-    except RuntimeError as e:                  # banco de outra versão
+        r = subir_receptor(casa, config)
+    except JaRodando as e:
+        print(f"O Zay Health {e.versao} já está rodando na porta {e.porta}. "
+              "(Mudanças no config só valem depois de encerrá-lo.)")
+        if not silencioso:
+            webbrowser.open(f"http://localhost:{e.porta}")
+        return
+    except RuntimeError as e:
         _erro(str(e))
+    servidor, trava_srv, porta, na_rede, url, retomados = (
+        r["servidor"], r["trava"], r["porta"], r["na_rede"], r["url"], r["retomados"])
 
-    porta = config["porta"]
-    na_rede = config["receptor_na_rede"] is True
-    host = "0.0.0.0" if na_rede else "127.0.0.1"
-    url = f"http://localhost:{porta}"
-    trava_srv = trava.do_servidor(ctx.pasta_dados)
-    servidor = None
-
-    if trava_srv.tomar():
-        try:
-            servidor = ServidorHTTP((host, porta), Servidor, ctx)
-        except OSError:
-            servidor = _assumir_porta(host, porta, ctx)   # versão 0.2 (sem trava) na porta
-    else:
-        servidor = _assumir_porta(host, porta, ctx)       # versão mais antiga desta casa
-        if servidor is not None:
-            for _ in range(20):                           # ela solta a trava ao sair
-                if trava_srv.tomar():
-                    break
-                time.sleep(0.5)
-            else:
-                servidor.server_close()
-                servidor = None
-    if servidor is None:
-        info = _info_porta(porta)
-        if info and info.get("app") == APP_ID and info.get("casa") == ctx.id_casa:
-            print(f"O Zay Health {info.get('versao')} já está rodando na porta {porta}. "
-                  "(Mudanças no config só valem depois de encerrá-lo.)")
-            if not silencioso:
-                webbrowser.open(url)
-            return
-        if not trava_srv.tomar():
-            _erro("O Zay Health já está rodando com esta pasta de dados (em outra porta). "
-                  "Encerre-o antes.")
-        if info and info.get("app") == APP_ID:
-            _erro(f"ERRO: outra cópia do Zay Health (outra pasta de dados) ocupa a porta "
-                  f"{porta}. Encerre-a ou troque \"porta\" no config.")
-        _erro(f"ERRO: a porta {porta} está ocupada por outro programa. "
-              "Troque \"porta\" no health-config.json.")
-
-    retomados = ctx.retomar_pendentes()
     ips = ips_da_rede()
     nome = nome_local()
     print("=" * 68)

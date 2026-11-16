@@ -25,7 +25,19 @@ Nada passa por servidor de terceiros: o iPhone fala direto com o PC, na rede de 
 Os dados **não** ficam na pasta do projeto (que está no OneDrive) — dado de saúde
 não sobe para a nuvem. Para mudar o lugar: variável de ambiente `ZAY_HEALTH_CASA`.
 
-## Ligar pela primeira vez
+## Instalar o aplicativo
+
+Duplo clique em **`Gerar instalador.bat`** (confere Node, Python e o que falta, roda os testes e
+gera tudo). Sai em `empacotamento\dist\instalador\Zay-Health-Setup-<versão>.exe`: instala por
+usuário, sem pedir administrador, com atalho no menu Iniciar (e na área de trabalho, se quiser).
+O **Zay Health** abre numa janela própria e fica na **bandeja** do Windows: fechar a janela só a
+esconde — o app continua recebendo do iPhone. Sair de vez é bandeja → **Encerrar**. Atualizar é
+rodar o instalador novo; desinstalar nunca apaga os dados.
+
+Na primeira vez, se o Windows perguntar sobre o **Firewall** para o "Zay Health", clique em
+**Permitir acesso** (nunca em *Cancelar*: isso cria uma regra de bloqueio).
+
+## Ligar pela primeira vez (do código-fonte)
 
 1. **Liberar a porta no Firewall do Windows** (uma vez só). A rede deste PC está
    marcada como *Pública*, então o Windows barra o iPhone. No PowerShell **como
@@ -84,6 +96,7 @@ nomes de treino e algumas unidades vêm traduzidos), iPhone em 24 horas.
 | `npm run dev` | Vite em :5184 com proxy de `/api` para o receptor — mexer na interface com hot-reload |
 | `npm run teste` | testes do motor (Vitest) |
 | `npm run verificar` | motor + build + receptor |
+| `python teste/servidor_sandbox.py` | servidor de teste (8820) sobre uma cópia descartável da base; com `npx vite --mode sandbox` |
 | `python teste/demo_painel.py` | painel de demonstração com dados de exemplo (porta 8811, só local) |
 
 ## Subir junto com o Windows

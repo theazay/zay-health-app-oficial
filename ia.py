@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """
 Zay Health — a IA do app (explicar o alerta do corpo)
 =====================================================
@@ -36,7 +36,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 VERSAO_ANTHROPIC = "2023-06-01"
-USER_AGENT = "ZayHealth/1.1 (app pessoal)"
+USER_AGENT = "ZayHealth/1.3.2 (app pessoal)"
 TIMEOUT = 60
 MAX_TOKENS = 1024
 MAX_TOKENS_OPENAI = 4096        # modelos que raciocinam gastam o teto pensando

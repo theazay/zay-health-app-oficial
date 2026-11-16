@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-"Subir junto com o Windows": um atalho .vbs na pasta Inicializar do usuário que roda
-`pythonw servidor.py --silencioso` (sem janela de console, sem abrir o navegador).
+"Subir junto com o Windows": um atalho .vbs na pasta Inicializar do usuário que abre o
+APLICATIVO escondido na bandeja (`Zay Health.exe --bandeja`; rodando do código-fonte,
+`pythonw launcher.py --bandeja`) — o receptor fica no ar sem abrir janela nenhuma.
 
 Por que existe: o receptor não subia sozinho depois de desligar o PC, e o iPhone não
 tinha para onde mandar (15/11/2026: o dia só entrou às 14h35). DESLIGADO por padrão —
@@ -33,12 +34,22 @@ def _pythonw():
     return w if w.exists() else exe
 
 
+def comando():
+    """(programa, argumentos, pasta) do que o Windows abre no login."""
+    if getattr(sys, "frozen", False):                # o Zay Health.exe instalado
+        exe = Path(sys.executable)
+        return exe, ["--bandeja"], exe.parent
+    return _pythonw(), [str(AQUI / "launcher.py"), "--bandeja"], AQUI
+
+
 def _vbs():
-    # aspas dobradas: o caminho tem espaço ("My Claude", "PROJETOS PESSOAIS")
-    cmd = f'""{_pythonw()}"" ""{AQUI / "servidor.py"}"" --silencioso'
-    return ("' Zay Health: sobe o receptor com o Windows (Sistema · Iniciar com o Windows)\r\n"
+    programa, args, pasta = comando()
+    # aspas dobradas: o caminho tem espaço ("My Claude", "PROJETOS PESSOAIS", "Zay Health")
+    partes = [f'""{programa}""'] + [f'""{a}""' if " " in a else a for a in args]
+    cmd = " ".join(partes)
+    return ("' Zay Health: abre o aplicativo na bandeja com o Windows (Sistema · Iniciar com o Windows)\r\n"
             'Set s = CreateObject("WScript.Shell")\r\n'
-            f's.CurrentDirectory = "{AQUI}"\r\n'
+            f's.CurrentDirectory = "{pasta}"\r\n'
             f's.Run "{cmd}", 0, False\r\n')
 
 

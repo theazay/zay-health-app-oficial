@@ -63,8 +63,8 @@ class TestInicio(unittest.TestCase):
         self.assertEqual(inicio.estado(), {"disponivel": True, "ligado": False})
         self.assertTrue(inicio.definir(True)["ligado"])
         vbs = (self.pasta / "Startup" / inicio.NOME).read_text(encoding="utf-16")
-        self.assertIn("servidor.py", vbs)
-        self.assertIn("--silencioso", vbs)
+        self.assertIn("launcher.py", vbs)
+        self.assertIn("--bandeja", vbs)
         self.assertIn(", 0, False", vbs)                  # sem janela, sem esperar
         self.assertFalse(inicio.definir(False)["ligado"])
         self.assertFalse((self.pasta / "Startup" / inicio.NOME).exists())
@@ -162,6 +162,19 @@ class TestAppHTTP(BaseHTTP):
         self.assertEqual(self._req("/api/inicio", b'{"ligado": "sim"}', PAINEL, "POST")[0], 400)
         self.assertFalse(json.loads(self._req("/api/inicio", b'{"ligado": false}', PAINEL,
                                               "POST")[1])["ligado"])
+
+    def test_painel_segue_o_tema_e_volta_ao_app(self):
+        _, html, _ = self._req("/painel")
+        self.assertIn(b"#b99cff", html)                     # sem escolha: Monarca, o padrão
+        self.assertIn(b'href="/#/sistema"', html)           # "Voltar ao app" (o build existe)
+        self.assertEqual(self._req("/api/tema", b'{"tema": "carmesim"}',
+                                   {"Content-Type": "application/json"}, "POST")[0], 403)
+        self.assertEqual(self._req("/api/tema", b'{"tema": "neon"}', PAINEL, "POST")[0], 400)
+        self.assertEqual(self._req("/api/tema", b'{"tema": "carmesim"}', PAINEL, "POST")[0], 200)
+        _, html, cab = self._req("/painel")
+        self.assertIn(b"#ff6b83", html)
+        self.assertNotIn(b"#b99cff", html)
+        self.assertIn("font-src 'self'", cab["Content-Security-Policy"])
 
 
 if __name__ == "__main__":

@@ -460,3 +460,14 @@
 .p-fusao ol.sis-lista { counter-reset: passo; padding-left: 22px; }
 .p-fusao ol.sis-lista li { counter-increment: passo; }
 .p-fusao ol.sis-lista li::before { content: counter(passo); left: -22px; top: 0.15em; width: auto; height: auto; background: none; font: 600 12px/1.4 var(--mono); color: var(--acento); }
+
+/* ---------- janela larga (1.2, app maximizado) ----------
+   Até a 1.1 o miolo parava em 1480 px encostado à esquerda: maximizado numa tela larga sobrava
+   uma faixa morta à direita (print do dono, 15/11: "certifique que isso não aconteça"). Agora o
+   miolo ocupa o palco INTEIRO em qualquer largura (sem teto e sem centralizar — centralizar também
+   deixava faixa vazia, dos dois lados) e a coluna do lado da Central cresce junto.
+   Medição: teste/layout-janela.js (1280–3440 px, todas as telas); guarda: teste/layout.test.js. */
+.p-fusao .miolo { max-width: none; }
+@container palco (min-width: 1261px) {
+  .p-fusao .cd-topo { grid-template-columns: minmax(0, 1fr) clamp(340px, 24%, 520px); }
+}

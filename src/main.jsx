@@ -4,7 +4,7 @@ import React, { Component, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import Interface from './interface/index.jsx'
 import Marca from './interface/marca.jsx'
-import { carregar, useEstadoPonte } from './nucleo/ponte.js'
+import { carregar, reconectar, useEstadoPonte } from './nucleo/ponte.js'
 import './casca-app.css'
 
 function lerRota() {
@@ -40,6 +40,25 @@ function Fora({ titulo, texto, children }) {
   )
 }
 
+/** A tela de "encerrado" da família: o servidor foi embora, esta página não grava mais nada. */
+function Encerrado({ por }) {
+  const [tentando, setTentando] = useState(false)
+  const [falhou, setFalhou] = useState(false)
+  return (
+    <Fora titulo={por === 'bandeja' ? 'O Zay Health foi encerrado' : 'O Zay Health parou de responder'}
+      texto="O servidor local foi encerrado ou está reiniciando. Esta janela não grava mais nada até reconectar.">
+      <div className="fora-acoes">
+        <button type="button" className="fora-bt" disabled={tentando}
+          onClick={async () => { setTentando(true); setFalhou(!(await reconectar())); setTentando(false) }}>
+          {tentando ? 'Tentando…' : 'Tentar reconectar'}
+        </button>
+        <button type="button" className="fora-bt fora-bt-2" onClick={() => window.close()}>Fechar esta janela</button>
+      </div>
+      {falhou && <p className="fora-nota">Ainda não respondeu. Abra o Zay Health pelo atalho e tente de novo.</p>}
+    </Fora>
+  )
+}
+
 function App() {
   const [rota, setRota] = useState(lerRota)
   const e = useEstadoPonte()
@@ -49,10 +68,13 @@ function App() {
     carregar()
     return () => window.removeEventListener('hashchange', f)
   }, [])
+  if (e.fase === 'encerrado') {
+    return <Encerrado por={e.encerradoPor} />
+  }
   if (e.fase === 'erro') {
     return (
       <Fora titulo="Não consegui ler os dados do receptor"
-        texto="A interface mora no receptor do Zay Health (porta 8810). Confira se ele está no ar — `python servidor.py` na pasta do app — e tente de novo.">
+        texto="A interface lê o receptor do Zay Health (porta 8810), que roda dentro do próprio app. Se você encerrou pela bandeja, abra o Zay Health de novo; se não, tente outra vez.">
         <pre className="fora-erro">{e.erro}</pre>
         <button type="button" className="fora-bt" onClick={() => carregar()}>Tentar de novo</button>
       </Fora>
