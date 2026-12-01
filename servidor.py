@@ -68,7 +68,7 @@ import retrato
 import trava
 import vinculo
 
-VERSAO_APP = "1.3.2"
+VERSAO_APP = "1.3.5"
 APP_ID = "zay-health"
 # o aplicativo (launcher.py) pendura aqui: True quando o receptor mora no app (janela + bandeja),
 # e a função que traz a janela para a frente (GET /api/janela — a 2ª instância chama)
@@ -902,13 +902,13 @@ class Servidor(BaseHTTPRequestHandler):
         return super().parse_request()
 
     def _responder(self, codigo, corpo, tipo="application/json; charset=utf-8", extra=None,
-                   cache="no-store"):
+                   cache="no-store", referrer="no-referrer"):
         self.send_response(codigo)
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(corpo)))
         self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Referrer-Policy", referrer)
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         if self.close_connection:
@@ -921,9 +921,15 @@ class Servidor(BaseHTTPRequestHandler):
         corpo = json.dumps(_finitos(obj), ensure_ascii=False, allow_nan=False).encode("utf-8")
         self._responder(codigo, corpo, extra=extra)
 
-    def _html(self, codigo, texto, csp=_CSP_SEM_SCRIPT):
+    def _html(self, codigo, texto, csp=_CSP_SEM_SCRIPT, referrer="no-referrer"):
         self._responder(codigo, texto.encode("utf-8"), "text/html; charset=utf-8",
-                        {"Content-Security-Policy": csp})
+                        {"Content-Security-Policy": csp}, referrer=referrer)
+
+    def _html_parear(self, codigo, texto):
+        """As páginas do /parear (as do formulário do código). Com "no-referrer" o Safari manda
+        `Origin: null` no POST do formulário e a trava de CSRF recusava até o código certo
+        (19/11/2026); "same-origin" manda a origem só para este mesmo endereço — nada vaza."""
+        self._html(codigo, texto, referrer="same-origin")
 
     def _ip(self):
         return self.client_address[0]
@@ -1146,7 +1152,7 @@ class Servidor(BaseHTTPRequestHandler):
                 self.close_connection = True
                 self._responder(403, b'{"erro":"abra pelo endereco deste PC"}')
                 return
-            self._html(200, vinculo.pagina_codigo())
+            self._html_parear(200, vinculo.pagina_codigo())
             return
 
         if not (cliente_local(ip) and host_local(self.headers.get("Host"))):
@@ -1429,12 +1435,17 @@ class Servidor(BaseHTTPRequestHandler):
         host = self._host_deste_pc()
         origem = self.headers.get("Origin")
         tipo = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
-        # CSRF: só o formulário da própria página, aberto por um endereço deste PC
+        # CSRF: só o formulário da própria página, aberto por um endereço deste PC.
+        # Origin "null" (Safari com a página aberta antes da 1.3.3, ainda com "no-referrer") só
+        # passa se o próprio navegador disser que o pedido veio desta mesma origem
+        mesma = (self.headers.get("Sec-Fetch-Site") or "").strip().lower() == "same-origin"
+        if origem and origem.strip().lower() == "null" and mesma:
+            origem = None
         if host is None or tipo != "application/x-www-form-urlencoded" or \
                 (origem and origem.lower() != f"http://{host}"):
             self._descartar_resto()
             self.close_connection = True
-            self._html(403, vinculo.pagina_codigo("Abra a página pelo endereço que o painel mostra."))
+            self._html_parear(403, vinculo.pagina_codigo("Abra a página pelo endereço que o painel mostra."))
             return
         try:
             n = int(self.headers.get("Content-Length") or 0)
@@ -1443,13 +1454,13 @@ class Servidor(BaseHTTPRequestHandler):
         if not 0 < n <= 1024:
             self._descartar_resto()
             self.close_connection = True
-            self._html(400, vinculo.pagina_codigo("Pedido inválido. Tente de novo."))
+            self._html_parear(400, vinculo.pagina_codigo("Pedido inválido. Tente de novo."))
             return
         try:
             corpo = self._ler_exato(n)
         except ErroHTTP:
             self.close_connection = True
-            self._html(400, vinculo.pagina_codigo("Pedido incompleto. Tente de novo."))
+            self._html_parear(400, vinculo.pagina_codigo("Pedido incompleto. Tente de novo."))
             return
         self._faltam = 0
         tentativa = (parse_qs(corpo.decode("utf-8", "replace")).get("codigo") or [""])[0]
@@ -1459,7 +1470,7 @@ class Servidor(BaseHTTPRequestHandler):
                       if travado else "código de pareamento errado ou vencido")
             _log(f"pareamento recusado de {ip}: {motivo}")
             self.ctx.registrar_recusa(ip, 403, motivo)
-            self._html(403, vinculo.pagina_codigo(
+            self._html_parear(403, vinculo.pagina_codigo(
                 "Código bloqueado depois de 5 erros. No painel do PC, clique em "
                 "\"Gerar novo código\"." if travado else
                 "Código errado ou vencido. Confira o painel no PC."))
@@ -1468,7 +1479,7 @@ class Servidor(BaseHTTPRequestHandler):
         self._anotar_alcance(ip)
         nome = nome_local()
         por_nome = f"http://{nome}:{self.server.server_address[1]}/parear" if nome else None
-        self._html(200, vinculo.pagina_links(f"http://{host}/hae",
+        self._html_parear(200, vinculo.pagina_links(f"http://{host}/hae",
                                              str(self.ctx.config.get("token")),
                                              host_usado=host, url_por_nome=por_nome))
 

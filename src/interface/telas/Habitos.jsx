@@ -1,12 +1,13 @@
 // HÁBITOS — os anéis contra as metas reais do dono, passos (hora a hora quando
 // há baldes), tempo em pé e luz do dia, o ambiente (ruído e fones) e a marcha.
-import React, { useMemo } from 'react'
-import { numero, aneisDoDia, somarDias, EVENTOS, comSinal } from '../../nucleo/consultas.js'
+import React, { useMemo, useState } from 'react'
+import { numero, aneisDe, somarDias, diaCurto, EVENTOS, comSinal } from '../../nucleo/consultas.js'
 import { useCentral } from '../contexto.js'
 import { normalDe, ultimos, diaComAno, agruparEventos, EVENTOS_SOM, primeiroDia } from '../dados.js'
 import { diferenca } from './comum.js'
 import { Painel, Vazio, Faisca, useLargura, useEntrada } from '../pecas.jsx'
 import { guiaDoDia } from '../guia-gaveta.jsx'
+import { hojeLocal } from './Alimentacao.jsx'
 
 export default function TelaHabitos() {
   return (
@@ -45,15 +46,22 @@ function Aneis() {
   const { dados, dia } = app
   const anima = useEntrada()
   const d = dados.dias[dia]
-  const a = aneisDoDia(d)
-  const tem = d && d.aneis
+  const suas = app.diario && app.diario.metasAneis
+  const a = aneisDe(dados, dia, suas)
+  const tem = d && [a.mover, a.exercicio, a.emPe].some(x => Number.isFinite(x.valor))
+  const [ajustar, setAjustar] = useState(false)
+  const sub = a.origem === 'voce' ? `contra as suas metas (desde ${diaCurto(a.herdada)})`
+    : a.herdada ? `contra as metas do relógio (as últimas conhecidas, de ${diaCurto(a.herdada)})`
+      : 'contra as suas metas do relógio'
   const itens = [
     { id: 'mover', rotulo: 'Mover', x: a.mover, u: 'kcal', classe: 'anel-1' },
     { id: 'exercicio', rotulo: 'Exercício', x: a.exercicio, u: 'min', classe: 'anel-2' },
     { id: 'emPe', rotulo: 'Em pé', x: a.emPe, u: 'h', classe: 'anel-3' },
   ]
   return (
-    <Painel titulo="Anéis" sub="contra as suas metas do relógio" i={0} guia={guiaDoDia(dados, dia, ['energiaAtiva', 'exercicioMin', 'emPeHoras'])}>
+    <Painel titulo="Anéis" sub={sub} i={0} guia={guiaDoDia(dados, dia, ['energiaAtiva', 'exercicioMin', 'emPeHoras'])}
+      acao={<button type="button" className="st-link" aria-expanded={ajustar} onClick={() => setAjustar(x => !x)}>{ajustar ? 'fechar metas' : 'ajustar metas'}</button>}>
+      {ajustar && <FormMetasAneis atual={a} fechar={() => setAjustar(false)} />}
       {tem ? (
         <div className="aneis">
           <svg viewBox="0 0 160 160" width="150" height="150" role="img" aria-label="Anéis de atividade" className={anima ? 'fu-anima' : ''}>
@@ -76,6 +84,65 @@ function Aneis() {
         </div>
       ) : <Vazio>Os anéis só existem desde que o relógio chegou (30/09/2025).</Vazio>}
     </Painel>
+  )
+}
+
+/** As metas dos anéis digitadas pelo dono (1.3.5): o Health Auto Export não manda as do relógio.
+ * Valem da data escolhida em diante; a do relógio (de um export do app Saúde) mais nova vence. */
+function FormMetasAneis({ atual, fechar }) {
+  const { app } = useCentral()
+  const suas = (app.diario && app.diario.metasAneis) || []
+  const [f, setF] = useState({
+    desde: hojeLocal(),
+    moverMeta: atual.mover.meta ? String(Math.round(atual.mover.meta)) : '',
+    exercicioMeta: atual.exercicio.meta ? String(Math.round(atual.exercicio.meta)) : '',
+    emPeMeta: atual.emPe.meta ? String(Math.round(atual.emPe.meta)) : '',
+  })
+  const [erro, setErro] = useState('')
+  const gravar = async (acao, dados) => {
+    setErro('')
+    try { return await app.gravarDiario(acao, dados) } catch (e) { setErro(String(e.message || e)); return null }
+  }
+  const n = v => (v === '' ? null : Number(v))
+  const salvar = async e => {
+    e.preventDefault()
+    const r = await gravar('metas-aneis', { desde: f.desde, moverMeta: n(f.moverMeta), exercicioMeta: n(f.exercicioMeta), emPeMeta: n(f.emPeMeta) })
+    if (r) fechar()
+  }
+  const campo = (k, rot, dica) => (
+    <label>{rot}<small> {dica}</small>
+      <input inputMode="numeric" value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value.replace(/\D/g, '').slice(0, 4) })} />
+    </label>
+  )
+  return (
+    <form className="ali-metas" onSubmit={salvar}>
+      <div className="ali-metas-campos">
+        {campo('moverMeta', 'Mover (kcal)', '(10–5000)')}
+        {campo('exercicioMeta', 'Exercício (min)', '(1–300)')}
+        {campo('emPeMeta', 'Em pé (h)', '(1–24)')}
+        <label>Valem a partir de
+          <input type="date" value={f.desde} max={hojeLocal()} onChange={e => setF({ ...f, desde: e.target.value })} />
+        </label>
+      </div>
+      <div className="acoes-linha">
+        <button type="submit" className="al-bt bem on">Guardar metas</button>
+        <button type="button" className="al-bt neutro" onClick={fechar}>Cancelar</button>
+      </div>
+      {erro && <p className="ali-erro" role="alert">{erro}</p>}
+      {suas.length > 0 && (
+        <ul className="hb-metas-suas">
+          {suas.slice().reverse().map(m => (
+            <li key={m.desde}>
+              <span>desde <b className="num">{diaCurto(m.desde)}</b></span>
+              <span className="num">{m.moverMeta} kcal · {m.exercicioMeta} min · {m.emPeMeta} h</span>
+              <button type="button" className="st-link" onClick={() => gravar('apagar-metas-aneis', { desde: m.desde })}
+                aria-label={`Remover as metas de ${diaCurto(m.desde)}`}>remover</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="fraco ali-nota">Copie as metas do Fitness no iPhone (Resumo · Anéis). O Health Auto Export não manda as metas, só o quanto você fez; importar um export novo do app Saúde também as atualiza.</p>
+    </form>
   )
 }
 

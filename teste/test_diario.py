@@ -95,6 +95,24 @@ class TestDiario(unittest.TestCase):
             with self.assertRaises(ValueError):
                 diario.agir(self.pasta, "metas", ruim)
 
+    def test_metas_dos_aneis_digitadas(self):
+        """1.3.5: o Health Auto Export não manda as metas dos anéis; o dono digita (uma por data)."""
+        self.assertEqual(diario.ler(self.pasta)["metasAneis"], [])
+        meta = {"desde": "2026-11-30", "moverMeta": 500, "exercicioMeta": 30, "emPeMeta": 12}
+        d = diario.agir(self.pasta, "metas-aneis", meta)
+        self.assertEqual(d["metasAneis"], [meta])
+        d = diario.agir(self.pasta, "metas-aneis", dict(meta, moverMeta=550))          # mesma data: troca
+        d = diario.agir(self.pasta, "metas-aneis", dict(meta, desde="2026-11-20"))
+        self.assertEqual([(m["desde"], m["moverMeta"]) for m in d["metasAneis"]],
+                         [("2026-11-20", 500), ("2026-11-30", 550)])
+        for ruim in (dict(meta, desde="2026-02-30"), dict(meta, desde="ontem"), dict(meta, moverMeta=0),
+                     dict(meta, emPeMeta=25), dict(meta, exercicioMeta="30"), {"desde": "2026-11-30"}):
+            with self.assertRaises(ValueError):
+                diario.agir(self.pasta, "metas-aneis", ruim)
+        d = diario.agir(self.pasta, "apagar-metas-aneis", {"desde": "2026-11-20"})
+        self.assertEqual([m["desde"] for m in d["metasAneis"]], ["2026-11-30"])
+        self.assertEqual(diario.ler(self.pasta)["metas"]["aguaModo"], "peso")         # não mexe nas outras
+
     def test_acao_desconhecida(self):
         with self.assertRaises(ValueError):
             diario.agir(self.pasta, "apagar-tudo", {})

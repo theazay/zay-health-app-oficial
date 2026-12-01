@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { noitesDosTrechos } from '../src/motor/sono.js'
 import { linhaDeBase, mediana, afastamento } from '../src/motor/base.js'
 import { prontidaoDoDia, destaques } from '../src/motor/prontidao.js'
-import { acumuladoAte, ateAgoraContraNormal, aneisDoDia } from '../src/motor/atividade.js'
+import { acumuladoAte, ateAgoraContraNormal, aneisDoDia, aneisDe, metasVigentes } from '../src/motor/atividade.js'
 import { diaDe, horasEntre, paraData, somarDias } from '../src/motor/tempo.js'
 import { duracaoH, diaLongo, numero } from '../src/motor/formatar.js'
 
@@ -133,6 +133,42 @@ describe('atividade', () => {
   it('anéis em fração da meta', () => {
     const a = aneisDoDia({ aneis: { mover: 220, moverMeta: 440, exercicio: 30, exercicioMeta: 30, emPe: 6, emPeMeta: 12 } })
     expect([a.mover.fracao, a.exercicio.fracao, a.emPe.fracao]).toEqual([0.5, 1, 0.5])
+    expect(a.herdada).toBeNull()
+  })
+
+  it('dia sem meta usa a última conhecida (o Health Auto Export não manda a meta — 30/11/2026)', () => {
+    const dias = {
+      '2026-11-10': { aneis: { mover: 300, moverMeta: 400, exercicio: 10, exercicioMeta: 30, emPe: 9, emPeMeta: 12 } },
+      '2026-11-14': { aneis: { mover: 348, moverMeta: 440, exercicio: 8, exercicioMeta: 30, emPe: 14, emPeMeta: 12 } },
+      '2026-11-29': { energiaAtiva: 220, exercicioMin: 15, emPeHoras: 6 },
+    }
+    const dados = { dias }
+    const a = aneisDe(dados, '2026-11-29')
+    expect([a.mover.meta, a.exercicio.meta, a.emPe.meta]).toEqual([440, 30, 12])
+    expect([a.mover.fracao, a.exercicio.fracao, a.emPe.fracao]).toEqual([0.5, 0.5, 0.5])
+    expect(a.herdada).toBe('2026-11-14')
+    expect(aneisDe(dados, '2026-11-12').mover.meta).toBe(400)        // vale a de ANTES do dia, não a de depois
+    expect(aneisDe(dados, '2026-11-14').herdada).toBeNull()           // o dia com meta própria usa a dele
+    expect(aneisDe(dados, '2026-11-01').mover.fracao).toBeNull()      // antes da primeira meta: nada inventado
+    expect(metasVigentes(dias, '2026-11-30').desde).toBe('2026-11-14')
+  })
+
+  it('a meta que o dono digitou vale da data dela em diante; a do relógio do dia ainda manda no dia', () => {
+    const dias = {
+      '2026-11-14': { aneis: { mover: 348, moverMeta: 440, exercicio: 8, exercicioMeta: 30, emPe: 14, emPeMeta: 12 } },
+      '2026-11-29': { energiaAtiva: 250 },
+      '2026-11-30': { energiaAtiva: 496 },
+      '2026-12-05': { aneis: { mover: 600, moverMeta: 600, exercicio: 30, exercicioMeta: 45, emPe: 12, emPeMeta: 12 } },
+      '2026-12-06': { energiaAtiva: 300 },
+    }
+    const suas = [{ desde: '2026-11-30', moverMeta: 500, exercicioMeta: 30, emPeMeta: 10 }]
+    const dados = { dias }
+    expect(aneisDe(dados, '2026-11-29', suas).mover.meta).toBe(440)         // antes da sua: a do relógio
+    const hoje = aneisDe(dados, '2026-11-30', suas)
+    expect([hoje.mover.meta, hoje.emPe.meta, hoje.origem, hoje.herdada]).toEqual([500, 10, 'voce', '2026-11-30'])
+    expect(aneisDe(dados, '2026-12-05', suas).mover.meta).toBe(600)         // o dia com meta do relógio usa a dele
+    expect(aneisDe(dados, '2026-12-06', suas).origem).toBe('relogio')       // export mais novo que a sua: vence
+    expect(aneisDe({ dias: {} }, '2026-11-30', suas).mover.meta).toBe(500)  // sem meta nenhuma do relógio
   })
 })
 

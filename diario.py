@@ -11,7 +11,8 @@ dono e não tem bruto de onde voltar.
              gramas e os números (kcal, proteína, carboidrato, gordura) já calculados na tela
   agua       um lançamento por copo/garrafa (ml)
   alimentos  alimentos do próprio dono (por 100 g), além da tabela embutida na interface
-  ajustes    as metas (água pelo peso/treino ou fixa, kcal opcional)
+  ajustes    as metas (água pelo peso/treino ou fixa, kcal opcional) e (1.3.5) as metas dos
+             ANÉIS que o dono digitou — o Health Auto Export não manda as do relógio
 
 Tudo validado campo a campo aqui; a tela só manda. Só biblioteca padrão.
 """
@@ -198,6 +199,46 @@ def validar_metas(o):
     return m
 
 
+# Metas dos anéis digitadas pelo dono (1.3.5): uma lista de {desde, moverMeta, exercicioMeta,
+# emPeMeta}, uma por data — valem do `desde` em diante (a interface decide entre elas e a do relógio).
+LIMITES_ANEIS = {"moverMeta": (10, 5000), "exercicioMeta": (1, 300), "emPeMeta": (1, 24)}
+MAX_METAS_ANEIS = 200
+
+
+def validar_meta_aneis(o):
+    if not isinstance(o, dict):
+        raise ValueError("metas dos anéis deve ser um objeto")
+    desde = o.get("desde")
+    if not (isinstance(desde, str) and _RE_DIA.match(desde)):
+        raise ValueError("desde inválido (AAAA-MM-DD)")
+    try:
+        datetime.strptime(desde, "%Y-%m-%d")
+    except ValueError:
+        raise ValueError("desde inválido (AAAA-MM-DD)") from None
+    m = {"desde": desde}
+    nomes = {"moverMeta": "meta de Mover (kcal)", "exercicioMeta": "meta de Exercício (min)",
+             "emPeMeta": "meta de Em pé (h)"}
+    for k, (lo, hi) in LIMITES_ANEIS.items():
+        m[k] = _numero(o.get(k), nomes[k], lo, hi, inteiro=True)
+    return m
+
+
+def _ler_metas_aneis(con):
+    linha = con.execute("SELECT valor FROM ajustes WHERE chave = 'metasAneis'").fetchone()
+    lista = []
+    if linha:
+        try:
+            bruto = json.loads(linha["valor"])
+        except ValueError:
+            bruto = []
+        for o in bruto if isinstance(bruto, list) else []:
+            try:
+                lista.append(validar_meta_aneis(o))
+            except ValueError:
+                continue
+    return sorted(lista, key=lambda m: m["desde"])
+
+
 # ------------------------------------------------------------ leitura ------
 
 def ler(pasta_dados):
@@ -222,14 +263,16 @@ def ler(pasta_dados):
                 metas = validar_metas(json.loads(linha["valor"]))
             except ValueError:
                 pass
-        return {"refeicoes": refeicoes, "agua": agua, "alimentos": alimentos, "metas": metas}
+        return {"refeicoes": refeicoes, "agua": agua, "alimentos": alimentos, "metas": metas,
+                "metasAneis": _ler_metas_aneis(con)}
     finally:
         con.close()
 
 
 # ------------------------------------------------------------ gravação -----
 
-ACOES = ("refeicao", "apagar-refeicao", "agua", "apagar-agua", "alimento", "apagar-alimento", "metas")
+ACOES = ("refeicao", "apagar-refeicao", "agua", "apagar-agua", "alimento", "apagar-alimento", "metas",
+         "metas-aneis", "apagar-metas-aneis")
 
 
 def agir(pasta_dados, acao, dados):
@@ -263,6 +306,20 @@ def agir(pasta_dados, acao, dados):
             elif acao == "metas":
                 con.execute("INSERT OR REPLACE INTO ajustes (chave, valor) VALUES ('metas', ?)",
                             (json.dumps(validar_metas(dados)),))
+            elif acao in ("metas-aneis", "apagar-metas-aneis"):
+                lista = _ler_metas_aneis(con)
+                if acao == "metas-aneis":
+                    m = validar_meta_aneis(dados)
+                    lista = [x for x in lista if x["desde"] != m["desde"]] + [m]   # uma por data
+                    if len(lista) > MAX_METAS_ANEIS:
+                        raise ValueError("metas dos anéis demais")
+                else:
+                    desde = (dados or {}).get("desde") if isinstance(dados, dict) else None
+                    if not (isinstance(desde, str) and _RE_DIA.match(desde)):
+                        raise ValueError("desde inválido (AAAA-MM-DD)")
+                    lista = [x for x in lista if x["desde"] != desde]
+                con.execute("INSERT OR REPLACE INTO ajustes (chave, valor) VALUES ('metasAneis', ?)",
+                            (json.dumps(sorted(lista, key=lambda x: x["desde"])),))
             else:
                 tabela = {"apagar-refeicao": "refeicoes", "apagar-agua": "agua",
                           "apagar-alimento": "alimentos"}[acao]

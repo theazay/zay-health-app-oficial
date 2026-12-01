@@ -1,9 +1,30 @@
 // Versão do Zay Health e o HISTÓRICO (quem mostra é Sistema · Sobre).
 // Regra da família: funcionalidade nova visível = bump aqui + entrada no TOPO do histórico.
 // A versão do receptor (servidor.py, VERSAO_APP) anda junto: é o mesmo app.
-export const ZAY_HEALTH_VERSAO = '1.3.2'
+export const ZAY_HEALTH_VERSAO = '1.3.5'
 
 export const HISTORICO = [
+  {
+    versao: '1.3.5', data: '30/11/2026', titulo: 'Suas metas dos anéis',
+    itens: [
+      'Hábitos · Anéis · "ajustar metas": digite as metas de Mover, Exercício e Em pé (as do Fitness no iPhone) e de quando elas valem. Valem dali em diante, nas Missões do dia e nos Hábitos.',
+      'Entre a sua meta e a do relógio (de um export do app Saúde), vale a mais recente; o dia que trouxe a meta do relógio usa a dele. Dá para remover uma meta sua e voltar à do relógio.',
+      'As metas ficam no banco do diário, que entra no backup diário.',
+    ],
+  },
+  {
+    versao: '1.3.4', data: '30/11/2026', titulo: 'Os anéis voltam a acender',
+    itens: [
+      'O Health Auto Export manda quanto você se moveu, mas não as metas dos anéis — elas só vinham do export do app Saúde. Desde o último export, todo dia aparecia "sem meta registrada" e os anéis ficavam apagados.',
+      'Agora o dia sem meta usa a última meta conhecida do relógio (as Missões do dia e os Hábitos dizem de que dia ela é). Importar um export novo do app Saúde atualiza as metas.',
+    ],
+  },
+  {
+    versao: '1.3.3', data: '19/11/2026', titulo: 'Vincular o iPhone volta a aceitar o código',
+    itens: [
+      'No Safari do iPhone, a página de vincular recusava até o código certo com "Abra a página pelo endereço que o painel mostra". A página agora diz ao Safari de onde o formulário vem, e o código certo passa — páginas de fora continuam barradas.',
+    ],
+  },
   {
     versao: '1.3.2', data: '15/11/2026', titulo: 'O app avisa quando o Firewall barra o iPhone',
     itens: [

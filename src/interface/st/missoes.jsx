@@ -1,7 +1,7 @@
 // Portado (cópia) da proposta status do laboratório (lab/propostas/status/) para a fusão (rodada 3). Só leitura lá; aqui é a cópia.
 // Missões do dia (anéis contra as metas) e Avisos do Sistema, de janelas/Status.jsx.
 import React, { useMemo } from 'react'
-import { aneisDoDia, numero } from '../../nucleo/consultas.js'
+import { aneisDe, diaCurto, numero } from '../../nucleo/consultas.js'
 import { Ic, Janela, useStatus } from './pecas.jsx'
 import { Aneis } from './graficos.jsx'
 import { diaAno, eventosAgrupados, haQuanto } from './dados.js'
@@ -11,7 +11,7 @@ const IC_EVENTO = { coracao: 'pulso', som: 'som', mente: 'mente', outro: 'sinal'
 export function Missoes() {
   const { app, abrir } = useStatus()
   const d = app.dados.dias[app.dia]
-  const an = aneisDoDia(d)
+  const an = aneisDe(app.dados, app.dia, app.diario && app.diario.metasAneis)
   const linhas = [
     { id: 'mover', nome: 'Mover', un: 'kcal', casas: 0 },
     { id: 'exercicio', nome: 'Exercício', un: 'min', casas: 0 },
@@ -20,7 +20,7 @@ export function Missoes() {
   const temMeta = linhas.some(l => an[l.id].meta)
   const feitas = linhas.filter(l => an[l.id].fracao >= 1).length
   return (
-    <Janela nome="Missões do dia" sub={temMeta ? `${feitas} de 3 cumpridas` : 'sem metas neste dia'} className="st-missoes" ordem={1}
+    <Janela nome="Missões do dia" sub={temMeta ? `${feitas} de 3 cumpridas${an.origem === 'voce' ? ' · suas metas' : an.herdada ? ` · metas de ${diaCurto(an.herdada)}` : ''}` : 'sem metas neste dia'} className="st-missoes" ordem={1}
       acao={<button type="button" className="st-link" onClick={() => abrir('habitos')}>Hábitos <Ic nome="dir" tam={13} /></button>}>
       {!d ? <p className="st-nota">Sem medidas neste dia.</p> : (
         <div className="st-missoes-grade">

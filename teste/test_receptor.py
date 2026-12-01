@@ -734,6 +734,18 @@ class TestServidorHTTP(BaseHTTP):
             self.assertEqual(codigo, 403, ruim)
             self.assertNotIn(TOKEN, html.decode("utf-8"))
         self.assertEqual(self._req("/parear", cabecalhos={"Host": "evil.com"})[0], 403)
+        # 19/11/2026: o Safari mandava "Origin: null" (a página saía com no-referrer) e o código
+        # certo era recusado. Agora a página sai com same-origin; o "null" só passa com o
+        # Sec-Fetch-Site do próprio navegador dizendo que é a mesma origem
+        self.assertEqual(self._req("/parear")[2].get("Referrer-Policy"), "same-origin")
+        for ruim in ({"Origin": "null"}, {"Origin": "null", "Sec-Fetch-Site": "cross-site"}):
+            codigo, html, _ = self._req("/parear", f"codigo={certo}".encode(), dict(cab, **ruim), "POST")
+            self.assertEqual(codigo, 403, ruim)
+            self.assertNotIn(TOKEN, html.decode("utf-8"))
+        codigo, html, cab_r = self._req("/parear", f"codigo={certo}".encode(),
+                                        dict(cab, Origin="null", **{"Sec-Fetch-Site": "same-origin"}), "POST")
+        self.assertEqual(codigo, 200)
+        self.assertEqual(cab_r.get("Referrer-Policy"), "same-origin")
         codigo, html, _ = self._req("/parear", f"codigo={certo[:3]}+{certo[3:]}".encode(),
                                     dict(cab, Origin=f"http://{meu}"), "POST")
         texto = html.decode("utf-8")

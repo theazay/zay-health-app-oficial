@@ -207,11 +207,17 @@ com fontes: `docs/formato-hae.md` (pesquisa de 14/11/2026).
 - A rede do PC está como **Pública** no Windows: o Firewall barra a entrada até o
   dono liberar a porta 8810 para `LocalSubnet` (comando no README e no painel).
 - **Nesta casa o nome `meupc.local` NÃO chega ao iPhone** (provável VMware anunciando
-  endereços das placas virtuais): o pareamento usa o IP 192.168.0.207, e o Health Auto Export
-  (iOS 27.2) aceitou http para IP. O IP vem do DHCP — fixar no roteador.
+  endereços das placas virtuais): o pareamento usa o IP (era 192.168.0.207; depois mudou), e o Health Auto Export
+  (iOS 27.2) aceitou http para IP. O IP vem do DHCP — fixar no roteador (mudou e as automações velhas ficaram apontando para o IP antigo).
+- **Safari e o `/parear` (1.3.3):** com `Referrer-Policy: no-referrer` o Safari manda `Origin: null` no POST do formulário e a trava de CSRF recusava até o código certo. As páginas do `/parear` saem com `same-origin` (`_html_parear`); `null` só passa com `Sec-Fetch-Site: same-origin`.
 - Resumo: no agrupamento por hora/dia a fonte NÃO entra na chave (o app muda a lista de
   fontes do balde ao longo do dia); amostra crua (export, Default) mantém a fonte.
 - Bug do Ultra 2: `heartRateData` com a série de recuperação no lugar — detectado em
   `ingestao._fc_trocada`, marcado `zay_fc_trocada` e nunca sobrescreve treino bom.
+- **Metas dos anéis (1.3.4):** o Health Auto Export NÃO manda as metas (só mover/exercício/em pé); elas vêm
+  do `activitySummary` do export do app Saúde. Dia sem meta usa a última conhecida (`metasVigentes`/`aneisDe` em
+  `src/motor/atividade.js`; a tela diz de que dia é). Use sempre `aneisDe(dados, dia, diario.metasAneis)`, não
+  `aneisDoDia(d)` sozinho. (1.3.5) O dono também DIGITA metas (Hábitos · Anéis · ajustar metas): `metasAneis` no
+  `diario.db` (ajustes, uma por data, `metas-aneis`/`apagar-metas-aneis`); entre a dele e a do relógio vale a mais recente.
 - Totais diários e baldes por hora da mesma métrica são granularidades
   diferentes: `agrupamento` (cabeçalho `automation-aggregation`) entra na chave.
