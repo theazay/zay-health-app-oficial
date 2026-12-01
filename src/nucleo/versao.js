@@ -1,9 +1,26 @@
 // Versão do Zay Health e o HISTÓRICO (quem mostra é Sistema · Sobre).
 // Regra da família: funcionalidade nova visível = bump aqui + entrada no TOPO do histórico.
 // A versão do receptor (servidor.py, VERSAO_APP) anda junto: é o mesmo app.
-export const ZAY_HEALTH_VERSAO = '1.3.5'
+export const ZAY_HEALTH_VERSAO = '1.4.1'
 
 export const HISTORICO = [
+  {
+    versao: '1.4.1', data: '01/12/2026', titulo: 'A água do Hub aparece na tela',
+    itens: [
+      'A água anotada pelo Zay Hub (Discord) entrava no diário, mas a janela aberta do app continuava mostrando o número de antes — o cartão de Água ficava em 0 ml até o app ser reiniciado. A tela só lia o diário ao abrir.',
+      'Agora ela confere a cada 30 segundos (e ao voltar para a janela) se o diário mudou por fora, e relê: o copo que você marcou pelo celular aparece sozinho, com o ritmo e a meta já recalculados. O Desfazer do Hub também.',
+      'Nada muda para quem não usa o Hub.',
+    ],
+  },
+  {
+    versao: '1.4.0', data: '30/11/2026', titulo: 'Aviso de água pelo Zay Hub (opcional)',
+    itens: [
+      'O Zay Hub (o bot do Discord da família) passa a poder avisar a hora de beber água e anotar o copo pelo celular. O que você anota por lá cai no mesmo diário desta tela, com a mesma meta (peso e treino, ou a fixa).',
+      'Nasce DESLIGADO. Só liga com "api_externa": true no health-config.json (bandeja · Abrir configurações) e reiniciando o app. Sem isso nada muda e as rotas novas nem existem.',
+      'Por ali só sai ÁGUA, e só em números: quanto foi bebido, a meta e quanto falta. Peso, sono, coração, treino e refeições continuam só nesta máquina — o peso e o treino entram na conta da meta, mas não vão na resposta.',
+      'Continua valendo só para este computador: ligar a opção não abre nada para a rede.',
+    ],
+  },
   {
     versao: '1.3.5', data: '30/11/2026', titulo: 'Suas metas dos anéis',
     itens: [

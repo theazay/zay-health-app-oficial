@@ -43,6 +43,19 @@ _RE_ID = re.compile(r"^[a-z0-9]{1,32}$")
 _CONTROLE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 _trava = threading.Lock()
 
+# A MARCA do diário (1.4.1): muda a cada gravação, venha de onde vier — da tela ou da API externa
+# (o Zay Hub anotando água pelo Discord). A tela pergunta por ela junto com a marca dos dados e,
+# se mudou, relê o diário: sem isso a água anotada por fora ficava no banco e a janela aberta
+# continuava mostrando o número velho até o app reiniciar (o dono mandou 750 ml pelo bot e
+# "não chegou no Zay", 01/12/2026). É só um contador em memória: toda gravação passa por
+# `agir`, e o começo do processo entra na marca para um reinício nunca repetir a anterior.
+_INICIO = secrets.token_hex(4)
+_GRAVACOES = [0]
+
+
+def marca():
+    return f"{_INICIO}.{_GRAVACOES[0]}"
+
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS refeicoes (
     id TEXT PRIMARY KEY, dia TEXT NOT NULL, hora TEXT NOT NULL, tipo TEXT NOT NULL,
@@ -328,6 +341,7 @@ def agir(pasta_dados, acao, dados):
                     raise ValueError("id inválido")
                 con.execute(f"DELETE FROM {tabela} WHERE id = ?", (i,))   # tabela de lista fechada
             con.commit()
+            _GRAVACOES[0] += 1          # só depois do commit: gravação recusada não mexe na marca
         finally:
             con.close()
     return ler(pasta_dados)

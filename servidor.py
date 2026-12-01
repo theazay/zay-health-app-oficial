@@ -68,7 +68,7 @@ import retrato
 import trava
 import vinculo
 
-VERSAO_APP = "1.3.5"
+VERSAO_APP = "1.4.1"
 APP_ID = "zay-health"
 # o aplicativo (launcher.py) pendura aqui: True quando o receptor mora no app (janela + bandeja),
 # e a função que traz a janela para a frente (GET /api/janela — a 2ª instância chama)
@@ -89,6 +89,11 @@ LIMITE_IA = 64 * 1024                  # o resumo do dia cabe com folga
 # a interface (React, build em dist/): servida só a este PC, como o painel
 ROTAS_APP_POST = ("/api/marcas", "/api/inicio", "/api/diario", "/api/tema", "/api/sistema/abrir")
 LIMITE_APP = 512 * 1024                # marcas do alerta: milhares de dias cabem
+# a API externa OPCIONAL (api_externa.py — só água, só números; hoje quem usa é o zay-hub):
+# os nomes das rotas ficam aqui porque o módulo NÃO é importado com a flag desligada
+ROTAS_EXTERNAS_GET = ("/api/agua",)
+ROTAS_EXTERNAS_POST = ("/api/agua", "/api/agua/remover")
+LIMITE_EXTERNA = 4 * 1024              # um copo d'água cabe em uma linha
 PASTA_APP = Path(__file__).resolve().parent / "dist"
 _RE_ARQUIVO_APP = re.compile(r"^/assets/[A-Za-z0-9._-]+$")
 _TIPOS_APP = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -108,6 +113,10 @@ CONFIG_PADRAO = {
     # <casa>\dados\saude.db; um caminho = lá (ex.: "D:/Databases/zay-health/saude.db"); o
     # diario.db mora ao lado. Mudou o caminho? No próximo início o banco atual é copiado para lá.
     "sqlite": None,
+    # a API externa (api_externa.py): nasce DESLIGADA, como nos irmãos. true = o Zay Hub, nesta
+    # mesma máquina, lê e anota a ÁGUA do diário (e manda o aviso de água para o Discord — a
+    # segunda exceção à regra nº 1, decisão do dono em 30/11/2026). Lida no início: mexeu, reinicie.
+    "api_externa": False,
 }
 
 # sem 0/o/1/l/i: o token pode ser digitado à mão no iPhone
@@ -212,6 +221,14 @@ def _validar_config(cfg):
     if sq is not None and not (isinstance(sq, str) and sq.strip().lower().endswith(".db")):
         erros.append('"sqlite" deve ser null (o padrão) ou o caminho do arquivo do banco, '
                      'terminando em .db (ex.: "D:/Databases/zay-health/saude.db")')
+
+    externa = cfg.get("api_externa", False)
+    if isinstance(externa, str) and externa.strip().lower() in ("true", "false"):
+        externa = externa.strip().lower() == "true"
+    if not isinstance(externa, bool):
+        erros.append('"api_externa" deve ser true ou false (sem aspas)')
+    else:
+        cfg["api_externa"] = externa
 
     if erros:
         raise SystemExit("health-config.json com problema:\n  - " + "\n  - ".join(erros))
@@ -464,6 +481,13 @@ class Contexto:
         ia.configurar(self.pasta_dados)         # ia.json (escolhas da tela; nada de chave)
         self._trava_retrato = threading.Lock()
         self._retrato = (None, b"")             # (marca dos dados, JSON pronto)
+        self._retrato_dias = {}                 # os dias do mesmo retrato (a meta de água os lê)
+        # a API externa só é IMPORTADA com a flag ligada: desligada, o módulo nem carrega e
+        # as rotas dela devolvem o 404 de sempre (padrão da família)
+        self.api_externa = None
+        if config.get("api_externa") is True:
+            import api_externa
+            self.api_externa = api_externa
 
     # ---------------------------------------------------- backups ------
 
@@ -551,7 +575,11 @@ class Contexto:
 
     def marca_dados(self):
         """Muda quando chega envio novo, quando a fila termina de traduzir ou depois de
-        uma importação. A tela pergunta isto a cada meio minuto (é barato)."""
+        uma importação. A tela pergunta isto a cada meio minuto (é barato).
+
+        `diario` é a marca do DIÁRIO, à parte de propósito: ela muda a cada copo d'água e a cada
+        refeição (da tela ou do Zay Hub), e não pode entrar em `marca` — essa é a chave do cache
+        do retrato, que leva segundos para refazer e não tem nada a ver com o diário."""
         con = banco_saude.conectar(self.arq_banco)
         try:
             n, ultimo, pend, quando = con.execute(
@@ -560,7 +588,8 @@ class Contexto:
                 " FROM recebimentos").fetchone()
         finally:
             con.close()
-        return {"marca": f"{n}.{ultimo}.{pend}", "ultimoEnvio": quando, "naFila": pend}
+        return {"marca": f"{n}.{ultimo}.{pend}", "ultimoEnvio": quando, "naFila": pend,
+                "diario": diario.marca()}
 
     def retrato_json(self):
         """O retrato (retrato.montar) em JSON, refeito só quando a marca muda (~3 s)."""
@@ -572,7 +601,14 @@ class Contexto:
                 corpo = json.dumps(_finitos(obj), ensure_ascii=False, allow_nan=False,
                                    separators=(",", ":")).encode("utf-8")
                 self._retrato = (marca, corpo)
+                self._retrato_dias = obj.get("dias") or {}
             return self._retrato[1]
+
+    def dias_do_retrato(self):
+        """Os dias do retrato ({iso: {pesoKg, exercicioMin, ...}}), do mesmo cache da tela — é o
+        que a meta de água da API externa lê (peso e treino), sem montar o retrato de novo."""
+        self.retrato_json()
+        return self._retrato_dias
 
     # ---------------------------------------------------------- segurança ---
 
@@ -977,6 +1013,15 @@ class Servidor(BaseHTTPRequestHandler):
                     and self.headers.get("X-Zay-Painel") == "1"):
                 return 403, {"erro": "a IA só se configura e se usa neste computador"}
             return None
+        if rota in ROTAS_EXTERNAS_POST:
+            # desligada, a rota não existe: o mesmo 404 de qualquer endereço inventado
+            if not self.ctx.api_externa:
+                return 404, {"erro": "nao encontrado"}
+            # só esta máquina, e com o cabeçalho que site nenhum põe sem preflight
+            if not (cliente_local(ip) and host_local(self.headers.get("Host"))
+                    and self.headers.get("X-Zay-Hub") == "1"):
+                return 403, {"erro": "só o Zay Hub deste computador usa esta rota"}
+            return None
         if rota not in ROTAS_RECEPTOR:
             return 404, {"erro": "nao encontrado"}
         if not origem_permitida(ip):
@@ -1196,6 +1241,11 @@ class Servidor(BaseHTTPRequestHandler):
             self._json(200, diario.ler(self.ctx.pasta_bancos))
             return
 
+        if rota in ROTAS_EXTERNAS_GET and self.ctx.api_externa:
+            # só com "api_externa": true — sem a flag cai no 404 lá do fim, como sempre
+            self._externa("GET", rota, b"")
+            return
+
         if rota == "/api/vivo":
             self._json(200, {"vivo": True, "encerrando": _ENCERRANDO[0], "versao": VERSAO_APP})
             return
@@ -1359,6 +1409,27 @@ class Servidor(BaseHTTPRequestHandler):
         except OSError as e:
             self._json(500, {"erro": f"não consegui gravar ({type(e).__name__})"})
 
+    def _externa(self, comando, rota, corpo):
+        """Uma rota da API externa (api_externa.py — só água). Quem chama já conferiu a flag,
+        o endereço local e, no POST, o cabeçalho X-Zay-Hub."""
+        try:
+            codigo, obj = self.ctx.api_externa.tratar(
+                comando, rota, parse_qs(urlparse(self.path).query or ""), corpo,
+                self.ctx.pasta_bancos, self.ctx.dias_do_retrato)
+        except (OSError, sqlite3.Error) as e:
+            codigo, obj = 500, {"erro": f"não consegui ler ou gravar o diário ({type(e).__name__})"}
+        self._json(codigo, obj)
+
+    def _post_externa(self, rota):
+        try:
+            corpo = self._ler_corpo(LIMITE_EXTERNA)
+        except ErroHTTP as e:
+            self._recusar(e.codigo, {"erro": str(e)})
+            return
+        self._externa("POST", rota, corpo)
+        if rota == "/api/agua":
+            _log("API externa: água anotada pelo Zay Hub")
+
     def _abrir_pasta(self, alvo):
         """Abre uma pasta do app no Explorer — só no aplicativo (padrão do Timesheet). O caminho
         nunca volta para a tela."""
@@ -1408,6 +1479,10 @@ class Servidor(BaseHTTPRequestHandler):
 
             if rota in ROTAS_APP_POST:
                 self._post_app(rota)
+                return
+
+            if rota in ROTAS_EXTERNAS_POST:
+                self._post_externa(rota)
                 return
 
             try:

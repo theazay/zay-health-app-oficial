@@ -21,6 +21,9 @@ datas = [
 ]
 hiddenimports = ["servidor", "banco_saude", "ingestao", "importador", "ia", "inicio", "marcas",
                  "diario", "retrato", "trava", "vinculo", "painel", "backups", "firewall",
+                 # importado só com "api_externa": true no config — sem estar aqui, o exe
+                 # de quem ligar a flag não acharia o módulo
+                 "api_externa",
                  "webview", "webview.platforms.edgechromium"]
 
 a = Analysis(

@@ -5,6 +5,10 @@
 //  - GET /api/marca    → a cada 30 s (e ao voltar para a aba): mudou = chegou envio novo do
 //                        iPhone ou a fila terminou de traduzir → busca o retrato de novo.
 //                        Foi o que faltava no lab: lá a foto não se atualizava sozinha.
+//                        Traz também `diario`, a marca do DIÁRIO (1.4.1): mudou = alguém gravou
+//                        nele por FORA desta tela (o Zay Hub anotando água pelo Discord) →
+//                        relê o diário. Sem isso a água do Hub ficava no banco e a janela
+//                        aberta seguia mostrando o número velho até o app reiniciar.
 //  - GET/POST /api/marcas → as marcas "bem / fiquei mal" do alerta do corpo (no disco do PC)
 //  - GET/POST /api/diario → o diário de alimentação e água (1.1; banco próprio, diario.db)
 //  - preferências de tela (tema) ficam neste navegador (localStorage), como no lab.
@@ -26,6 +30,8 @@ let estado = {
   atualizando: false,
 }
 let marcaAtual = null
+let marcaDiario = null           // a marca do diário que esta tela já tem (null = ainda não perguntou)
+let gravacoesDaqui = 0           // quantas vezes ESTA tela gravou no diário (ver conferirDiario)
 let diaEscolhido = null          // null = "hoje" (segue o dia novo quando ele chega)
 let pref = (() => {
   try { return JSON.parse(localStorage.getItem(CHAVE_PREF)) || {} } catch { return {} }
@@ -78,6 +84,22 @@ export async function carregar() {
   }
 }
 
+/** O diário mudou por fora desta tela (o Zay Hub anotou água)? Relê. A primeira conferida só
+ *  ADOTA a marca: o diário acabou de ser lido em `carregar`. Receptor antigo não manda o campo. */
+async function conferirDiario(marca) {
+  if (marca === undefined || marca === marcaDiario) return
+  if (marcaDiario === null) { marcaDiario = marca; return }
+  const antes = gravacoesDaqui
+  try {
+    const diario = await pegar('/api/diario')
+    // A tela gravou enquanto esta leitura estava no ar? Então a resposta do POST (mais nova) já
+    // virou o estado, e esta aqui não pode passar por cima — a próxima conferida acerta a marca.
+    if (antes !== gravacoesDaqui) return
+    marcaDiario = marca
+    mudar({ diario })
+  } catch { /* tenta de novo na próxima conferida: a marca daqui ficou a velha */ }
+}
+
 /** Confere a marca; se mudou, busca o retrato de novo (sem piscar a tela). */
 export async function conferir() {
   if (estado.fase !== 'pronto' || estado.atualizando) return
@@ -88,6 +110,7 @@ export async function conferir() {
     mudar({ recepcao: { ...estado.recepcao, foraDoAr: true, verificadoEm: new Date().toISOString() } })
     return
   }
+  await conferirDiario(m.diario)
   const recepcao = { ultimoEnvio: m.ultimoEnvio, naFila: m.naFila, foraDoAr: false, verificadoEm: new Date().toISOString() }
   if (m.marca === marcaAtual) { mudar({ recepcao }); return }
   mudar({ recepcao, atualizando: true })
@@ -174,6 +197,7 @@ async function gravarDiario(acao, dados) {
   const r = await fetch('/api/diario', { method: 'POST', headers: CAB, body: JSON.stringify({ acao, dados }) })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(j.erro || `HTTP ${r.status}`)
+  gravacoesDaqui += 1
   mudar({ diario: j })
   return j
 }

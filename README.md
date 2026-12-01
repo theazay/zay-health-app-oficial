@@ -106,6 +106,27 @@ mandar. Em **Sistema · Iniciar com o Windows** (desligado por padrão) o app p�
 pasta Inicializar do Windows que roda `pythonw servidor.py --silencioso` (sem janela, sem
 abrir o navegador). Desligar lá apaga o atalho.
 
+## Aviso de água pelo Zay Hub (opcional, desligado por padrão)
+
+Desde a 1.4 o **Zay Hub** (o bot do Discord da família) pode avisar a hora de beber água e
+anotar o copo pelo celular — o que entra por lá cai no mesmo diário da tela Alimentação.
+
+Nasce **desligado**. Para ligar: bandeja · **Abrir configurações**, no `health-config.json`
+troque `"api_externa": false` por `true` e reinicie o app pela bandeja (a flag é lida quando
+ele abre). Sem isso as rotas nem existem.
+
+É uma exceção estreita à regra "dado de saúde não sai desta máquina": por ali só passa
+**água, em números** — quanto foi bebido, a meta, quanto falta e a hora de cada copo. Peso,
+sono, coração, treino e refeições continuam só aqui (o peso e o treino entram na conta da
+meta, mas não vão na resposta). E continua valendo só para este computador: ligar a opção
+não abre nada para a rede.
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/agua[?dia=AAAA-MM-DD]` | bebido, meta, falta e os lançamentos do dia |
+| `POST /api/agua` `{"ml": 250}` | anota (cabeçalho `X-Zay-Hub: 1`) |
+| `POST /api/agua/remover` `{"id": "…"}` | desfaz **aquele** lançamento, só pelo id |
+
 ## Limites conhecidos
 
 - **A noite chega depois do resto.** As fases do sono dependem do relógio passar o sono

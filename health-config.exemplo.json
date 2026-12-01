@@ -4,5 +4,6 @@
   "receptor_na_rede": true,
   "token": null,
   "limite_mb": 256,
-  "agrupamento": ""
+  "agrupamento": "",
+  "api_externa": false
 }

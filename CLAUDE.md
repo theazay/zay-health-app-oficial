@@ -60,6 +60,12 @@ com fontes: `docs/formato-hae.md` (pesquisa de 14/11/2026).
    validado campo a campo no servidor. Nunca bruto, nunca o banco. Com o Ollama, nada sai.
    Desde a 1.1 vale o mesmo para o "Comentar o dia com IA" do diário: só o resumo em números
    (`ia.validar_resumo_diario`); o texto do que o dono comeu NUNCA vai, nem que a tela mande.
+   **Segunda exceção (decisão do dono, 30/11/2026): o aviso de água do Zay Hub** (`api_externa.py`,
+   1.4). Também nasce DESLIGADA (`"api_externa": true` no config, lida no início) e é estreita:
+   o Hub, nesta mesma máquina, lê e anota a ÁGUA do diário e manda o aviso para o Discord. Por
+   ali só saem números de água (bebido, meta, falta, hora e ml de cada copo). O peso e o treino
+   ENTRAM na conta da meta e NÃO saem na resposta — `test_so_agua_sai` trava a lista de chaves.
+   Rota que devolva outra coisa não cabe naquele arquivo sem o dono decidir de novo.
 2. **O bruto é a verdade.** Todo envio aceito é gravado comprimido (+ `.meta.json`
    com cabeçalhos e instante exato) ANTES do 200; o SQLite é derivado e
    `reprocessar` o reconstrói na ordem de chegada. Nunca apagar brutos.
@@ -142,6 +148,23 @@ com fontes: `docs/formato-hae.md` (pesquisa de 14/11/2026).
   refeicoes (itens detalhados em JSON), agua, alimentos (os do dono, por 100 g), ajustes (metas).
   `GET /api/diario` (tudo) e `POST /api/diario {acao, dados}` (refeicao, apagar-refeicao, agua,
   apagar-agua, alimento, apagar-alimento, metas), validado campo a campo. Testes: `teste/test_diario.py`.
+- `api_externa.py` — **API externa OPCIONAL, nasce desligada** (1.4; padrão dos irmãos Finance e
+  Timesheet): `GET /api/agua`, `POST /api/agua`, `POST /api/agua/remover`, para o `zay-hub` (o bot
+  do Discord) avisar a hora da água e anotar o copo. O `servidor.py` só IMPORTA o módulo com
+  `"api_externa": true` (`Contexto.api_externa`); sem a flag as rotas dão o 404 de sempre — **não
+  torne obrigatório**. Só local com Host local (regra 6), e os POST exigem `X-Zay-Hub: 1` (o papel
+  do `X-Zay-Painel`: site nenhum põe cabeçalho sem preflight). Grava pelo `diario.agir` (a mesma
+  validação da tela); remover é só por `id`. `meta_agua`/`peso_ate` são **port fiel** de
+  `metaAgua`/`pesoAte` de `src/motor/diario.js` — mudou um, atualize o outro (mesmos casos de
+  `teste/diario.test.js`). O RITMO não é portado: depende das noites de sono, e quem decide a hora
+  de avisar é o Hub. O peso e o treino vêm de `Contexto.dias_do_retrato()` (o cache do retrato).
+  O módulo está nos `hiddenimports` do `.spec` (import condicional). Testes: `teste/test_api_externa.py`.
+  **A tela tem que ficar sabendo do que entra por fora (1.4.1):** a interface lia o diário UMA vez, ao
+  abrir, e só o atualizava quando ela mesma gravava — o dono anotou 750 ml pelo Discord e o cartão de
+  Água ficou em 0 ml (01/12/2026). `diario.marca()` (contador em memória, sobe a cada `agir` com commit)
+  sai no `GET /api/marca` como `diario`, À PARTE de `marca` (essa é a chave do cache do retrato); a
+  ponte (`conferirDiario`) relê o diário quando ela muda. Toda gravação nova no diário passa por
+  `agir` — gravar por outro caminho deixaria a tela cega de novo. Teste da ponte: `teste/ponte.test.js`.
 - `launcher.py` — o APLICATIVO (1.2/1.3): `JanelaApp` (pywebview; fechar = esconder, o app segue na
   bandeja recebendo) com a MOLDURA da família (`_Moldura`/`_ApiJanela`, porte do Track; a borda acende
   na luz do tema — `pintarBorda` em `src/interface/moldura/`, como o Finance), bandeja IGUAL à dos
