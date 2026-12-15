@@ -3,7 +3,13 @@
 A versão com contas do Zay Health: cada pessoa entra com Google ou código por e-mail, e vê os próprios dados no site e no
 aplicativo do PC. Roda num servidor próprio, alcançado só pela Tailscale, com os dados cifrados por pessoa.
 
-A versão para um computador só, sem login, é o `zay-health-app`.
+Começou como um aplicativo para um computador só, sem login. O histórico daquela fase está neste repositório, até a etiqueta
+`local-v1.5.0`. Veja [docs/historico.md](docs/historico.md).
+
+É um projeto pessoal, sem garantia. Não é um produto médico e não faz diagnóstico.
+
+**Baixar o aplicativo do Windows:** em [Releases](https://github.com/theazay/zay-health-app-oficial/releases). Na primeira vez
+ele pergunta o endereço do seu servidor; sem um servidor montado, ele não tem o que mostrar.
 
 | Quero | Leia |
 |---|---|
@@ -11,7 +17,7 @@ A versão para um computador só, sem login, é o `zay-health-app`.
 | Saber o que está protegido e o que não está | [docs/seguranca.md](docs/seguranca.md) |
 | Entender ou mudar o código | [docs/arquitetura.md](docs/arquitetura.md) e [CLAUDE.md](CLAUDE.md) |
 
-**Estado:** 0.1.0. Testado neste PC com dados reais; ainda não instalado num servidor de verdade.
+**Estado:** 0.4.0, em uso num container do Proxmox.
 
 ## Desenvolver
 
