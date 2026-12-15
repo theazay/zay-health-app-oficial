@@ -1,0 +1,47 @@
+/* Idade biológica (1.5). Cor de estado: luz do tema = tira anos, morno = soma anos. */
+.p-fusao .id-favor { --id: var(--luz-forte); } .p-fusao .id-contra { --id: var(--nv-leve); } .p-fusao .id-neutro { --id: var(--tinta-2); }
+.p-fusao .id-intro { font-size: 15px; line-height: 1.5; margin-bottom: 16px; }
+.p-fusao .id-form { margin-bottom: 18px; }
+.p-fusao .id-sexo { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--tinta-3); }
+.p-fusao .id-sexo .st-chaves { align-self: flex-start; }
+.p-fusao .id-clicavel { cursor: pointer; }
+
+.p-fusao .id-topo { display: grid; grid-template-columns: minmax(250px, 1fr) minmax(0, 2fr); gap: 28px 40px; }
+.p-fusao .id-num strong { font-size: 92px; line-height: .95; font-weight: 400; color: var(--id); letter-spacing: -.04em; }
+.p-fusao .id-un { margin-left: 10px; font: 600 20px/1 var(--voz); letter-spacing: .1em; text-transform: uppercase; color: var(--tinta-3); }
+.p-fusao .id-num > p { margin-top: 10px; font-size: 15px; color: var(--tinta-2); }
+.p-fusao .id-num > p b { color: var(--tinta); font-weight: 500; }
+.p-fusao .id-num > p.st-nota { font-size: 12.5px; color: var(--tinta-3); }
+.p-fusao .id-alavancas { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--fio); }
+.p-fusao .id-rot { font: 600 14px/1 var(--voz); letter-spacing: .1em; text-transform: uppercase; color: var(--tinta-3); }
+.p-fusao .id-alavancas ol { margin-top: 10px; display: grid; gap: 6px; font-size: 13.5px; color: var(--tinta-2); }
+.p-fusao .id-alavancas b { color: var(--tinta); font-weight: 500; }
+.p-fusao .id-hist .st-nota { margin-top: 10px; }
+
+.p-fusao .id-fatores li { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(210px, 1.1fr) minmax(120px, 1.6fr) 52px; grid-template-areas: "nome val barra anos" "dica dica dica dica"; gap: 4px 20px; align-items: center; padding: 12px 0; border-top: 1px solid var(--fio); }
+.p-fusao .id-fatores li:first-child { border-top: 0; padding-top: 0; }
+.p-fusao .id-f-nome { grid-area: nome; font: 600 16px/1.1 var(--voz); letter-spacing: .06em; }
+.p-fusao .id-f-val { grid-area: val; font-size: 14px; white-space: nowrap; }
+.p-fusao .id-f-val small { margin-left: 10px; font: 400 12px var(--sans); color: var(--tinta-3); }
+.p-fusao .id-f-barra { grid-area: barra; position: relative; height: 10px; background: linear-gradient(var(--fio-2), var(--fio-2)) 50% 0 / 1px 100% no-repeat, var(--laje); border-radius: 2px; }
+.p-fusao .id-f-barra i { position: absolute; top: 0; bottom: 0; width: var(--w); background: var(--id); border-radius: 1px; }
+.p-fusao .id-f-barra i.dir { left: 50%; } .p-fusao .id-f-barra i.esq { right: 50%; }
+.p-fusao .id-f-anos { grid-area: anos; text-align: right; font-size: 16px; color: var(--id); }
+.p-fusao .id-f-dica { grid-area: dica; font-size: 12.5px; color: var(--tinta-3); line-height: 1.45; }
+.p-fusao .id-f-dica a, .p-fusao .id-como a { color: var(--tinta-2); text-decoration: underline; text-underline-offset: 2px; }
+.p-fusao .id-f-dica a:hover, .p-fusao .id-como a:hover { color: var(--luz-forte); }
+.p-fusao .id-sem { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--fio); }
+.p-fusao .id-faltam { display: grid; gap: 6px; margin-top: 12px; font-size: 13.5px; color: var(--tinta-2); }
+.p-fusao .id-faltam b { color: var(--tinta); font-weight: 500; }
+
+.p-fusao .id-fora { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 0 36px; }
+.p-fusao .id-fora li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 9px 0; border-top: 1px solid var(--fio); font-size: 13.5px; align-content: start; }
+.p-fusao .id-fora b { font-weight: 400; color: var(--tinta); }
+.p-fusao .id-fora small { grid-column: 1 / -1; font-size: 12.5px; color: var(--tinta-3); }
+.p-fusao .id-como { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px 36px; font-size: 13.5px; line-height: 1.55; color: var(--tinta-2); }
+
+@media (max-width: 1180px) {
+  .p-fusao .id-topo { grid-template-columns: minmax(0, 1fr); }
+  .p-fusao .id-fatores li { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nome anos" "val val" "barra barra" "dica dica"; }
+}
+.p-fusao .id-alavancas ol { padding-left: 18px; }

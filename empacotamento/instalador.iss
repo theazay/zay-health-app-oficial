@@ -8,7 +8,7 @@
 ; Compilar: empacotamento\build.ps1 (gera o exe e passa /DPastaApp).
 
 #define AppNome "Zay Health"
-#define AppVersao "1.4.1"
+#define AppVersao "1.5.0"
 #define AppExe "Zay Health.exe"
 #define AppEditor "AZAY"
 #define AppURL "https://github.com/theazay/zay-health-app"

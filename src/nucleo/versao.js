@@ -1,9 +1,19 @@
 // Versão do Zay Health e o HISTÓRICO (quem mostra é Sistema · Sobre).
 // Regra da família: funcionalidade nova visível = bump aqui + entrada no TOPO do histórico.
 // A versão do receptor (servidor.py, VERSAO_APP) anda junto: é o mesmo app.
-export const ZAY_HEALTH_VERSAO = '1.4.1'
+export const ZAY_HEALTH_VERSAO = '1.5.0'
 
 export const HISTORICO = [
+  {
+    versao: '1.5.0', data: '15/12/2026', titulo: 'Treino completo, evolução e idade biológica',
+    itens: [
+      'Treinos: cada treino mostra o que o app da Apple mostra e o relógio já mandava: curva de batimentos, tempo em cada zona, parciais por km, ritmo, cadência, esforço, calorias ativas e totais, tempo, recuperação em 1 e 2 minutos e recordes.',
+      'Estou evoluindo? Compara só treinos iguais (dentro com dentro, rua com rua), separa o antes e o depois de uma pausa longa e diz o veredito com os números ao lado. Com poucos treinos, diz que ainda é cedo.',
+      'Idade biológica: nove medidas do relógio e do diário (fôlego, FC em repouso, HRV, sono, regularidade, passos, exercício, IMC e recuperação) viram uma estimativa em anos, com margem de erro e o peso de cada uma. Precisa do seu nascimento, sexo e altura, que ficam só neste computador. Não é diagnóstico.',
+      'Receptor: além do IP, dá para vincular o iPhone pelo nome do PC na Tailscale, que não muda com o roteador e vale fora de casa.',
+      'Telas ajustadas para o tamanho de celular.',
+    ],
+  },
   {
     versao: '1.4.1', data: '01/12/2026', titulo: 'A água do Hub aparece na tela',
     itens: [

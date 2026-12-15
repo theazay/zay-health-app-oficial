@@ -68,7 +68,7 @@ import retrato
 import trava
 import vinculo
 
-VERSAO_APP = "1.4.1"
+VERSAO_APP = "1.5.0"
 APP_ID = "zay-health"
 # o aplicativo (launcher.py) pendura aqui: True quando o receptor mora no app (janela + bandeja),
 # e a função que traz a janela para a frente (GET /api/janela — a 2ª instância chama)
@@ -117,6 +117,13 @@ CONFIG_PADRAO = {
     # mesma máquina, lê e anota a ÁGUA do diário (e manda o aviso de água para o Discord — a
     # segunda exceção à regra nº 1, decisão do dono em 30/11/2026). Lida no início: mexeu, reinicie.
     "api_externa": False,
+    # (1.5) o endereço por onde se chega a este receptor de FORA da máquina, quando há um porteiro
+    # com HTTPS na frente (o mini PC, pela Tailscale). Ex.: "https://zay.nome.ts.net:8810". É ele
+    # que vai nos links do iPhone. null = só os endereços deste PC.
+    "endereco_publico": None,
+    # (1.5) o aplicativo deste PC vira só a JANELA de um Zay Health que mora em outro computador
+    # (o mini PC): nada de receptor nem banco aqui. O mesmo formato do de cima. null = tudo aqui.
+    "servidor_remoto": None,
 }
 
 # sem 0/o/1/l/i: o token pode ser digitado à mão no iPhone
@@ -130,6 +137,7 @@ DRENO_MAXIMO = 64 * 1024 * 1024        # depois de responder um erro, descarta a
 DRENO_SEGUNDOS = 5                     # ...ou até este tempo, o que vier primeiro
 _CABECALHOS_SECRETOS = {"authorization", "x-zay-token", "cookie", "proxy-authorization"}
 _HOSTS_LOCAIS = {"localhost", "127.0.0.1", "[::1]"}
+_RE_PUBLICO = re.compile(r"^https?://[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?(?::\d{1,5})?$")
 _RE_CHUNK = re.compile(rb"^([0-9A-Fa-f]{1,8})(?:;[^\r\n]*)?\r?\n$")
 _CSP_SEM_SCRIPT = ("default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; "
                    "form-action 'self'; frame-ancestors 'none'")
@@ -229,6 +237,18 @@ def _validar_config(cfg):
         erros.append('"api_externa" deve ser true ou false (sem aspas)')
     else:
         cfg["api_externa"] = externa
+
+    for chave in ("endereco_publico", "servidor_remoto"):
+        v = cfg.get(chave)
+        if v in (None, ""):
+            cfg[chave] = None
+            continue
+        v = v.strip().rstrip("/").lower() if isinstance(v, str) else ""
+        if not _RE_PUBLICO.match(v):
+            erros.append(f'"{chave}" deve ser null ou um endereço completo, sem caminho '
+                         '(ex.: "https://zay.nome.ts.net:8810")')
+        else:
+            cfg[chave] = v
 
     if erros:
         raise SystemExit("health-config.json com problema:\n  - " + "\n  - ".join(erros))
@@ -441,6 +461,32 @@ def nome_local():
     return None
 
 
+_NOME_TS = {"quando": 0.0, "nome": None}
+
+
+def nome_tailscale():
+    """'meupc.tailnet.ts.net', o nome deste PC na Tailscale (MagicDNS), ou None.
+    É o endereço que NÃO muda com o roteador e vale também fora de casa. Vem da consulta reversa
+    do IP 100.x deste PC, respondida pela própria Tailscale: nada é executado nem perguntado a
+    ninguém de fora. Guardado por 5 min (a tela Receptor pergunta a cada 10 s)."""
+    agora = time.monotonic()
+    if _NOME_TS["quando"] and agora - _NOME_TS["quando"] < 300:
+        return _NOME_TS["nome"]
+    nome = None
+    for ip in ips_da_rede():
+        a = _endereco(ip)
+        if a and a.version == 4 and a in _REDE_TAILSCALE:
+            try:
+                n = socket.gethostbyaddr(ip)[0].strip().rstrip(".").lower()
+            except OSError:
+                continue
+            if re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ts\.net", n):
+                nome = n
+                break
+    _NOME_TS.update(quando=agora, nome=nome)
+    return nome
+
+
 # --------------------------------------------------------------- contexto ----
 
 class ErroHTTP(Exception):
@@ -546,10 +592,16 @@ class Contexto:
         codigo, restante = self.codigo_pareamento()
         url_ip = f"http://{ips[0]}:{porta}/parear" if ips else None
         url_nome = f"http://{nome}:{porta}/parear" if nome else None
+        ts = nome_tailscale() if self.config.get("receptor_na_rede") else None
+        publico = self.config.get("endereco_publico")
+        # o endereço POR NOME, o preferido: HTTPS do porteiro; senão o nome da Tailscale
+        url_dns = f"{publico}/parear" if publico else f"http://{ts}:{porta}/parear" if ts else None
         return {
+            "urlParearDns": url_dns, "enderecoPublico": publico, "sistema": os.name,
             "naRede": bool(self.config.get("receptor_na_rede")), "porta": porta, "ips": ips,
             "urlParear": url_ip, "urlParearNome": url_nome,
-            "urlEnvio": (url_ip or url_nome or "").replace("/parear", "/hae") or None,
+            "urlEnvio": ((url_dns if publico else url_ip) or url_dns or url_nome or "").replace("/parear", "/hae") or None,
+            "urlEnvioDns": (url_dns or "").replace("/parear", "/hae") or None,
             "token": self.config.get("token") or "",
             "codigo": codigo, "codigoRestante": restante,
             "alcancado": self.endereco_alcancado, "recusas": list(self.recusas),
@@ -1326,7 +1378,22 @@ class Servidor(BaseHTTPRequestHandler):
         nome = nome_local()
         if nome:
             nomes.add(f"{nome}:{porta}")
+        ts = nome_tailscale()
+        if ts:                                   # o completo e o curto ("meupc")
+            nomes.update((f"{ts}:{porta}", f"{ts.split('.')[0]}:{porta}"))
+        publico = self.ctx.config.get("endereco_publico")
+        if publico:
+            nomes.add(publico.split("://", 1)[1])
         return nomes
+
+    def _base_para_o_iphone(self, host):
+        """'http://host' que vai nos links das automações. Com `endereco_publico` e o pedido vindo
+        do porteiro (que fala por 127.0.0.1) ou já com aquele nome, vale o público: o host que
+        chegou aqui, 127.0.0.1, não serviria para o iPhone. Nunca sai do que o cliente mandou."""
+        publico = self.ctx.config.get("endereco_publico")
+        if publico and (cliente_local(self._ip()) or publico.endswith("://" + host)):
+            return publico
+        return f"http://{host}"
 
     def _host_deste_pc(self):
         """O Host do pedido, se for um endereço deste PC; senão None."""
@@ -1517,7 +1584,7 @@ class Servidor(BaseHTTPRequestHandler):
         if origem and origem.strip().lower() == "null" and mesma:
             origem = None
         if host is None or tipo != "application/x-www-form-urlencoded" or \
-                (origem and origem.lower() != f"http://{host}"):
+                (origem and origem.lower() not in (f"http://{host}", self.ctx.config.get("endereco_publico"))):
             self._descartar_resto()
             self.close_connection = True
             self._html_parear(403, vinculo.pagina_codigo("Abra a página pelo endereço que o painel mostra."))
@@ -1553,8 +1620,11 @@ class Servidor(BaseHTTPRequestHandler):
         _log(f"iPhone vinculado a partir de {ip} (endereço usado: {host})")
         self._anotar_alcance(ip)
         nome = nome_local()
+        nome = nome_tailscale() or nome
         por_nome = f"http://{nome}:{self.server.server_address[1]}/parear" if nome else None
-        self._html_parear(200, vinculo.pagina_links(f"http://{host}/hae",
+        base = self._base_para_o_iphone(host)
+        host = base.split("://", 1)[1]
+        self._html_parear(200, vinculo.pagina_links(f"{base}/hae",
                                              str(self.ctx.config.get("token")),
                                              host_usado=host, url_por_nome=por_nome))
 

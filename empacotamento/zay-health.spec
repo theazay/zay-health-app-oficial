@@ -24,6 +24,8 @@ hiddenimports = ["servidor", "banco_saude", "ingestao", "importador", "ia", "ini
                  # importado só com "api_externa": true no config — sem estar aqui, o exe
                  # de quem ligar a flag não acharia o módulo
                  "api_externa",
+                 # (1.5) idem: só com "servidor_remoto" no config
+                 "remoto", "treino_rico",
                  "webview", "webview.platforms.edgechromium"]
 
 a = Analysis(

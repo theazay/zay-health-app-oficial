@@ -51,6 +51,57 @@ function LinhaCopia({ texto }) {
   )
 }
 
+function Codigo({ r, novo, erro }) {
+  const min = Math.max(1, Math.round((r.codigoRestante || 0) / 60))
+  return (
+    <>
+      {r.codigo ? (
+        <>
+          <p>Vale por mais {min} min. Depois de 5 erros ele é bloqueado.</p>
+          <div className="rc-codigo num" aria-label={`Código ${r.codigo.split('').join(' ')}`}>{r.codigo.slice(0, 3)} {r.codigo.slice(3)}</div>
+        </>
+      ) : (
+        <>
+          <p className="rc-erro">Código bloqueado depois de 5 tentativas erradas. Se foi você, gere outro.</p>
+          <button type="button" className="bt bt-forte" onClick={novo}>Gerar novo código</button>
+        </>
+      )}
+      {erro && <p className="rc-erro">{erro}</p>}
+    </>
+  )
+}
+
+/** Com o porteiro na frente (o app no servidor): um endereço só, com HTTPS, sem Firewall nem IP. */
+function VincularPorNome({ r, novo, erro }) {
+  return (
+    <>
+      <ol className="rc-passos">
+        <li>
+          <b>Ligue a Tailscale no iPhone</b>
+          <p>E, nos ajustes dela, deixe a conexão sob demanda ligada: sem a Tailscale o iPhone não chega ao servidor, nem em casa.</p>
+        </li>
+        <li>
+          <b>No Safari do iPhone, abra</b>
+          <LinhaCopia texto={r.urlParearDns} />
+        </li>
+        <li><b>Digite o código</b><Codigo r={r} novo={novo} erro={erro} /></li>
+        <li>
+          <b>Toque em "Criar" em cada automação</b>
+          <p>Apague antes, no Health Auto Export, as automações antigas (as do endereço do PC). Depois, em cada uma nova: <b>Export Existing Data → Manual Upload</b> de ontem até hoje.</p>
+        </li>
+      </ol>
+      <details className="rc-manual">
+        <summary>Prefiro configurar à mão</summary>
+        <dl className="rc-campos">
+          <div><dt>URL</dt><dd><LinhaCopia texto={r.urlEnvioDns} /></dd></div>
+          <div><dt>Cabeçalho</dt><dd><LinhaCopia texto="X-Zay-Token" /></dd></div>
+          <div><dt>Valor</dt><dd><LinhaCopia texto={r.token} /></dd></div>
+        </dl>
+      </details>
+    </>
+  )
+}
+
 function Vincular({ r, recarregar }) {
   const [erro, setErro] = useState('')
   const novo = async () => {
@@ -59,11 +110,11 @@ function Vincular({ r, recarregar }) {
     if (!resp.ok) setErro('Muitas tentativas erradas na última hora: espere um pouco e gere de novo.')
     recarregar()
   }
+  if (r.enderecoPublico) return <VincularPorNome r={r} novo={novo} erro={erro} />
   if (!r.naRede) {
     return <p className="sis-texto">Receptor fechado para a rede: ligue <code>receptor_na_rede</code> no health-config.json (bandeja → Abrir configurações) para o iPhone alcançar este PC.</p>
   }
   if (!r.ips.length) return <p className="sis-texto">Nenhuma rede local detectada: conecte o PC à mesma rede do iPhone.</p>
-  const min = Math.max(1, Math.round((r.codigoRestante || 0) / 60))
   return (
     <>
       {r.alcancado && <p className="rc-ok"><Icone nome="ok" tamanho={15} /> O iPhone já alcançou este PC por <b>{r.alcancado}</b>.</p>}
@@ -75,23 +126,22 @@ function Vincular({ r, recarregar }) {
         </li>
         <li>
           <b>No Safari do iPhone, abra</b>
-          <LinhaCopia texto={r.urlParear} />
-          {r.urlParearNome && <p className="fraco">Se o IP mudar, tente pelo nome: <code>{r.urlParearNome}</code></p>}
-        </li>
-        <li>
-          <b>Digite o código</b>
-          {r.codigo ? (
+          {r.urlParearDns ? (
             <>
-              <p>Vale por mais {min} min. Depois de 5 erros ele é bloqueado.</p>
-              <div className="rc-codigo num" aria-label={`Código ${r.codigo.split('').join(' ')}`}>{r.codigo.slice(0, 3)} {r.codigo.slice(3)}</div>
+              <LinhaCopia texto={r.urlParearDns} />
+              <p>É o nome deste PC na Tailscale: não muda com o roteador e vale fora de casa. O iPhone precisa estar com a <b>Tailscale ligada</b>.</p>
+              <p className="fraco">Sem a Tailscale no iPhone, só em casa: <code>{r.urlParear}</code></p>
             </>
           ) : (
             <>
-              <p className="rc-erro">Código bloqueado depois de 5 tentativas erradas. Se foi você, gere outro.</p>
-              <button type="button" className="bt bt-forte" onClick={novo}>Gerar novo código</button>
+              <LinhaCopia texto={r.urlParear} />
+              {r.urlParearNome && <p className="fraco">Se o IP mudar, tente pelo nome: <code>{r.urlParearNome}</code></p>}
             </>
           )}
-          {erro && <p className="rc-erro">{erro}</p>}
+        </li>
+        <li>
+          <b>Digite o código</b>
+          <Codigo r={r} novo={novo} erro={erro} />
         </li>
         <li>
           <b>Toque em "Criar" em cada automação</b>
@@ -101,7 +151,8 @@ function Vincular({ r, recarregar }) {
       <details className="rc-manual">
         <summary>Prefiro configurar à mão</summary>
         <dl className="rc-campos">
-          <div><dt>URL</dt><dd><LinhaCopia texto={r.urlEnvio} /></dd></div>
+          {r.urlEnvioDns && r.urlEnvioDns !== r.urlEnvio && <div><dt>URL por nome</dt><dd><LinhaCopia texto={r.urlEnvioDns} /></dd></div>}
+          <div><dt>{r.urlEnvioDns && r.urlEnvioDns !== r.urlEnvio ? 'URL por IP' : 'URL'}</dt><dd><LinhaCopia texto={r.urlEnvio} /></dd></div>
           <div><dt>Cabeçalho</dt><dd><LinhaCopia texto="X-Zay-Token" /></dd></div>
           <div><dt>Valor</dt><dd><LinhaCopia texto={r.token} /></dd></div>
           <div><dt>Ajustes</dt><dd className="fraco">REST API · JSON · versão 2 · intervalo Default · métricas resumidas por hora</dd></div>

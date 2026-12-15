@@ -31,6 +31,7 @@ import { Ctx as StCtx, Ic } from './st/pecas.jsx'
 import TelaSistema from './telas/Sistema.jsx'
 import TelaAlimentacao, { useDiario } from './telas/Alimentacao.jsx'
 import TelaReceptor from './telas/Receptor.jsx'
+import TelaIdade, { useIdade } from './telas/Idade.jsx'
 import { Gaveta } from './telas/Explicacao.jsx'
 import './tema.css'
 import './casca.css'
@@ -40,10 +41,11 @@ import './st/status.css'
 import './fusao.css'
 import './alimentacao.css'
 import './receptor.css'
+import './celular.css'
 
 const TELAS = {
   central: TelaCentral, sono: TelaSono, coracao: TelaCoracao, habitos: TelaHabitos,
-  treinos: TelaTreinos, tendencias: TelaTendencias, alimentacao: TelaAlimentacao, sistema: TelaSistema, receptor: TelaReceptor,
+  treinos: TelaTreinos, tendencias: TelaTendencias, alimentacao: TelaAlimentacao, sistema: TelaSistema, receptor: TelaReceptor, idade: TelaIdade,
 }
 
 export default function Interface({ rota = '' }) {
@@ -147,6 +149,7 @@ const JANELAS = [
   { id: 'treinos', nome: 'Treinos', ic: 'treinos' },
   { id: 'habitos', nome: 'Hábitos', ic: 'habitos' },
   { id: 'alimentacao', nome: 'Alimentação', ic: 'prato' },
+  { id: 'idade', nome: 'Idade biológica', ic: 'idade' },
   { id: 'tendencias', nome: 'Tendências', ic: 'tendencias' },
 ]
 function Trilho({ area, ir, p }) {
@@ -155,6 +158,7 @@ function Trilho({ area, ir, p }) {
   const n = noites[dia]
   const d = dados.dias[dia] || {}
   const di = useDiario()
+  const bio = useIdade(app)
   const resumo = {
     central: p.nota !== null ? `${p.nota} · ${NIVEIS[p.nivel].rotulo}` : 'sem nota',
     sono: n ? (n.soNaCama ? `${duracaoH(n.naCamaH)} na cama` : duracaoH(n.dormidoH)) : 'sem noite',
@@ -163,6 +167,7 @@ function Trilho({ area, ir, p }) {
     habitos: Number.isFinite(d.passos) ? `${numero(d.passos)} passos` : 'sem medida',
     alimentacao: `água ${numero(di.agua.ml / 1000, 1)} de ${numero(di.meta.metaMl / 1000, 1)} L`,
     tendencias: 'semanas e meses',
+    idade: bio.estado === 'pronto' ? `${numero(bio.bio)} anos, estimativa` : bio.estado === 'sem-perfil' ? 'falta o seu perfil' : 'faltam dados',
     sistema: 'recepção, IA, tema e sobre',
   }
   const item = (j, k) => (

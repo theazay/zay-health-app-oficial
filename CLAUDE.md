@@ -1,7 +1,10 @@
 # Zay Health — contexto para o Claude
 
 Sétimo app da oficina. Dados de saúde do **Apple Watch Ultra 2** do dono.
-**Versão 1.3 (15/11/2026): um APLICATIVO no padrão da família** (1.2 virou app; 1.3 alinhou
+**Versão atual: 1.5 (15/12/2026).** Este repositório é o LOCAL (um dono, um PC, sem login); a versão
+com cadastro, servidor e várias pessoas é outro repositório, `../zay-health-cloud` (decisão do dono,
+15/12/2026): nada de login ou multiusuário entra aqui.
+**1.3 (15/11/2026): um APLICATIVO no padrão da família** (1.2 virou app; 1.3 alinhou
 bandeja, moldura, receptor como tela, backups, config\ e a chave "sqlite" aos irmãos) — ("eu não quero versão de navegador") —
 `Zay Health.exe` com janela própria (WebView2), bandeja e instalador, rodando o receptor por
 dentro; a interface e (1.1) o diário de alimentação e água. A interface (React/Vite, como os
@@ -142,6 +145,18 @@ com fontes: `docs/formato-hae.md` (pesquisa de 14/11/2026).
   que a tela pergunta a cada 30 s.
 - `marcas.py` — as marcas do alerta do corpo (`{dia: 'mal'|'bem'}` + episódios dispensados)
   em `<casa>/dados/marcas.json`; `GET/POST /api/marcas`. É o que calibra `src/motor/alerta.js`.
+- `treino_rico.py` — (1.5) o treino completo: séries de FC/passos/kcal, parciais de 1 km, recuperação,
+  esforço, clima; lido do bruto guardado em `treinos` por `retrato.py`. Testes: `teste/test_treino_rico.py`.
+  A conta da tela é do motor: `src/motor/treinos.js` (zonas, carga, evolução por treinos COMPARÁVEIS
+  — tipo + dentro/fora —, fases separadas por pausa de 45 dias, mínimo de 6 sessões) e
+  `src/motor/idade.js` (idade biológica: 9 fatores com teto, fontes no código; precisa do `perfil` do
+  diário — nascimento, sexo, altura). Testes: `teste/treinos.test.js`.
+- **Receptor por nome (1.5):** `nome_tailscale()` acha o nome MagicDNS deste PC pela consulta reversa do IP
+  100.x; `/parear` aceita o nome completo e o curto além do IP. O nome vai nos links da automação. Não
+  testado a partir do iPhone: o iOS pode barrar http para nome completo (ATS) — o curto e o IP são a saída.
+- **Opções desligadas por padrão (1.5):** `"endereco_publico"` (há um porteiro HTTPS na frente) e
+  `"servidor_remoto"` (`remoto.py`: o app vira a janela de um Zay Health em outra máquina, sem banco aqui).
+  Testes: `teste/test_remoto.py`.
 - `diario.py` — o DIÁRIO de alimentação e água (1.1), em `<casa>/dados/diario.db`, um banco
   PRÓPRIO: o saude.db é derivado e o `reprocessar` o refaz do zero; o diário é digitado pelo
   dono e não tem bruto de onde voltar — nunca pôr tabela do diário no saude.db. Tabelas

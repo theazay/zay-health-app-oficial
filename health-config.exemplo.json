@@ -5,5 +5,7 @@
   "token": null,
   "limite_mb": 256,
   "agrupamento": "",
-  "api_externa": false
+  "api_externa": false,
+  "endereco_publico": null,
+  "servidor_remoto": null
 }

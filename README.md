@@ -27,6 +27,12 @@ não sobe para a nuvem. Para mudar o lugar: variável de ambiente `ZAY_HEALTH_CA
 
 ## Instalar o aplicativo
 
+**Só quer usar?** Baixe o `Zay-Health-Setup-<versão>.exe` em
+[Releases](https://github.com/theazay/zay-health-app/releases) e abra. Não precisa do repositório, do
+Python nem do Node (o repositório é privado: entre no GitHub com a conta que tem acesso).
+
+Para gerar o instalador a partir do código:
+
 Duplo clique em **`Gerar instalador.bat`** (confere Node, Python e o que falta, roda os testes e
 gera tudo). Sai em `empacotamento\dist\instalador\Zay-Health-Setup-<versão>.exe`: instala por
 usuário, sem pedir administrador, com atalho no menu Iniciar (e na área de trabalho, se quiser).

@@ -610,6 +610,7 @@ def _resumo_status(ctx):
     h, m = no_ar // 3600, (no_ar % 3600) // 60
     linhas = [
         f"{APP_NOME} {s['versao']} — no ar há {h}h{m:02d}",
+        f"Os dados moram no servidor: {ctx.config['servidor_remoto']}" if ctx.config.get("servidor_remoto") else
         f"Receptor do iPhone: {'aberto para a rede de casa' if ctx.config.get('receptor_na_rede') else 'fechado para a rede'}"
         f" (porta {ctx.config.get('porta')})",
         f"Envios recebidos: {s['envios']}" + (f" · último em {str(s['ultimoEnvio'])[:16].replace('T', ' ')}" if s["ultimoEnvio"] else ""),
@@ -757,7 +758,13 @@ def main():
     # -------- o receptor, dentro do app --------
     servidor.APLICATIVO = True
     try:
-        r = servidor.subir_receptor(casa, config, assumir_mesma_versao=True)
+        if config.get("servidor_remoto"):
+            # (1.5) os dados moram no mini PC: aqui só a janela. Nem banco nem receptor sobem neste
+            # PC, senão haveria dois diários recebendo lançamentos, cada um com metade.
+            import remoto
+            r = remoto.subir(casa, config)
+        else:
+            r = servidor.subir_receptor(casa, config, assumir_mesma_versao=True)
     except servidor.JaRodando as e:
         # uma versão MAIS NOVA (ou outro app aberto por fora): só mostra a janela dela
         log.info("%s", e)
@@ -771,7 +778,10 @@ def main():
     url = f"http://127.0.0.1:{r['porta']}/"
     th = threading.Thread(target=srv.serve_forever, name="zay-receptor", daemon=True)
     th.start()
-    log.info("receptor no ar em %s (rede: %s, %s envio(s) retomados)", url, r["na_rede"], r["retomados"])
+    if config.get("servidor_remoto"):
+        log.info("janela do servidor remoto em %s (nada e gravado neste PC)", url)
+    else:
+        log.info("receptor no ar em %s (rede: %s, %s envio(s) retomados)", url, r["na_rede"], r["retomados"])
 
     # -------- janela --------
     janela = JanelaApp(url, casa / "janela")

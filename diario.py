@@ -12,7 +12,9 @@ dono e não tem bruto de onde voltar.
   agua       um lançamento por copo/garrafa (ml)
   alimentos  alimentos do próprio dono (por 100 g), além da tabela embutida na interface
   ajustes    as metas (água pelo peso/treino ou fixa, kcal opcional) e (1.3.5) as metas dos
-             ANÉIS que o dono digitou — o Health Auto Export não manda as do relógio
+             ANÉIS que o dono digitou — o Health Auto Export não manda as do relógio;
+             (1.5) o PERFIL (nascimento, tabela de referência, altura) da idade biológica:
+             o importador não guarda o <Me> do export de propósito, então o dono digita
 
 Tudo validado campo a campo aqui; a tela só manda. Só biblioteca padrão.
 """
@@ -252,6 +254,36 @@ def _ler_metas_aneis(con):
     return sorted(lista, key=lambda m: m["desde"])
 
 
+def validar_perfil(o):
+    """O mínimo que a idade biológica e as zonas de FC pedem. `sexo` escolhe a TABELA de
+    referência dos estudos (eles só publicam duas)."""
+    if not isinstance(o, dict):
+        raise ValueError("perfil deve ser um objeto")
+    n = o.get("nascimento")
+    try:
+        if not (isinstance(n, str) and _RE_DIA.match(n)):
+            raise ValueError
+        nasc = datetime.strptime(n, "%Y-%m-%d")
+    except ValueError:
+        raise ValueError("data de nascimento inválida (AAAA-MM-DD)") from None
+    anos = (datetime.now() - nasc).days / 365.2425
+    if anos < 18 or anos > 110:
+        raise ValueError("a conta vale para adultos: confira a data de nascimento (18 a 110 anos)")
+    if o.get("sexo") not in ("M", "F"):
+        raise ValueError("escolha a tabela de referência (M ou F)")
+    alt = o.get("alturaCm")
+    return {"nascimento": n, "sexo": o["sexo"],
+            "alturaCm": None if alt is None else _numero(alt, "altura (cm)", 100, 250, inteiro=True)}
+
+
+def _ler_perfil(con):
+    linha = con.execute("SELECT valor FROM ajustes WHERE chave = 'perfil'").fetchone()
+    try:
+        return validar_perfil(json.loads(linha["valor"])) if linha else None
+    except ValueError:
+        return None
+
+
 # ------------------------------------------------------------ leitura ------
 
 def ler(pasta_dados):
@@ -277,7 +309,7 @@ def ler(pasta_dados):
             except ValueError:
                 pass
         return {"refeicoes": refeicoes, "agua": agua, "alimentos": alimentos, "metas": metas,
-                "metasAneis": _ler_metas_aneis(con)}
+                "metasAneis": _ler_metas_aneis(con), "perfil": _ler_perfil(con)}
     finally:
         con.close()
 
@@ -285,7 +317,7 @@ def ler(pasta_dados):
 # ------------------------------------------------------------ gravação -----
 
 ACOES = ("refeicao", "apagar-refeicao", "agua", "apagar-agua", "alimento", "apagar-alimento", "metas",
-         "metas-aneis", "apagar-metas-aneis")
+         "metas-aneis", "apagar-metas-aneis", "perfil")
 
 
 def agir(pasta_dados, acao, dados):
@@ -319,6 +351,9 @@ def agir(pasta_dados, acao, dados):
             elif acao == "metas":
                 con.execute("INSERT OR REPLACE INTO ajustes (chave, valor) VALUES ('metas', ?)",
                             (json.dumps(validar_metas(dados)),))
+            elif acao == "perfil":
+                con.execute("INSERT OR REPLACE INTO ajustes (chave, valor) VALUES ('perfil', ?)",
+                            (json.dumps(validar_perfil(dados)),))
             elif acao in ("metas-aneis", "apagar-metas-aneis"):
                 lista = _ler_metas_aneis(con)
                 if acao == "metas-aneis":

@@ -25,6 +25,8 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
+import treino_rico
+
 SOMA = {  # métrica → campo do dia (soma no dia)
     "step_count": "passos", "active_energy": "energiaAtiva", "basal_energy_burned": "energiaBasal",
     "apple_exercise_time": "exercicioMin", "apple_stand_time": "emPeMin",
@@ -41,6 +43,13 @@ MEDIA = {  # métrica → campo do dia (média no dia)
     "vo2_max": "vo2max", "cardio_recovery": "recuperacaoFc",
     "walking_double_support_percentage": "apoioDuplo",
     "walking_asymmetry_percentage": "assimetria", "weight_body_mass": "pesoKg",
+    # 1.5: o que chegava e a tela não mostrava
+    "height": "alturaCm", "body_fat_percentage": "gorduraPct", "lean_body_mass": "massaMagraKg",
+    "six_minute_walking_test_distance": "caminhada6min", "walking_steadiness": "estabilidade",
+    "stair_speed_up": "escadaSubindo", "stair_speed_down": "escadaDescendo",
+    "running_speed": "velocidadeCorrida", "running_power": "potenciaCorrida",
+    "running_stride_length": "passadaCorrida", "running_ground_contact_time": "contatoSolo",
+    "running_vertical_oscillation": "oscilacaoVertical",
 }
 KJ = {"active_energy", "basal_energy_burned"}
 
@@ -61,6 +70,8 @@ def kcal(valor, unidade, metrica):
         return None
     if metrica in KJ and (unidade or "").lower() == "kj":
         return valor / 4.184
+    if metrica == "height" and (unidade or "").lower() == "m":
+        return valor * 100
     return valor
 
 
@@ -73,6 +84,17 @@ def montar(arq_banco):
         return _montar(con)
     finally:
         con.close()
+
+
+def _notas_de_esforco(con):
+    """{campo: {inicio_utc do treino: nota 1-10}} — a nota do export tem o mesmo início do treino."""
+    saida = {"esforco": {}, "esforcoEstimado": {}}
+    for metrica, campo in (("workout_effort_score", "esforco"),
+                           ("estimated_workout_effort_score", "esforcoEstimado")):
+        for r in con.execute("SELECT inicio_utc, valor FROM amostras WHERE metrica = ?", (metrica,)):
+            if r["valor"] is not None:
+                saida[campo][r["inicio_utc"]] = round(r["valor"])
+    return saida
 
 
 def _montar(con):
@@ -201,20 +223,24 @@ def _montar(con):
                for r in con.execute("SELECT inicio_local, fim_local, estagio, fonte FROM sono_segmentos"
                                     " WHERE inicio_local IS NOT NULL ORDER BY inicio_utc")]
 
-    # 5) treinos com rota simplificada (1 ponto a cada ~10)
+    # 5) treinos inteiros (treino_rico.py): séries por minuto, parciais, recuperação, rota
+    notas = _notas_de_esforco(con)
     treinos = []
     for r in con.execute("SELECT * FROM treinos ORDER BY inicio_utc"):
-        b = json.loads(r["bruto"])
-        rota = b.get("route") if isinstance(b.get("route"), list) else []
-        passo = max(1, len(rota) // 300)
-        treinos.append({
+        t = treino_rico.detalhar(json.loads(r["bruto"]), r["inicio_local"], r["duracao_s"])
+        t.setdefault("rota", [])
+        for campo, lista in notas.items():          # o export guarda o esforço como amostra solta
+            if campo not in t and r["inicio_utc"] in lista:
+                t[campo] = lista[r["inicio_utc"]]
+        km = treino_rico.em_km(r["distancia"], r["distancia_unid"])
+        t.update({
             "id": r["id"], "nome": r["nome"], "tipoCodigo": r["tipo_codigo"],
             "inicio": r["inicio_local"], "duracaoS": r["duracao_s"], "local": r["local"],
             "energiaKcal": kcal(r["energia"], r["energia_unid"], "active_energy"),
-            "distancia": r["distancia"], "distanciaUnid": r["distancia_unid"],
-            "fcMedia": r["fc_media"], "fcMax": r["fc_maxima"],
-            "rota": [[p.get("latitude"), p.get("longitude")] for p in rota[::passo]
-                     if isinstance(p, dict) and p.get("latitude") is not None]})
+            "distancia": r["distancia"] if km is None else round(km, 4),
+            "distanciaUnid": r["distancia_unid"] if km is None else "km",
+            "fcMedia": r["fc_media"], "fcMax": r["fc_maxima"]})
+        treinos.append(t)
 
     # 6) eventos que contam história (sem os resumos de atividade, já nos dias)
     eventos = [{"secao": r["secao"], "inicio": r["inicio_local"], "resumo": r["resumo"]}

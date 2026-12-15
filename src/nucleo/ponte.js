@@ -18,6 +18,9 @@ import { noitesDosTrechos, noitesPorDia } from '../motor/sono.js'
 const CHAVE_PREF = 'zay-health:pref'
 const CAB = { 'Content-Type': 'application/json', 'X-Zay-Painel': '1' }
 const INTERVALO = 30000
+// (1.5) a tela pode estar aberta no celular, com o servidor em outro computador: lá, perder a rede
+// (tela bloqueada, 4G oscilando) é rotina, não "o app foi encerrado"
+const DE_LONGE = typeof window !== 'undefined' && !!window.location && !['localhost', '127.0.0.1', ''].includes(window.location.hostname)
 
 let estado = {
   fase: 'carregando',            // 'carregando' | 'pronto' | 'erro' | 'encerrado'
@@ -25,7 +28,7 @@ let estado = {
   erro: '',
   base: null, noites: {}, listaNoites: [], dias: [], hoje: null,
   marcas: { marcas: {}, ignorados: {} },
-  diario: { refeicoes: [], agua: [], alimentos: [], metas: {} },
+  diario: { refeicoes: [], agua: [], alimentos: [], metas: {}, perfil: null },
   recepcao: { ultimoEnvio: null, naFila: 0, foraDoAr: false, verificadoEm: null },
   atualizando: false,
 }
@@ -142,9 +145,17 @@ async function vigiaVivo() {
     const r = await fetch('/api/vivo', { cache: 'no-store', headers: { 'X-Zay-Painel': '1' } })
     const j = r.ok ? await r.json() : null
     if (j && j.encerrando) { marcarEncerrado('bandeja'); return }
-    if (j) { falhasVivo = 0; return }
+    if (j) {
+      falhasVivo = 0
+      if (!!j.servidorFora !== estado.recepcao.foraDoAr) mudar({ recepcao: { ...estado.recepcao, foraDoAr: !!j.servidorFora } })
+      return
+    }
   } catch { /* conta como falha */ }
   falhasVivo += 1
+  if (DE_LONGE) {
+    if (falhasVivo >= 2 && !estado.recepcao.foraDoAr) mudar({ recepcao: { ...estado.recepcao, foraDoAr: true } })
+    return
+  }
   if (falhasVivo >= 2) marcarEncerrado('sumiu')
 }
 
@@ -192,7 +203,7 @@ async function gravarMarcas(novo) {
 }
 
 /** Uma gravação do diário (acao: refeicao | apagar-refeicao | agua | apagar-agua | alimento |
- *  apagar-alimento | metas). O receptor valida e devolve o diário inteiro, que vira o estado. */
+ *  apagar-alimento | metas | metas-aneis | perfil). O receptor valida e devolve o diário inteiro, que vira o estado. */
 async function gravarDiario(acao, dados) {
   const r = await fetch('/api/diario', { method: 'POST', headers: CAB, body: JSON.stringify({ acao, dados }) })
   const j = await r.json().catch(() => ({}))

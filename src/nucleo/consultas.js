@@ -5,6 +5,8 @@ export * from '../motor/sono.js'
 export * from '../motor/prontidao.js'
 export * from '../motor/atividade.js'
 export * from '../motor/formatar.js'
+export * from '../motor/treinos.js'
+export * from '../motor/idade.js'
 
 // Rótulos em pt-BR dos campos do dia (dados.dias[d]) — vocabulário único das propostas.
 export const CAMPOS = {
@@ -37,6 +39,19 @@ export const CAMPOS = {
   vo2max: { rotulo: 'VO₂ máx', unidade: 'ml/kg·min', casas: 1 },
   recuperacaoFc: { rotulo: 'Recuperação cardíaca', unidade: 'bpm', casas: 0 },
   pesoKg: { rotulo: 'Peso', unidade: 'kg', casas: 1 },
+  // 1.5: o relógio e o app Saúde já mandavam; a tela não mostrava
+  alturaCm: { rotulo: 'Altura', unidade: 'cm', casas: 0 },
+  gorduraPct: { rotulo: 'Gordura corporal', unidade: '%', casas: 1 },
+  massaMagraKg: { rotulo: 'Massa magra', unidade: 'kg', casas: 1 },
+  caminhada6min: { rotulo: 'Caminhada de 6 min', unidade: 'm', casas: 0 },
+  estabilidade: { rotulo: 'Estabilidade ao caminhar', unidade: '%', casas: 0 },
+  escadaSubindo: { rotulo: 'Subindo escada', unidade: 'm/s', casas: 2 },
+  escadaDescendo: { rotulo: 'Descendo escada', unidade: 'm/s', casas: 2 },
+  velocidadeCorrida: { rotulo: 'Velocidade correndo', unidade: 'km/h', casas: 1 },
+  potenciaCorrida: { rotulo: 'Potência correndo', unidade: 'W', casas: 0 },
+  passadaCorrida: { rotulo: 'Passada correndo', unidade: 'm', casas: 2 },
+  contatoSolo: { rotulo: 'Contato com o solo', unidade: 'ms', casas: 0 },
+  oscilacaoVertical: { rotulo: 'Oscilação vertical', unidade: 'cm', casas: 1 },
 }
 
 // Eventos (dados.eventos[].secao) em pt-BR

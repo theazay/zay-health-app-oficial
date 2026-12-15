@@ -1,0 +1,22 @@
+/* ---------- no telefone (1.5) ----------
+   O aplicativo do PC não chega a esta largura: isto é o site aberto no iPhone, pela Tailscale.
+   O trilho vira uma barra embaixo, ao alcance do polegar, e o conteúdo usa a tela inteira.
+   `env(safe-area-inset-bottom)` é a faixa do gesto do iPhone (viewport-fit=cover no index.html). */
+@media (max-width: 640px) {
+  .p-fusao .casca { grid-template-columns: minmax(0, 1fr); }
+  .p-fusao .trilho.fu-trilho { position: fixed; inset: auto 0 0 0; z-index: 30; height: auto; flex-direction: row; align-items: center;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--breu); box-shadow: inset 0 1px 0 var(--fio); }
+  .p-fusao .fu-trilho .lockup, .p-fusao .fu-trilho .trilho-luz { display: none; }
+  .p-fusao .fu-trilho .trilho-grupo { flex: 8; flex-direction: row; gap: 0; min-width: 0; }
+  .p-fusao .fu-trilho .trilho-pe { flex: 1; margin: 0; padding: 0; box-shadow: none; min-width: 0; }
+  .p-fusao .fu-trilho .st-trilho-item { flex: 1; min-width: 0; height: 46px; padding: 0; display: flex; align-items: center; justify-content: center; }
+  .p-fusao .fu-trilho .st-trilho-item .ic { width: 21px; height: 21px; }
+  .p-fusao .miolo { padding: 14px 12px calc(84px + env(safe-area-inset-bottom, 0px)); }
+  .p-fusao .topo { padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 8px; }
+  /* campo com letra menor que 16 px faz o Safari dar zoom na página ao tocar */
+  .p-fusao input, .p-fusao select, .p-fusao textarea { font-size: 16px; }
+  .p-fusao .tr-tab { font-size: 12.5px; }
+  .p-fusao .tr-tab th, .p-fusao .tr-tab td { padding-right: 7px; }
+  .p-fusao .tr-tab th { white-space: normal; }
+  .p-fusao .st-jan-corpo { padding-left: 12px; padding-right: 12px; }
+}

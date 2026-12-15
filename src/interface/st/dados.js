@@ -177,8 +177,9 @@ export const GRUPOS = [
   { id: 'noite', nome: 'Corpo à noite', campos: ['respiracao', 'spo2', 'tempPulso', 'disturbiosResp'] },
   { id: 'atividade', nome: 'Atividade', campos: ['passos', 'energiaAtiva', 'exercicioMin', 'emPeHoras', 'emPeMin', 'distanciaKm', 'esforco', 'andares', 'energiaBasal'] },
   { id: 'ambiente', nome: 'Luz e som', campos: ['luzDiaMin', 'ruido', 'fones'] },
-  { id: 'marcha', nome: 'Marcha', campos: ['velocidadeCaminhada', 'passadaCm', 'apoioDuplo', 'assimetria'] },
-  { id: 'avulsas', nome: 'Medidas avulsas', campos: ['vo2max', 'pesoKg'] },
+  { id: 'marcha', nome: 'Marcha', campos: ['velocidadeCaminhada', 'passadaCm', 'apoioDuplo', 'assimetria', 'estabilidade', 'caminhada6min', 'escadaSubindo', 'escadaDescendo'] },
+  { id: 'corrida', nome: 'Corrida', campos: ['velocidadeCorrida', 'potenciaCorrida', 'passadaCorrida', 'contatoSolo', 'oscilacaoVertical'] },
+  { id: 'avulsas', nome: 'Medidas avulsas', campos: ['vo2max', 'pesoKg', 'gorduraPct', 'massaMagraKg'] },
 ]
 export function infoCampo(id) {
   return EXTRAS[id] || CAMPOS[id] || { rotulo: id, unidade: '', casas: 0 }
