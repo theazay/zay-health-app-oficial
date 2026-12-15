@@ -1,6 +1,7 @@
 """Leva os dados do Zay Health LOCAL deste computador para a sua conta no servidor.
 
   python ferramentas/levar.py https://zay-health.suarede.ts.net
+  python ferramentas/levar.py https://zay-health.suarede.ts.net --so-chaves      (só as chaves de IA)
 
 Só LÊ a pasta local; nada é apagado nem alterado nela. Pode parar e rodar de novo: o servidor reconhece o que
 já tem. Vão, nesta ordem, o diário (água, refeições, alimentos e metas), as marcas, os envios do iPhone (do mais
@@ -11,6 +12,7 @@ com --google pelo navegador. Só biblioteca padrão.
 Os envios usam uma chave de aparelho temporária, desvinculada no fim.
 """
 import argparse
+import ctypes
 import gzip
 import http.client
 import json
@@ -221,6 +223,72 @@ def levar_marcas(s, dados):
     print("  marcas do alerta: ok")
 
 
+IA = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "gemini": "GEMINI_API_KEY",
+      "deepseek": "DEEPSEEK_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
+
+
+def chave_do_windows(nome):
+    """Uma credencial genérica do Gerenciador de Credenciais, ou ''. Quem chama nunca a imprime."""
+    if os.name != "nt":
+        return ""
+    from ctypes import wintypes
+
+    class Credencial(ctypes.Structure):
+        _fields_ = [("Flags", wintypes.DWORD), ("Type", wintypes.DWORD), ("TargetName", wintypes.LPWSTR), ("Comment", wintypes.LPWSTR),
+                    ("LastWritten", wintypes.FILETIME), ("CredentialBlobSize", wintypes.DWORD),
+                    ("CredentialBlob", ctypes.POINTER(ctypes.c_byte)), ("Persist", wintypes.DWORD), ("AttributeCount", wintypes.DWORD),
+                    ("Attributes", ctypes.c_void_p), ("TargetAlias", wintypes.LPWSTR), ("UserName", wintypes.LPWSTR)]
+    api = ctypes.WinDLL("advapi32", use_last_error=True)
+    api.CredReadW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(ctypes.POINTER(Credencial))]
+    api.CredFree.argtypes = [ctypes.c_void_p]
+    api.CredFree.restype = None
+    p = ctypes.POINTER(Credencial)()
+    if not api.CredReadW(nome, 1, 0, ctypes.byref(p)):
+        return ""
+    try:
+        c = p.contents
+        b = ctypes.string_at(c.CredentialBlob, c.CredentialBlobSize) if c.CredentialBlobSize else b""
+    finally:
+        api.CredFree(p)
+    try:
+        t = b.decode("utf-16-le")
+        if t.isascii():
+            return t.strip("\0 \r\n")
+    except UnicodeDecodeError:
+        pass
+    return b.decode("utf-8", "ignore").strip("\0 \r\n")
+
+
+def levar_chaves(s, dados, ler=chave_do_windows):
+    """As chaves de IA do app local vão direto do cofre do Windows para a conta. Na tela só aparece o nome da empresa."""
+    la = {x["id"]: x for x in s.pedir("/api/ia")["perfis"]}
+    foram = []
+    for prov, var in IA.items():
+        chave = ler("Zay Health/" + var)
+        if not chave:
+            continue
+        if la[prov]["final"]:
+            print(f"  {la[prov]['rotulo']}: já havia uma chave na conta; deixei a de lá")
+            continue
+        try:
+            s.pedir("/api/ia/chave", {"provedor": prov, "chave": chave})
+            foram.append(prov)
+        except RuntimeError as e:
+            print(f"  {la[prov]['rotulo']}: {e}")
+    if not foram:
+        print("  nenhuma chave de IA nova para levar deste computador")
+        return
+    try:
+        pref = json.loads((dados / "ia.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pref = {}
+    if pref.get("provedor") in foram:
+        s.pedir("/api/ia/provedor", {"provedor": pref["provedor"]})
+        if pref.get("modelo"):
+            s.pedir("/api/ia/modelo", {"provedor": pref["provedor"], "modelo": pref["modelo"]})
+    print(f"  chaves de IA levadas: {', '.join(la[x]['rotulo'] for x in foram)}. Para usar, ligue em Sistema > IA")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("endereco")
@@ -228,6 +296,7 @@ def main():
                    help="a pasta do Zay Health local")
     p.add_argument("--diario", help="o diario.db a levar, se não for o que o app local usa")
     p.add_argument("--so-diario", action="store_true", help="só o diário e as marcas, sem os envios e os exports")
+    p.add_argument("--so-chaves", action="store_true", help="só as chaves de IA guardadas no Windows")
     p.add_argument("--google", action="store_true", help="entrar com o Google, pelo navegador")
     a = p.parse_args()
     dados = Path(a.casa) / "dados"
@@ -236,6 +305,9 @@ def main():
     s = Servidor(a.endereco)
     entrar(s, a.google)
     try:
+        if a.so_chaves:
+            levar_chaves(s, dados)
+            return
         levar_diario(s, Path(a.casa), a.diario)
         levar_marcas(s, dados)
         if not a.so_diario:

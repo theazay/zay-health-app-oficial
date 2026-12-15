@@ -13,7 +13,7 @@ import { diaComAno } from '../dados.js'
 import { Painel, Segmentos } from '../pecas.jsx'
 import { Janela, Ic } from '../st/pecas.jsx'
 import { useAlerta } from './Alerta.jsx'
-import { useEstadoIA, postar } from './AlertaIA.jsx'
+import { FaltaIA, PedirIA, useEstadoIA } from './AlertaIA.jsx'
 
 const pad = n => String(n).padStart(2, '0')
 export function hojeLocal() {
@@ -235,41 +235,12 @@ function PainelLembretes({ i }) {
 }
 
 function BotaoIADiario() {
-  const { ir } = useCentral()
   const e = useEstadoIA()
   const d = useDiario()
-  const [resp, setResp] = useState({ dia: null, texto: '', erro: '', carregando: false })
-  if (!e || e.semReceptor) return null
-  if (!(e.configurada && e.ligada)) {
-    return (
-      <p className="al-ia off">
-        <Ic nome="mente" tam={14} />
-        {e.semReceptor ? 'Comentar com IA: o receptor não está no ar.' : e.configurada ? 'IA desligada.' : 'IA não configurada.'}
-        {!e.semReceptor && <button type="button" className="st-link" onClick={() => ir('sistema')}>Sistema <Ic nome="dir" tam={12} /></button>}
-      </p>
-    )
-  }
-  const doDia = resp.dia === d.diaD
-  const pedir = async () => {
-    setResp({ dia: d.diaD, texto: '', erro: '', carregando: true })
-    try {
-      const resumo = resumoDiarioParaIA({ diario: d.diario, dados: d.dados, noites: d.noites, dia: d.diaD, dias: d.dias, agoraMin: d.agoraMin, alertaNivel: d.alertaNivel })
-      const j = await postar('/api/ia/diario', { resumo })
-      setResp({ dia: d.diaD, texto: j.texto || '', erro: '', carregando: false })
-    } catch (err) {
-      setResp({ dia: d.diaD, texto: '', erro: String(err.message || err), carregando: false })
-    }
-  }
-  return (
-    <div className="al-ia">
-      <button type="button" className="al-bt neutro" onClick={pedir} disabled={doDia && resp.carregando}>
-        <Ic nome="mente" tam={14} /> {doDia && resp.carregando ? 'Pensando…' : doDia && resp.texto ? 'Comentar de novo' : 'Comentar o dia com IA'}
-      </button>
-      <small className="fraco">{e.provedorRotulo || e.ativo} · {e.modelo} · vai só o resumo em números, nunca o que você escreveu</small>
-      {doDia && resp.erro && <p className="al-ia-erro">{resp.erro}</p>}
-      {doDia && resp.texto && <p className="al-ia-texto">{resp.texto}</p>}
-    </div>
-  )
+  if (!e || e.erro) return null
+  if (!(e.configurada && e.ligada)) return <FaltaIA e={e} oque="Comentar com IA" />
+  const montar = () => resumoDiarioParaIA({ diario: d.diario, dados: d.dados, noites: d.noites, dia: d.diaD, dias: d.dias, agoraMin: d.agoraMin, alertaNivel: d.alertaNivel })
+  return <PedirIA e={e} dia={d.diaD} tipo="diario" montar={montar} rotulos={['Comentar o dia com IA', 'Comentar de novo']} />
 }
 
 /* ------------------------------------------------------------- painel: refeições */

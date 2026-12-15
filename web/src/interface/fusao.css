@@ -453,6 +453,7 @@
 .p-fusao .sis-abas button.on { color: var(--luz-forte); border-bottom-color: var(--acento); }
 @media (max-width: 640px) {
   .p-fusao .sis-abas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; border-bottom: 0; }
+  .p-fusao .sis-abas button:nth-child(7) { grid-column: 1 / -1; }     /* Administração, só de quem administra */
   .p-fusao .sis-abas button { margin: 0; padding: 0 4px; text-align: center; border: 1px solid var(--fio); border-radius: 8px; font-size: 14.5px; letter-spacing: 0.02em; }
   .p-fusao .sis-abas button.on { border-color: var(--acento); background: var(--laje-3); }
 }

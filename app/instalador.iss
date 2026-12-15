@@ -2,10 +2,10 @@
 ; em %LOCALAPPDATA%\ZayHealthCloud ficam o endereço do servidor e a sessão, e desinstalar apaga os dois.
 
 #define AppNome "Zay Health Cloud"
-#define AppVersao "0.3.0"
+#define AppVersao "0.4.0"
 #define AppExe "Zay Health Cloud.exe"
 #define AppEditor "AZAY"
-#define AppURL "https://github.com/theazay/zay-health-cloud"
+#define AppURL "https://github.com/theazay/zay-health-app-oficial"
 
 [Setup]
 AppId={{6E0B7C54-3C0E-4E6F-9D53-5A0D3C1B7E21}

@@ -28,6 +28,7 @@ import TelaHabitos from './telas/Habitos.jsx'
 import { Treinos as TelaTreinos } from './st/Treinos.jsx'
 import { Tendencias as TelaTendencias } from './st/Tendencias.jsx'
 import { Ctx as StCtx, Ic } from './st/pecas.jsx'
+import TelaIA from './telas/AlertaIA.jsx'
 import { TelaAparencia, TelaIphone, TelaSobre } from './telas/Sistema.jsx'
 import TelaAlimentacao, { hojeLocal, useDiario } from './telas/Alimentacao.jsx'
 import { useSessao } from '../nucleo/sessao.js'
@@ -49,11 +50,11 @@ import './celular.css'
 const TELAS = {
   central: TelaCentral, sono: TelaSono, coracao: TelaCoracao, habitos: TelaHabitos,
   treinos: TelaTreinos, tendencias: TelaTendencias, alimentacao: TelaAlimentacao, 
-  sistema: TelaIphone, receptor: TelaIphone, conta: TelaConta, seguranca: TelaSeguranca, aparencia: TelaAparencia, sobre: TelaSobre,
+  sistema: TelaIphone, receptor: TelaIphone, conta: TelaConta, seguranca: TelaSeguranca, ia: TelaIA, aparencia: TelaAparencia, sobre: TelaSobre,
   perfil: TelaPerfil, administracao: TelaAdministracao, idade: TelaIdade,
 }
 
-const DO_SISTEMA = ['receptor', 'conta', 'seguranca', 'aparencia', 'sobre', 'administracao']      // as abas de Sistema (telas/Abas.jsx)
+const DO_SISTEMA = ['receptor', 'conta', 'seguranca', 'ia', 'aparencia', 'sobre', 'administracao']      // as abas de Sistema (telas/Abas.jsx)
 
 export default function Interface({ rota = '' }) {
   const app = usePonte()
@@ -181,7 +182,7 @@ function Trilho({ area, ir, p }) {
     alimentacao: `água ${numero(di.agua.ml / 1000, 1)} de ${numero(di.meta.metaMl / 1000, 1)} L`,
     tendencias: 'semanas e meses',
     idade: bio.estado === 'pronto' ? `${numero(bio.bio)} anos, estimativa` : bio.estado === 'sem-perfil' ? 'falta o seu perfil' : 'faltam dados',
-    sistema: 'conta, iPhone, tema e sobre',
+    sistema: 'conta, iPhone, IA e tema',
     perfil: peso ? `${numero(peso.kg, 1)} kg · ${pessoa.nome}` : pessoa.nome,
   }
   const item = (j, k) => (

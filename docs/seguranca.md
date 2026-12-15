@@ -53,6 +53,17 @@ backup que dependa dela. Se a suspeita for vazamento da mestra, trocar **não ba
 - Trocar o e-mail pede login de menos de 10 minutos e um código enviado ao e-mail novo. Esse código não serve para entrar,
   nem o de entrar serve para trocar.
 
+## IA
+
+É o único caminho por onde um dado de saúde sai do servidor, e nasce desligado.
+
+- Cada pessoa usa a própria chave. Ela mora no `diario.db` dela (SQLCipher, com a chave só daquela conta), vai apenas ao
+  provedor escolhido e nunca volta para a tela, nem no "Baixar tudo". Quem administra o servidor com root consegue lê-la.
+- Ligar e desligar fica no histórico da conta. Ter chave guardada não liga nada.
+- Vai só um resumo em números, reconstruído campo a campo em `servidor/zay/ia.py`: nome, e-mail, texto de refeição e
+  medida bruta não passam nem que a tela mande. Os endereços dos provedores são fixos no código.
+- O que a empresa de IA faz com o resumo segue os termos dela, não os nossos.
+
 ## Quem administra
 
 Uma conta só, marcada no banco. A instalação diz qual é (o primeiro e-mail da lista); ela cuida de convites, contas e

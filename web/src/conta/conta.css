@@ -98,6 +98,10 @@
 .p-fusao .ct-mais { margin-top: 14px; }
 .p-fusao .ct-abrir { margin-top: 14px; padding-top: 18px; border-top: 1px solid var(--fio-2); }
 .p-fusao .ct-abrir > .sis-texto { margin: 0; }
+/* aba IA: chave e modelo lado a lado */
+.p-fusao .ia-campos { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px 32px; margin-top: 22px; }
+.p-fusao .ia-campos .rc-ok { margin: 0; }
+@media (max-width: 900px) { .p-fusao .ia-campos { grid-template-columns: minmax(0, 1fr); } }
 .p-fusao .ct-acessos li { min-height: 0; padding: 7px 0; }
 .p-fusao .ct-acessos li > div { display: flex; justify-content: space-between; gap: 14px; width: 100%; align-items: baseline; }
 .p-fusao .ct-acessos b { font-weight: 500; font-size: 14px; }

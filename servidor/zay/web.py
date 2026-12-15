@@ -27,7 +27,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import VERSAO, correio, vinculo
+from . import VERSAO, correio, ia, vinculo
 from .cofre import Chaveiro, ErroCofre
 from .config import ErroConfig
 from .contas import Contas, normalizar_email
@@ -36,7 +36,7 @@ from .motor import diario, marcas
 from .pessoa import Pessoas, SemEspaco, abrir_gzip
 
 COOKIE, COOKIE_FLUXO = "__Host-zh", "__Host-zh-fluxo"
-TERMO = "2026-12-15.2"                                     # mudou o texto do aceite (web/src/conta): muda aqui
+TERMO = "2026-12-15.3"                                     # mudou o texto do aceite (web/src/conta): muda aqui
 MB = 1024 * 1024
 MAX_CORPO, MAX_ENVIO, MAX_EXPORT = 1 * MB, 32 * MB, 2048 * MB    # o maior envio real visto tem 1 MB
 _RE_DESAFIO = re.compile(r"^[A-Za-z0-9_-]{43}$")
@@ -115,6 +115,7 @@ def criar(config, http=None, mandar=correio.mandar_codigo):
     pessoas = Pessoas(config.dados / "pessoas", contas, int(config.limite_gb * 1024 * MB))
     logins = provedores(config, http)
     ritmo = Ritmo()
+    http_ia = http or ia.httpx.Client(follow_redirects=False, trust_env=False)
     contas.preparar(config.cadastro == "aberto", config.convidados, config.dono)
     pessoas.iniciar()
     app.state.contas, app.state.pessoas = contas, pessoas
@@ -688,6 +689,32 @@ def criar(config, http=None, mandar=correio.mandar_codigo):
     app.post("/api/diario")(_gravacao(lambda p, d: diario.agir(p, d.get("acao"), d.get("dados"))))
     app.post("/api/marcas")(_gravacao(marcas.gravar))
     app.post("/api/preferencias")(_gravacao(_preferencias))
+
+    # ------------------------------------------------------------------ IA ---
+
+    @app.get("/api/ia")
+    def ler_ia(request: Request):
+        return ia.estado(_dona(request))
+
+    @app.post("/api/ia/{acao}")
+    async def usar_ia(acao: str, request: Request):
+        d = await _json(request)
+
+        def fazer():
+            p = _dona(request)
+            if acao in ("alerta", "diario", "testar"):
+                ritmo.contar(("ia", p.id), 40, 3600)         # a chave é da pessoa, a conta também: um laço na tela sairia caro
+                return ia.testar(http_ia, p) if acao == "testar" else ia.explicar(http_ia, p, acao, d.get("resumo"))
+            antes, depois = ia.estado(p)["ligada"], ia.mudar(p, acao, d)
+            if antes != depois["ligada"]:
+                contas.anotar("IA ligada" if depois["ligada"] else "IA desligada", p.id, depois["provedorRotulo"] or "")
+            return depois
+        try:
+            return await run_in_threadpool(fazer)
+        except ia.ErroIA as e:
+            raise Recusa(409, str(e)) from None
+        except ValueError as e:
+            raise Recusa(400, str(e)) from None
 
     @app.post("/api/importar")
     async def importar(request: Request):

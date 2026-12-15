@@ -183,7 +183,8 @@ export function Cadastro() {
           <h2>O que acontece com os seus dados</h2>
           <ul className="sis-lista">
             <li><b>O que guardamos:</b> as medidas que o seu iPhone enviar (coração, sono, treinos, atividade, peso), o que você anotar de comida e água, e este cadastro.</li>
-            <li><b>Para quê:</b> só para mostrar a você os seus números. Nada vai para outra empresa, propaganda ou IA.</li>
+            <li><b>Para quê:</b> só para mostrar a você os seus números. Nada vai para outra empresa nem para propaganda.</li>
+            <li><b>IA:</b> nasce desligada. Se você ligar e guardar a sua própria chave, um resumo em números do dia vai à empresa de IA que você escolher, e só quando você pedir. Dá para desligar quando quiser.</li>
             <li><b>Onde:</b> em um servidor particular, cifrados com uma chave só da sua conta.</li>
             <li><b>Quem pode ver:</b> você. Quem administra o servidor guarda a chave-mestra e, tecnicamente, conseguiria abrir: entre só se confia nessa pessoa. Na tela dela aparecem só o seu nome, o e-mail e a data da conta.</li>
             <li><b>Você manda:</b> em Conta dá para baixar tudo ou apagar tudo na hora. As cópias de segurança vencem depois, no prazo de quem administra o servidor.</li>

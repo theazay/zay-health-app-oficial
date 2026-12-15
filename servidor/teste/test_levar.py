@@ -122,3 +122,17 @@ def test_o_diario_vai_antes_de_um_erro_nos_envios(levar, s, tmp_path, monkeypatc
     with pytest.raises(RuntimeError):
         levar.main()
     assert [a["id"] for a in agua] == ["a1"]
+
+
+def test_chaves_de_ia_vao_sem_aparecer_na_tela(levar, s, tmp_path, capsys):
+    """Saem do cofre do Windows direto para a conta; a que já está lá fica; e nada liga sozinho."""
+    nova, outra = "sk-ant-nova-1234567890-AAAA", "sk-openai-1234567890-BBBB"
+    s.pedir("/api/ia/chave", {"provedor": "openai", "chave": "sk-openai-a-de-la-00-CCCC"})
+    (tmp_path / "ia.json").write_text(json.dumps({"ligada": True, "provedor": "anthropic", "modelo": "claude-opus-5-5"}), encoding="utf-8")
+    levar.levar_chaves(s, tmp_path, {"Zay Health/ANTHROPIC_API_KEY": nova, "Zay Health/OPENAI_API_KEY": outra}.get)
+    e = s.pedir("/api/ia")
+    final = {p["id"]: p["final"] for p in e["perfis"]}
+    assert (final["anthropic"], final["openai"], final["gemini"]) == ("AAAA", "CCCC", None)
+    assert (e["ativo"], e["modelo"], e["ligada"]) == ("anthropic", "claude-opus-5-5", False)
+    tela = capsys.readouterr().out
+    assert "Anthropic" in tela and nova not in tela and outra not in tela and "AAAA" not in tela

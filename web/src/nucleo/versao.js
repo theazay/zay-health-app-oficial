@@ -1,9 +1,16 @@
 // Versão do Zay Health e o HISTÓRICO (quem mostra é Sistema · Sobre).
 // Regra da família: funcionalidade nova visível = bump aqui + entrada no TOPO do histórico.
 // A versão do servidor (servidor/zay/__init__.py) anda junto: servidor/teste/test_app.py confere.
-export const ZAY_HEALTH_VERSAO = '0.3.0'
+export const ZAY_HEALTH_VERSAO = '0.4.0'
 
 export const HISTORICO = [
+  {
+    versao: '0.4.0', data: '15/12/2026', titulo: 'IA com a sua chave',
+    itens: [
+      'Sistema > IA: escolha a empresa, guarde a sua chave e ligue. Ela explica em texto o alerta do corpo e comenta o dia de alimentação e água.',
+      'A chave fica cifrada na sua conta e a tela mostra só os quatro últimos caracteres. A IA nasce desligada, e só um resumo em números sai do servidor.',
+    ],
+  },
   {
     versao: '0.3.0', data: '15/12/2026', titulo: 'Um perfil só e telas grandes',
     itens: [
@@ -38,6 +45,6 @@ export const HISTORICO = [
   },
 ]
 
-export const PROJETO = 'https://github.com/theazay/zay-health-cloud'
+export const PROJETO = 'https://github.com/theazay/zay-health-app-oficial'
 export const OWNER = { nome: 'AZAY', github: 'https://github.com/theazay' }
 export const CO_OWNERS = []      // colaboradores entram aqui (e no Sobre) quando aparecerem no git

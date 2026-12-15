@@ -79,7 +79,7 @@ function Sobre({ i }) {
             <React.Fragment key={c.github}>{k > 0 && ', '}<a className="sis-link" href={c.github} target="_blank" rel="noopener noreferrer">{c.nome}</a></React.Fragment>
           ))}</dd></div>
         )}
-        <div><dt>GitHub do projeto</dt><dd><a className="sis-link" href={PROJETO} target="_blank" rel="noopener noreferrer">zay-health-cloud</a></dd></div>
+        <div><dt>GitHub do projeto</dt><dd><a className="sis-link" href={PROJETO} target="_blank" rel="noopener noreferrer">zay-health-app-oficial</a></dd></div>
       </dl>
       <div className="sis-historico">
         {lista.map(v => (

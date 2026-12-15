@@ -1,7 +1,7 @@
 {
   "name": "zay-health-cloud",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Zay Health com conta: o site (e a tela do aplicativo), entregue pelo servidor",
   "type": "module",
   "engines": {

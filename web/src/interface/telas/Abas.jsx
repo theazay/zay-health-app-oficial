@@ -8,6 +8,7 @@ export const ABAS = [
   { id: 'sistema', nome: 'iPhone' },
   { id: 'conta', nome: 'Conta' },
   { id: 'seguranca', nome: 'Segurança' },
+  { id: 'ia', nome: 'IA' },
   { id: 'aparencia', nome: 'Aparência' },
   { id: 'sobre', nome: 'Sobre' },
   { id: 'administracao', nome: 'Administração', dono: true },
