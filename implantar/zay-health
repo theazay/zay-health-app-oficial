@@ -18,17 +18,26 @@ esperar() {
   echo "O Zay Health não respondeu."; return 1
 }
 
+na_tailscale() { tailscale status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))'; }
+
 # põe (ou repõe) tudo no ar. Pode repetir: quem parou no meio da primeira vez termina por aqui
 publicar() {
+  # trocaram o nome da máquina ou da rede na Tailscale? O servidor só atende pelo próprio endereço: acompanha
+  local nome url; nome="$(na_tailscale 2>/dev/null)" || nome=""
+  if [ -n "$nome" ] && [ "https://$nome" != "$(endereco)" ]; then
+    $PY -m zay endereco "https://$nome" || return 1
+    tailscale serve reset || true
+  fi
+  url="$(endereco)"
   systemctl enable -q zay-health.service; systemctl restart zay-health.service
   systemctl enable -q --now zay-health-backup.timer
   esperar || return 1
-  if ! tailscale serve status 2>/dev/null | grep -q "http://127.0.0.1:8000"; then
+  local serve; serve="$(tailscale serve status 2>/dev/null || true)"
+  if ! { grep -qF "$url" <<<"$serve" && grep -q "http://127.0.0.1:8000" <<<"$serve"; }; then
     echo "== endereço https na Tailscale (se aparecer um link, abra: é você quem habilita o HTTPS da sua rede)"
     tailscale serve --bg --https=443 http://127.0.0.1:8000 || { echo "A Tailscale não publicou o endereço. Veja o passo 1 do guia e rode de novo."; return 2; }
   fi
   # o certificado sai no primeiro acesso e pode demorar alguns segundos
-  local url; url="$(endereco)"
   if curl -fsS -m 60 --retry 3 --retry-all-errors "$url/api/vivo" >/dev/null; then
     echo "No ar: $url"
   else
@@ -38,7 +47,7 @@ publicar() {
 
 case "${1:-}" in
   configurar)
-    NOME="$(tailscale status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')"
+    NOME="$(na_tailscale)"
     $PY -m zay configurar "https://$NOME"
     chown -R root:root /etc/zay-health/segredos; chmod 0700 /etc/zay-health/segredos; chmod 0600 /etc/zay-health/segredos/*
     publicar

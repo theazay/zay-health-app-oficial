@@ -132,3 +132,28 @@
 .p-fusao .hb-metas-suas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .p-fusao .hb-metas-suas li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: var(--tinta-2); }
 .p-fusao .hb-metas-suas li .st-link { margin-left: auto; }
+
+/* ---------------- peso (telas/Peso.jsx) ---------------- */
+.p-fusao .ps-grade { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px 36px; }
+.p-fusao .ps-faisca { margin-top: 12px; }
+.p-fusao .ps-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 16px; }
+.p-fusao .ps-form .ali-campo { flex: 1 1 110px; max-width: 170px; }
+.p-fusao .ps-form input { height: 32px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--fio-2); background: var(--breu); color: var(--tinta); font: 14px var(--sans); min-width: 0; width: 100%; box-sizing: border-box; }
+.p-fusao .ps-form input:focus { outline: none; border-color: var(--acento); }
+.p-fusao .ps-form .al-bt { height: 32px; }
+.p-fusao .ps-lista { display: flex; flex-direction: column; margin-bottom: 8px; max-width: 680px; }
+.p-fusao .ps-lista li { display: grid; grid-template-columns: 92px 74px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 38px; font-size: 13px; color: var(--tinta-2); box-shadow: inset 0 -1px 0 var(--fio); }
+.p-fusao .ps-lista b { color: var(--claro); font-weight: 500; }
+.p-fusao .ps-lista small { color: var(--tinta-3); }
+.p-fusao .ps-lista .ignorado b { color: var(--tinta-3); text-decoration: line-through; }
+.p-fusao .ps-acoes { display: flex; gap: 14px; }
+@media (max-width: 760px) {
+  .p-fusao .ps-grade { grid-template-columns: minmax(0, 1fr); }
+  .p-fusao .ps-form input { height: 40px; font-size: 16px; }
+  .p-fusao .ps-form .al-bt { height: 40px; padding: 0 16px; }
+  .p-fusao .ps-form .ali-campo { max-width: none; flex-basis: 84px; }
+  .p-fusao .ps-form .ali-campo + .ali-campo { flex: 1.6 1 142px; }
+  .p-fusao .ps-lista li { grid-template-columns: auto auto minmax(0, 1fr); padding: 8px 0; gap: 4px 12px; }
+  .p-fusao .ps-acoes { grid-column: 1 / -1; gap: 20px; }
+  .p-fusao .ps-acoes .st-link { min-height: 32px; }
+}

@@ -207,6 +207,7 @@ export function serieDe(dados, noites, id, de, ate) {
 }
 /** Todas as medidas de um campo raro (VO₂ máx, peso): [{dia, valor}]. */
 export function medidasAvulsas(dados, id) {
+  if (id === 'pesoKg' && dados.pesos) return dados.pesos.filter(p => p.kg !== null).map(p => ({ dia: p.dia, valor: p.kg }))
   return Object.keys(dados.dias).sort().filter(d => Number.isFinite(dados.dias[d][id]))
     .map(d => ({ dia: d, valor: dados.dias[d][id] }))
 }

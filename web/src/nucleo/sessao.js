@@ -31,6 +31,9 @@ export function lerAviso() {
   return AVISOS[m[1]] || AVISOS.falhou
 }
 
+/** A pessoa corrigiu o nome ou o e-mail: a tela muda sem recarregar tudo. */
+export const mudarPessoa = m => mudar({ pessoa: { ...estado.pessoa, ...m } })
+
 export async function conferirSessao() {
   try {
     const r = await fetch('/api/sessao', { cache: 'no-store' })

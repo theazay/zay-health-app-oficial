@@ -28,7 +28,8 @@ class Config:
     site: Path
     porta: int = 8000
     cadastro: str = "aberto"                        # "aberto" | "convidados" (só os e-mails da lista)
-    convidados: frozenset = frozenset()
+    convidados: frozenset = frozenset()             # os da instalação; os outros se convidam pela tela
+    dono: str = ""                                  # o e-mail de quem administra
     limite_gb: float = 5
     google_id: str = ""
     apple_id: str = ""                              # Services ID (ex.: br.com.voce.zayhealth)
@@ -53,9 +54,6 @@ class Config:
 
     def email(self):
         return self.local or bool(self.smtp_host and self.smtp_de)
-
-    def pode_criar(self, email):
-        return self.cadastro == "aberto" or email in self.convidados
 
 
 def _json(arq, padrao=None):
@@ -86,5 +84,6 @@ def carregar(pasta=None):
         raise ErroConfig('"cadastro" deve ser "aberto" ou "convidados"')
     c["dados"] = Path(c.get("dados") or "/var/lib/zay-health")
     c["site"] = Path(c.get("site") or "/opt/zay-health/atual/site")
+    c["dono"] = str(c.get("dono") or "").strip().lower()
     c["convidados"] = frozenset(str(e).strip().lower() for e in c.get("convidados") or [])
     return Config(**c, chaves=cofre / "chaves.json", segredos=_json(cofre / "segredos.json", {}))

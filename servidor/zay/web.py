@@ -2,6 +2,7 @@
 
 - dado de saúde só sai por `_dona(request)`: o id vem da sessão, nunca da URL nem do corpo. Não existe rota
   que receba o id de outra pessoa;
+- quem administra (`_administra`) cuida de convites, contas e backup, e não vê dado de saúde de ninguém;
 - tudo o que grava exige Origin do próprio site E o cabeçalho X-Zay-Painel (que formulário de outro site
   não consegue pôr); o /hae usa token próprio e não aceita cookie;
 - erro para fora é curto; log nunca leva corpo, token, código nem dado de saúde.
@@ -11,6 +12,7 @@ import hashlib
 import io
 import json
 import re
+import shutil
 import threading
 import time
 import traceback
@@ -27,13 +29,14 @@ from starlette.concurrency import run_in_threadpool
 
 from . import VERSAO, correio, vinculo
 from .cofre import Chaveiro, ErroCofre
+from .config import ErroConfig
 from .contas import Contas, normalizar_email
 from .identidades import ErroLogin, desafio_de, provedores
 from .motor import diario, marcas
 from .pessoa import Pessoas, SemEspaco, abrir_gzip
 
 COOKIE, COOKIE_FLUXO = "__Host-zh", "__Host-zh-fluxo"
-TERMO = "2026-12-15"                                     # mudou o texto do aceite (web/src/conta): muda aqui
+TERMO = "2026-12-15.2"                                     # mudou o texto do aceite (web/src/conta): muda aqui
 MB = 1024 * 1024
 MAX_CORPO, MAX_ENVIO, MAX_EXPORT = 1 * MB, 32 * MB, 2048 * MB    # o maior envio real visto tem 1 MB
 _RE_DESAFIO = re.compile(r"^[A-Za-z0-9_-]{43}$")
@@ -112,6 +115,7 @@ def criar(config, http=None, mandar=correio.mandar_codigo):
     pessoas = Pessoas(config.dados / "pessoas", contas, int(config.limite_gb * 1024 * MB))
     logins = provedores(config, http)
     ritmo = Ritmo()
+    contas.preparar(config.cadastro == "aberto", config.convidados, config.dono)
     pessoas.iniciar()
     app.state.contas, app.state.pessoas = contas, pessoas
     host = config.endereco.split("://", 1)[1]
@@ -206,6 +210,28 @@ def criar(config, http=None, mandar=correio.mandar_codigo):
             raise Recusa(403, "por segurança, saia e entre de novo antes disto", motivo="entre-de-novo")
         return s
 
+    def _administra(request, recente=False):
+        s = (_recente if recente else _sessao)(request)
+        if not s["dono"]:
+            raise Recusa(403, "só quem administra o servidor abre isto")
+        return s
+
+    def _email(d):
+        try:
+            return normalizar_email(d.get("email"))
+        except ValueError as e:
+            raise Recusa(400, str(e)) from None
+
+    def _cadastro(d):
+        """(nome, perfil) conferidos: os mesmos no primeiro uso e em Meu perfil."""
+        nome = re.sub(r"[\x00-\x1f\x7f]", "", str(d.get("nome") or "")).strip()
+        if not 1 <= len(nome) <= 60:
+            raise Recusa(400, "preencha o seu nome, em até 60 letras")
+        try:                                             # o mesmo validador da Idade biológica (18 anos ou mais)
+            return nome, diario.validar_perfil({k: d.get(k) for k in ("nascimento", "sexo", "alturaCm")})
+        except ValueError as e:
+            raise Recusa(400, str(e)) from None
+
     def _dona(request):
         return pessoas.de(_sessao(request)["pessoa_id"])
 
@@ -238,7 +264,8 @@ def criar(config, http=None, mandar=correio.mandar_codigo):
         s = contas.sessao(request.cookies.get(COOKIE))
         return {"versao": VERSAO, "termo": TERMO,
                 "logins": {"google": "google" in logins, "apple": "apple" in logins, "email": config.email()},
-                "pessoa": s and {"etiqueta": _etiqueta(s["pessoa_id"]), "nome": s["nome"], "email": s["email"], "estado": s["estado"]}}
+                "pessoa": s and {"etiqueta": _etiqueta(s["pessoa_id"]), "nome": s["nome"], "email": s["email"], "estado": s["estado"],
+                                 "dono": bool(s["dono"])}}
 
     @app.get("/entrar/{provedor}")
     def comecar(request: Request, provedor: str, porta: int = 0, desafio: str = "", estado: str = "", vincular: int = 0):
@@ -293,7 +320,7 @@ def criar(config, http=None, mandar=correio.mandar_codigo):
             s = contas.sessao(request.cookies.get(COOKIE))
             if not s or s["pessoa_id"] != alvo:
                 return _volta_com("expirou")
-        pid, motivo = contas.entrar_por_provedor(provedor, quem["sub"], quem["email"], quem["dono"], config.pode_criar, alvo)
+        pid, motivo = contas.entrar_por_provedor(provedor, quem["sub"], quem["email"], quem["dono"], alvo)
         if not pid:
             return falhar(motivo)
         if do_app:
@@ -313,15 +340,18 @@ def criar(config, http=None, mandar=correio.mandar_codigo):
         f = {k: v[0] for k, v in parse_qs((await _corpo(request, 64 * 1024)).decode("utf-8", "replace")).items()}
         return await run_in_threadpool(_terminar, request, "apple", f.get("code", ""), f.get("state", ""), f.get("error", ""))
 
+    def _mandar(para, codigo):                           # fora do pedido: o tempo não conta se a conta existe
+        try:
+            mandar(config, para, codigo)
+        except correio.ErroCorreio as e:
+            print(f"e-mail não saiu: {e}", flush=True)
+
     @app.post("/api/entrar/email")
     async def pedir_codigo(request: Request):
         d = await _json(request)
         if not config.email():
             raise Recusa(404, "entrar por e-mail não está ligado")
-        try:
-            email = normalizar_email(d.get("email"))
-        except ValueError as e:
-            raise Recusa(400, str(e)) from None
+        email = _email(d)
         ritmo.contar(("codigo-ip", _ip(request)), 15, 3600)
         # por par: senão bastaria pedir códigos com o e-mail de alguém para ela não conseguir entrar
         ritmo.contar(("codigo", email, _ip(request)), 4, 900)
@@ -330,15 +360,10 @@ def criar(config, http=None, mandar=correio.mandar_codigo):
         def abrir():
             codigo, navegador = contas.abrir_codigo_email(email)
             # quem não pode criar conta recebe a MESMA resposta na tela, e nenhum e-mail
-            if contas.id_do_email(email) or config.pode_criar(email):
-                threading.Thread(target=enviar, args=(email, codigo), daemon=True).start()
+            if contas.id_do_email(email) or contas.pode_criar(email):
+                threading.Thread(target=_mandar, args=(email, codigo), daemon=True).start()
             return navegador
 
-        def enviar(para, codigo):                        # fora do pedido: o tempo não conta se a conta existe
-            try:
-                mandar(config, para, codigo)
-            except correio.ErroCorreio as e:
-                print(f"e-mail não saiu: {e}", flush=True)
         r = JSONResponse({"ok": True})
         _por_cookie(r, COOKIE_FLUXO, await run_in_threadpool(abrir), 600)
         return r
@@ -353,9 +378,9 @@ def criar(config, http=None, mandar=correio.mandar_codigo):
             if not email:
                 print("código de entrada recusado", flush=True)
                 raise Recusa(400, "código errado ou vencido")
-            pid, _ = contas.entrar_por_email(email, config.pode_criar)
+            pid, motivo = contas.entrar_por_email(email)
             if not pid:
-                raise Recusa(403, "este e-mail não tem convite")
+                raise Recusa(403, "quem administra o servidor suspendeu o seu acesso" if motivo == "sem-acesso" else "este e-mail não tem convite")
             r = _entrar(request, JSONResponse({"ok": True}), pid)
             _tirar_cookie(r, COOKIE_FLUXO)
             return r
@@ -391,15 +416,9 @@ def criar(config, http=None, mandar=correio.mandar_codigo):
 
         def gravar():
             s = _sessao(request, "nova")
-            nome = re.sub(r"[\x00-\x1f\x7f]", "", str(d.get("nome") or "")).strip()
-            if not 1 <= len(nome) <= 60:
-                raise Recusa(400, "preencha o seu nome, em até 60 letras")
+            nome, perfil = _cadastro(d)
             if d.get("aceite") != TERMO:
                 raise Recusa(400, "sem o seu consentimento não dá para guardar dado de saúde")
-            try:                                         # o mesmo validador da Idade biológica (18 anos ou mais)
-                perfil = diario.validar_perfil({k: d.get(k) for k in ("nascimento", "sexo", "alturaCm")})
-            except ValueError as e:
-                raise Recusa(400, str(e)) from None
             diario.agir(pessoas.de(s["pessoa_id"]), "perfil", perfil)
             contas.ativar(s["pessoa_id"], nome, TERMO)
             return {"ok": True}
@@ -414,6 +433,55 @@ def criar(config, http=None, mandar=correio.mandar_codigo):
         return {"pessoa": {k: v for k, v in contas.pessoa(pid).items() if k != "id"}, "recente": s["recente"],
                 "logins": contas.identidades(pid), "aparelhos": contas.aparelhos(pid), "acessos": contas.acessos(pid),
                 "sessoes": [dict(x, esta=x["id"] == s["id"]) for x in contas.sessoes(pid)]}
+
+    @app.post("/api/conta/perfil")
+    async def perfil(request: Request):
+        d = await _json(request)
+
+        def gravar():
+            pid = _sessao(request)["pessoa_id"]
+            nome, dados = _cadastro(d)
+            diario.agir(pessoas.de(pid), "perfil", dados)
+            contas.renomear(pid, nome)
+            return {"ok": True}
+        return await run_in_threadpool(gravar)
+
+    @app.post("/api/conta/email")
+    async def pedir_troca_de_email(request: Request):
+        """O e-mail é a chave da porta: trocar pede login recente E prova de que o novo é da pessoa."""
+        d = await _json(request)
+
+        def abrir():
+            s = _recente(request)
+            if not config.email():
+                raise Recusa(404, "este servidor não manda código por e-mail")
+            novo = _email(d)
+            if novo == s["email"]:
+                raise Recusa(400, "este já é o e-mail da sua conta")
+            ritmo.contar(("troca", s["pessoa_id"]), 5, 3600)
+            codigo, navegador = contas.abrir_codigo_email(novo, s["pessoa_id"])
+            threading.Thread(target=_mandar, args=(novo, codigo), daemon=True).start()
+            return navegador
+        r = JSONResponse({"ok": True})
+        _por_cookie(r, COOKIE_FLUXO, await run_in_threadpool(abrir), 600)
+        return r
+
+    @app.post("/api/conta/email/confirmar")
+    async def trocar_email(request: Request):
+        d = await _json(request)
+
+        def trocar():
+            pid = _sessao(request)["pessoa_id"]
+            ritmo.contar(("confere", _ip(request)), 40, 3600)
+            novo = contas.conferir_codigo_email(request.cookies.get(COOKIE_FLUXO), d.get("codigo"), pid)
+            if not novo:
+                raise Recusa(400, "código errado ou vencido")
+            if not contas.trocar_email(pid, novo):       # só quem provou que o e-mail é seu fica sabendo
+                raise Recusa(409, "já existe outra conta com esse e-mail")
+            r = JSONResponse({"email": novo})
+            _tirar_cookie(r, COOKIE_FLUXO)
+            return r
+        return await run_in_threadpool(trocar)
 
     @app.post("/api/sessoes/encerrar")
     async def encerrar_sessao(request: Request):
@@ -478,6 +546,97 @@ def criar(config, http=None, mandar=correio.mandar_codigo):
             return r
         return await run_in_threadpool(fazer)
 
+    # -------------------------------------------------------- administração ---
+
+    copia, trava_copia, no_ar_desde = {"andando": False, "erro": ""}, threading.Lock(), int(time.time())
+
+    def _tamanho(a):
+        try:
+            return a.stat().st_size if a.is_file() else 0
+        except OSError:                                  # sumiu entre listar e medir
+            return 0
+
+    def _backups():
+        prontos = sorted((config.dados / "backups").glob("zay-health-*.tar"), key=lambda a: a.name, reverse=True)
+        return [{"quando": int(a.stat().st_mtime), "mb": round(_tamanho(a) / MB), "inteiro": not a.stem.endswith("-incompleto")}
+                for a in prontos if a.exists()]
+
+    @app.get("/api/admin")
+    def administracao(request: Request):
+        _administra(request)
+        disco = shutil.disk_usage(config.dados)
+        return {"endereco": config.endereco, "aberto": contas.aberto, "pessoas": contas.todas(), "convites": contas.convites(),
+                "servidor": {"versao": VERSAO, "desde": no_ar_desde, "naFila": pessoas.fila.qsize(),
+                             "dadosMb": round(sum(_tamanho(a) for a in (config.dados / "pessoas").rglob("*")) / MB),
+                             "livreGb": round(disco.free / 1024 ** 3, 1), "totalGb": round(disco.total / 1024 ** 3, 1)},
+                "backups": _backups(), "backup": dict(copia)}
+
+    @app.post("/api/admin/convidar")
+    async def convidar(request: Request):
+        d = await _json(request)
+
+        def fazer():
+            _administra(request)
+            email = _email(d)
+            if contas.id_do_email(email):
+                raise Recusa(409, "essa pessoa já tem conta")
+            contas.convidar(email, d.get("vale") is not False)
+            return {"ok": True}
+        return await run_in_threadpool(fazer)
+
+    def _outra(d):
+        pid = contas.outra_pessoa(_email(d))
+        if not pid:
+            raise Recusa(404, "não há outra conta com esse e-mail")
+        return pid
+
+    @app.post("/api/admin/suspender")
+    async def suspender(request: Request):
+        d = await _json(request)
+
+        def fazer():
+            _administra(request)
+            contas.suspender(_outra(d), d.get("sim") is not False)
+            return {"ok": True}
+        return await run_in_threadpool(fazer)
+
+    @app.post("/api/admin/apagar")
+    async def apagar_outra(request: Request):
+        d = await _json(request)
+
+        def fazer():
+            _administra(request, recente=True)
+            if str(d.get("confirma") or "").strip().lower() != _email(d):
+                raise Recusa(400, "digite o e-mail da pessoa para confirmar")
+            pid = _outra(d)
+            contas.apagar(pid, sem_volta=True)
+            pessoas.esquecer(pid)
+            return {"ok": True}
+        return await run_in_threadpool(fazer)
+
+    def _copiar_agora():
+        from .__main__ import backup
+        erro = ""
+        try:
+            if not backup(config):
+                erro = "Alguma conta não entrou inteira no backup. Rode zay-health conferir no servidor."
+        except ErroConfig as e:                          # falta de espaço: a frase já diz o que fazer
+            erro = str(e)
+        except Exception as e:  # noqa: BLE001 — a tela precisa saber que não saiu, seja qual for a causa
+            print(f"backup pela tela: {type(e).__name__}", flush=True)
+            erro = "O backup não saiu. Veja zay-health registros no servidor."
+        with trava_copia:
+            copia.update(andando=False, erro=erro)
+
+    @app.post("/api/admin/backup")
+    def copiar(request: Request):
+        _administra(request)
+        with trava_copia:
+            if not copia["andando"]:
+                copia.update(andando=True, erro="")
+                threading.Thread(target=_copiar_agora, name="backup", daemon=True).start()
+        return {"ok": True}
+
     # ---------------------------------------------------------------- dados ---
 
     @app.get("/api/vivo")
@@ -490,7 +649,7 @@ def criar(config, http=None, mandar=correio.mandar_codigo):
 
     @app.get("/api/marca")
     def marca(request: Request):
-        return _dona(request).marca()
+        return {**_dona(request).marca(), "versao": VERSAO}      # a página aberta antes de uma atualização se descobre velha
 
     @app.get("/api/resumo")
     def resumo(request: Request):
@@ -517,7 +676,11 @@ def criar(config, http=None, mandar=correio.mandar_codigo):
                 raise Recusa(400, str(e)) from None
         return rota
 
-    def _preferencias(p, d):
+    def _preferencias(p, mudanca):
+        with p.trava:                                    # junta: a outra tela pode ter trocado outra preferência
+            return _juntar_preferencias(p, {**diario.ler_ajuste(p, "preferencias", {}), **mudanca})
+
+    def _juntar_preferencias(p, d):
         if len(d) > 40 or any(len(k) > 40 or not isinstance(v, (str, int, float, bool, type(None))) or len(str(v)) > 200 for k, v in d.items()):
             raise ValueError("preferência inválida")
         diario.gravar_ajuste(p, "preferencias", d)

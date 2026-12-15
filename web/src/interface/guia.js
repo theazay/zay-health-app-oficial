@@ -215,7 +215,7 @@ export const GUIA = {
   distanciaKm: { oque: 'Distância andada e corrida no dia.', ler: ['Serve para comparar dias; acompanha os passos.'] },
   andares: { oque: 'Lances de escada (ou ladeira) subidos, cada um ≈ 3 metros de altura.', ler: ['Subir escada é um bom exercício curto: 10 andares por dia já contam.'] },
   emPeMin: { oque: 'Minutos em pé ao longo do dia.', ler: ['Quebrar o tempo sentado ajuda a circulação; compare com os seus dias.'] },
-  pesoKg: { oque: 'Peso registrado no app Saúde (balança ou à mão).', ler: ['Uma medida avulsa não diz muito; a tendência ao longo de semanas, sim.'] },
+  pesoKg: { oque: 'Peso do app Saúde (balança ou à mão) ou registrado por você no Perfil.', ler: ['Uma medida avulsa não diz muito; a tendência ao longo de semanas, sim.'] },
 }
 
 /** A régua a usar para esta medida (geral ou feita do seu normal), ou null. */

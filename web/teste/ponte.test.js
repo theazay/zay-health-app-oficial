@@ -21,7 +21,7 @@ function responder(rota) {
     '/api/marcas': { marcas: {}, ignorados: {} },
     '/api/preferencias': {},
     '/api/diario': servidor.diario,
-    '/api/marca': { marca: servidor.retrato.marca, ultimoEnvio: null, naFila: 0, diario: servidor.marcaDiario },
+    '/api/marca': { marca: servidor.retrato.marca, ultimoEnvio: null, naFila: 0, diario: servidor.marcaDiario, versao: servidor.versao },
     '/api/vivo': { vivo: true },
   }[rota]
   return Promise.resolve({ ok: corpo !== undefined, status: corpo === undefined ? 404 : 200, json: async () => corpo })
@@ -99,5 +99,31 @@ describe('o diário que muda por fora da tela', () => {
     servidor.retrato = { ...servidor.retrato, marca: 'r.2' }
     await ponte.conferir()
     expect(quantos('/api/retrato')).toBe(2)
+  })
+})
+
+describe('o app e o site abertos ao mesmo tempo', () => {
+  it('marcar um dia manda só aquele dia, e o que a outra tela marcou aparece', async () => {
+    const enviados = []
+    const antes = globalThis.fetch
+    vi.stubGlobal('fetch', async (rota, o = {}) => {
+      if (o.method !== 'POST') return antes(rota)
+      enviados.push([rota, JSON.parse(o.body)])
+      return { ok: true, status: 200, json: async () => ({ marcas: { '2026-11-30': 'bem', '2026-12-01': 'mal' }, ignorados: {} }) }
+    })
+    await ponte._gravarMarcas({ marcas: { '2026-12-01': 'mal' } })
+    vi.stubGlobal('fetch', antes)
+    expect(enviados).toEqual([['/api/marcas', { mudar: { marcas: { '2026-12-01': 'mal' } } }]])
+    expect(estado().marcas.marcas).toEqual({ '2026-11-30': 'bem', '2026-12-01': 'mal' })
+  })
+
+  it('a página aberta antes de uma atualização se descobre velha, e a da mesma versão não', async () => {
+    const { ZAY_HEALTH_VERSAO } = await import('../src/nucleo/versao.js')
+    servidor.versao = ZAY_HEALTH_VERSAO
+    await ponte.conferir()
+    expect(estado().velha).toBe(false)
+    servidor.versao = '99.0.0'
+    await ponte.conferir()
+    expect(estado().velha).toBe(true)
   })
 })

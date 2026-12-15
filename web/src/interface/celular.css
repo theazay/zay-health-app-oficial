@@ -19,4 +19,9 @@
   .p-fusao .tr-tab th, .p-fusao .tr-tab td { padding-right: 7px; }
   .p-fusao .tr-tab th { white-space: normal; }
   .p-fusao .st-jan-corpo { padding-left: 12px; padding-right: 12px; }
+  /* sem espaço para a dica numa linha só, ela quebra em vez de sumir no meio da frase */
+  .p-fusao .grafico-leitura { height: auto; min-height: 26px; }
+  .p-fusao .grafico-repouso { white-space: normal; text-align: left; line-height: 1.35; padding: 4px 0; }
+  .p-fusao .fu-trilho .so-larga { display: none; }
 }
+@media (min-width: 641px) { .p-fusao .so-celular { display: none; } }

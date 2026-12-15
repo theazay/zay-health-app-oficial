@@ -57,7 +57,9 @@
 .p-fusao .st-chip.ativo { border-color: color-mix(in srgb, var(--luz) 60%, transparent); color: var(--luz-forte); background: var(--laje-2); box-shadow: 0 0 12px color-mix(in srgb, var(--luz) 12%, transparent); }
 .p-fusao .st-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .p-fusao .st-chaves { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--fio); border-radius: 3px; padding: 2px; gap: 2px; }
-.p-fusao .st-chaves button { padding: 6px 11px; border-radius: 2px; font: 600 12px/1 var(--voz); letter-spacing: .1em; text-transform: uppercase; color: var(--tinta-3); }
+/* duas ou três opções curtas são um controle só: nunca uma embaixo da outra */
+.p-fusao .st-chaves[data-junto] { flex-wrap: nowrap; }
+.p-fusao .st-chaves button { white-space: nowrap; padding: 6px 11px; border-radius: 2px; font: 600 12px/1 var(--voz); letter-spacing: .1em; text-transform: uppercase; color: var(--tinta-3); }
 .p-fusao .st-chaves button:hover { color: var(--tinta); }
 .p-fusao .st-chaves button.ativo { color: var(--luz-forte); background: var(--laje-3); }
 .p-fusao .st-botao { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; padding: 9px 14px; border: 1px solid var(--fio-2); border-radius: 3px;
@@ -297,7 +299,7 @@
 /* treinos */
 .p-fusao .st-treinos { display: grid; grid-template-columns: minmax(320px, 420px) minmax(0, 1fr); gap: 22px; align-items: start; }
 .p-fusao .st-treinos-aviso { padding: 10px 20px 0; }
-.p-fusao .st-lista-treinos { padding: 8px 10px 12px; max-height: calc(100vh - 210px); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--fio-2) transparent; }
+.p-fusao .st-lista-treinos { padding: 8px 10px 12px; max-height: calc(100vh / var(--z, 1) - 210px); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--fio-2) transparent; }
 .p-fusao .st-lista-treinos li button { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; grid-template-areas: "data nome kcal" "data dados dados"; column-gap: 12px; row-gap: 2px;
   width: 100%; padding: 10px 10px; border-radius: 2px; border: 1px solid transparent; align-items: baseline; }
 .p-fusao .st-lista-treinos li button:hover { background: var(--laje); }

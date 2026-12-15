@@ -11,7 +11,7 @@ import './idade.css'
 const ok = Number.isFinite
 const anos = (v, casas = 1) => `${numero(Math.abs(v), casas)} ${Math.abs(v) >= 0.95 && Math.abs(v) < 1.05 ? 'ano' : 'anos'}`
 
-/** O peso que vale em `dia`: o medido há até 90 dias; senão o digitado em Alimentação; senão o velho. */
+/** O peso que vale em `dia`: o medido há até 90 dias; senão o peso fixo das metas de água, de quem já o tinha; senão o velho. */
 export function pesoEm(app, dia) {
   const medido = pesoAte(app.dados, dia, app.dias)
   const ha = medido ? Math.round((Date.parse(dia) - Date.parse(medido.dia)) / 864e5) : null
@@ -25,51 +25,6 @@ export function useIdade(app) {
   const { dados, noites, dia } = app
   const perfil = app.diario && app.diario.perfil
   return useMemo(() => idadeBiologica(dados, noites, dia, perfil, pesoEm(app, dia)), [app, dados, noites, dia, perfil])
-}
-
-function Perfil({ fechar }) {
-  const { app } = useStatus()
-  const p = (app.diario && app.diario.perfil) || {}
-  const altura = ok(p.alturaCm) ? p.alturaCm : (Object.keys(app.dados.dias).sort().reverse().map(d => app.dados.dias[d].alturaCm).find(ok))
-  const [f, setF] = useState({ nascimento: p.nascimento || '', sexo: p.sexo || '', alturaCm: altura ? String(Math.round(altura)) : '' })
-  const [erro, setErro] = useState('')
-  const salvar = async e => {
-    e.preventDefault()
-    setErro('')
-    if (!f.nascimento) return setErro('Preencha a data de nascimento.')
-    if (!f.sexo) return setErro('Escolha qual tabela de referência usar.')
-    try {
-      await app.gravarDiario('perfil', { nascimento: f.nascimento, sexo: f.sexo, alturaCm: f.alturaCm ? Number(f.alturaCm) : null })
-      if (fechar) fechar()
-    } catch (x) { setErro(String(x.message || x)) }
-    return undefined
-  }
-  return (
-    <form className="ali-metas id-form" onSubmit={salvar}>
-      <div className="ali-metas-campos">
-        <label>Nascimento
-          <input type="date" value={f.nascimento} min="1920-01-01" max={app.hoje} onChange={e => setF({ ...f, nascimento: e.target.value })} />
-        </label>
-        <div className="id-sexo" role="radiogroup" aria-label="Tabela de referência">
-          <span>Tabela de referência</span>
-          <div className="st-chaves">
-            {[['M', 'Masculina'], ['F', 'Feminina']].map(([id, nome]) => (
-              <button key={id} type="button" role="radio" aria-checked={f.sexo === id} className={f.sexo === id ? 'ativo' : ''} onClick={() => setF({ ...f, sexo: id })}>{nome}</button>
-            ))}
-          </div>
-        </div>
-        <label>Altura (cm)
-          <input inputMode="numeric" value={f.alturaCm} onChange={e => setF({ ...f, alturaCm: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
-        </label>
-      </div>
-      <div className="acoes-linha">
-        <button type="submit" className="al-bt bem on">Calcular</button>
-        {fechar ? <button type="button" className="al-bt neutro" onClick={fechar}>Cancelar</button> : null}
-      </div>
-      {erro && <p className="ali-erro" role="alert">{erro}</p>}
-      <p className="fraco ali-nota">Fica só no seu diário, no mesmo lugar dos outros dados. O peso vem do app Saúde ou de Alimentação · metas.</p>
-    </form>
-  )
 }
 
 function Historico({ pontos, aoEscolher }) {
@@ -168,29 +123,28 @@ function Alavancas({ r }) {
 }
 
 export default function TelaIdade() {
-  const { app } = useStatus()
+  const { app, abrir } = useStatus()
   const { dados, noites, dia } = app
   const perfil = app.diario && app.diario.perfil
-  const [editar, setEditar] = useState(false)
   const r = useIdade(app)
   const hist = useMemo(() => (r.estado === 'pronto' ? historicoDaIdade(dados, noites, dia, perfil, d => pesoEm(app, d)) : []), [r, app, dados, noites, dia, perfil])
   if (r.estado === 'sem-perfil') {
     return (
       <div className="st-janela-area">
         <Janela nome="Idade biológica" ordem={0}>
-          <p className="id-intro">Junto os seus dados do relógio, comparo com estudos de população e traduzo em anos. Faltam três coisas que o relógio não me conta.</p>
-          <Perfil />
+          <p className="id-intro">{perfil && perfil.nascimento && perfil.sexo ? 'Os estudos que sustentam esta conta são com adultos: ela começa a valer aos 18 anos.'
+            : 'Junto os seus dados do relógio, comparo com estudos de população e traduzo em anos. Faltam o nascimento e a tabela de referência, que ficam no Perfil.'}</p>
+          <button type="button" className="al-bt bem on" onClick={() => abrir('perfil')}>Abrir o Perfil</button>
         </Janela>
         <DeFora />
       </div>
     )
   }
-  const acao = <button type="button" className="st-link" onClick={() => setEditar(!editar)}>{editar ? 'fechar' : 'editar perfil'}</button>
+  const acao = <button type="button" className="st-link" onClick={() => abrir('perfil')}>editar no Perfil</button>
   if (r.estado === 'sem-dados') {
     return (
       <div className="st-janela-area">
         <Janela nome="Idade biológica" acao={acao} ordem={0}>
-          {editar ? <Perfil fechar={() => setEditar(false)} /> : null}
           <Vazio icone="sinal">Ainda faltam dados neste dia: a conta pede 5 fatores, com VO₂ máx ou FC em repouso entre eles. Você tem {r.fatores.length}.</Vazio>
           <ul className="id-faltam">{r.faltam.map(f => <li key={f.id}><b>{f.nome}</b>: falta {f.falta}</li>)}</ul>
         </Janela>
@@ -202,7 +156,6 @@ export default function TelaIdade() {
   return (
     <div className="st-janela-area">
       <Janela nome="Idade biológica" sub="estimativa, não é exame" acao={acao} ordem={0}>
-        {editar ? <Perfil fechar={() => setEditar(false)} /> : null}
         <div className="id-topo">
           <div className="id-num">
             <strong className={`num id-${tom}`}>{numero(r.bio)}</strong>

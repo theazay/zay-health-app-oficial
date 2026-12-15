@@ -9,7 +9,7 @@ import { useAcao } from './Entrar.jsx'
 
 const NO_IPHONE = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
-function Copiar({ texto, nome }) {
+export function Copiar({ texto, nome }) {
   const [ok, setOk] = useState(false)
   const copiar = () => navigator.clipboard.writeText(texto).then(() => { setOk(true); setTimeout(() => setOk(false), 1600) }).catch(() => {})
   return <button type="button" className="rc-copiar" aria-label={`Copiar ${nome}`} onClick={copiar}>{ok ? 'copiado' : 'copiar'}</button>
@@ -48,10 +48,10 @@ function Automacoes({ lista }) {
   )
 }
 
-export function Vincular({ i }) {
+export function Vincular({ i, aoVincular }) {
   const [v, setV] = useState(null)
   const [s, rodar] = useAcao()
-  const gerar = () => rodar(async () => setV(await postar('/api/aparelhos/criar', { nome: 'iPhone' })))
+  const gerar = () => rodar(async () => { setV(await postar('/api/aparelhos/criar', { nome: 'iPhone' })); if (aoVincular) await aoVincular() })
   if (!NO_IPHONE && !v) return <Passos i={i} indo={s.indo} erro={s.erro} gerar={gerar} />
   if (!v) {
     return (
@@ -74,7 +74,20 @@ export function Vincular({ i }) {
           ))}
         </dl>
       </details>
-      <p className="fraco sis-nota">Esta chave aparece só agora. Se perder, vincule de novo e remova o aparelho antigo em Conta.</p>
+      <p className="fraco sis-nota">Esta chave aparece só agora. Se perder, vincule de novo e desvincule o aparelho antigo.</p>
+    </Painel>
+  )
+}
+
+/** O que faz o dado chegar logo. O iOS manda no horário: o app só pede. */
+export function Atualizado({ i }) {
+  return (
+    <Painel i={i} titulo="Manter tudo atualizado" sub="o iPhone só envia enquanto está desbloqueado">
+      <ol className="rc-passos">
+        <li><b>Confira a frequência de cada automação</b><p>No Health Auto Export, abra a automação e ajuste a sincronização: <b>5 minutos</b> em Métricas de saúde, <b>15 minutos</b> em Treinos e em Fases do sono. Quem vincula agora já recebe assim.</p></li>
+        <li><b>Deixe o app trabalhar em segundo plano</b><p>Em Ajustes do iPhone, Geral, Atualização em 2º Plano, ligue o Health Auto Export. O Modo Pouca Energia atrasa os envios.</p></li>
+        <li><b>Quer ver agora?</b><p>Abra o Health Auto Export e deixe na tela por alguns instantes. Esta página busca o que chegou a cada 30 segundos.</p></li>
+      </ol>
     </Painel>
   )
 }
@@ -131,18 +144,5 @@ export function Importar({ i }) {
       {feito && <p className="rc-ok ct-feito" role="status"><Icone nome="ok" tamanho={16} /> {feito}</p>}
       {s.erro && <p className="rc-erro" role="alert">{s.erro}</p>}
     </Painel>
-  )
-}
-
-export default function TelaIphone() {
-  return (
-    <div className="tela">
-      <header className="tela-topo">
-        <p className="rotulo-sis">Sistema</p>
-        <h2 className="tela-titulo">Meu iPhone</h2>
-      </header>
-      <Vincular i={0} />
-      <Importar i={1} />
-    </div>
   )
 }

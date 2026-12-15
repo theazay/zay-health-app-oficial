@@ -6,6 +6,7 @@ import { duracaoH, somarDias, diaDaSemana } from '../../nucleo/consultas.js'
 import { useCentral } from '../contexto.js'
 import { relogio, mediana, desvioRobusto, SEMANA_MEDIA, diaComAno, minutosDaNoite } from '../dados.js'
 import { Painel, Vazio, LeituraGrafico, useLargura, useEntrada } from '../pecas.jsx'
+import { xDoPonteiro } from '../movimento.js'
 import NoiteDiario from './NoiteDiario.jsx'
 
 export default function TelaSono() {
@@ -74,8 +75,7 @@ function Regularidade() {
       ? ` Nesta semana você deitou ${Math.abs(dif) < 10 ? 'no horário de sempre' : `${duracaoH(Math.abs(dif) / 60)} mais ${dif > 0 ? 'tarde' : 'cedo'} que isso`}, variando ±${Math.round(varSem || 0)} min de uma noite para outra.`
       : '')
   const mover = e => {
-    const r = e.currentTarget.getBoundingClientRect()
-    const i = Math.floor((e.clientX - r.left - m.e) / passo)
+    const i = Math.floor((xDoPonteiro(e) - m.e) / passo)
     setSob(i >= 0 && i < N ? i : -1)
   }
   return (

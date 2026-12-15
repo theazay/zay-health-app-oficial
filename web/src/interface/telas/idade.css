@@ -1,9 +1,6 @@
 /* Idade biológica (1.5). Cor de estado: luz do tema = tira anos, morno = soma anos. */
 .p-fusao .id-favor { --id: var(--luz-forte); } .p-fusao .id-contra { --id: var(--nv-leve); } .p-fusao .id-neutro { --id: var(--tinta-2); }
 .p-fusao .id-intro { font-size: 15px; line-height: 1.5; margin-bottom: 16px; }
-.p-fusao .id-form { margin-bottom: 18px; }
-.p-fusao .id-sexo { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--tinta-3); }
-.p-fusao .id-sexo .st-chaves { align-self: flex-start; }
 .p-fusao .id-clicavel { cursor: pointer; }
 
 .p-fusao .id-topo { display: grid; grid-template-columns: minmax(250px, 1fr) minmax(0, 2fr); gap: 28px 40px; }
@@ -45,3 +42,8 @@
   .p-fusao .id-fatores li { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nome anos" "val val" "barra barra" "dica dica"; }
 }
 .p-fusao .id-alavancas ol { padding-left: 18px; }
+/* tela larga: os fatores em duas colunas, para o nome não ficar longe da própria barra */
+@container palco (min-width: 1900px) {
+  .p-fusao .id-fatores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 56px; align-items: start; }
+  .p-fusao .id-fatores li:nth-child(2) { border-top: 0; padding-top: 0; }
+}

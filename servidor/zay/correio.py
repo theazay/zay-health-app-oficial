@@ -16,9 +16,9 @@ def mandar_codigo(config, para, codigo):
     m = EmailMessage()
     m["From"], m["To"], m["Subject"] = config.smtp_de, para, f"{codigo} é o seu código do Zay Health"
     m["Auto-Submitted"] = "auto-generated"
-    m.set_content(f"Seu código para entrar no Zay Health: {codigo}\n\n"
+    m.set_content(f"Seu código do Zay Health: {codigo}\n\n"
                   "Vale por 10 minutos e só no aparelho em que você pediu. Ninguém vai pedir este código a você.\n\n"
-                  "Não foi você? Ignore este e-mail: sem o código ninguém entra.\n")
+                  "Não foi você? Ignore este e-mail: sem o código nada acontece.\n")
     ctx = ssl.create_default_context()
     try:
         if config.smtp_porta == 465:

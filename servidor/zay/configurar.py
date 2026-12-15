@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from .cofre import Chaveiro
-from .config import carregar
+from .config import _RE_ENDERECO, carregar
 from .contas import normalizar_email
 
 
@@ -59,14 +59,27 @@ def _porta(v):
     return int(v)
 
 
+def mudar_endereco(pasta, endereco):
+    """O nome da máquina ou da rede mudou na Tailscale: o servidor passa a atender pelo novo. O resto fica igual."""
+    if not _RE_ENDERECO.match(endereco):
+        raise ValueError(f"endereço inesperado: {endereco}")
+    c = _ler(Path(pasta) / "config.json")
+    antes, c["endereco"] = c["endereco"], endereco
+    if antes != endereco:
+        _gravar(Path(pasta) / "config.json", c, 0o644)
+        print(f"O endereço mudou: {antes} -> {endereco}")
+
+
 def configurar(pasta, endereco):
     pasta = Path(pasta)
     c, s = _ler(pasta / "config.json"), _ler(pasta / "segredos" / "segredos.json")
     c["endereco"] = endereco
     print(f"\nO endereço será {endereco}\n")
-    print("QUEM PODE CRIAR CONTA. Só estes e-mails conseguem se cadastrar; quem já tem conta continua entrando.")
+    print("QUEM PODE CRIAR CONTA. Comece pelo SEU e-mail: o primeiro da lista é quem administra.")
+    print("  Depois de instalado, convide e remova pessoas pelo próprio app, em Sistema > Administração.")
     c["cadastro"] = "convidados"
     c["convidados"] = _pedir("E-mails, separados por vírgula", ", ".join(c.get("convidados") or []), _emails)
+    c["dono"] = c.get("dono") or c["convidados"][0]
 
     print("\nENTRAR COM O GOOGLE (docs/servidor.md diz onde criar). Enter sem nada deixa desligado.")
     print(f"  No Google, o URI de redirecionamento é  {endereco}/entrar/google/volta")

@@ -1,9 +1,31 @@
 // Versão do Zay Health e o HISTÓRICO (quem mostra é Sistema · Sobre).
 // Regra da família: funcionalidade nova visível = bump aqui + entrada no TOPO do histórico.
 // A versão do servidor (servidor/zay/__init__.py) anda junto: servidor/teste/test_app.py confere.
-export const ZAY_HEALTH_VERSAO = '0.1.0'
+export const ZAY_HEALTH_VERSAO = '0.3.0'
 
 export const HISTORICO = [
+  {
+    versao: '0.3.0', data: '15/12/2026', titulo: 'Um perfil só e telas grandes',
+    itens: [
+      'Perfil: nome, nascimento, tabela de referência, altura e peso num lugar só, com o resumo do corpo no alto. Alimentação e Idade biológica passam a ler de lá.',
+      'Em monitor grande a interface inteira cresce, com os gráficos: em 4K a letra deixava de ser confortável.',
+      'Sistema em abas, cada uma com um assunto: iPhone, Conta, Segurança, Aparência e Sobre. A troca do e-mail fica em Conta, junto das outras formas de entrar.',
+      'Na Tela de Início do iPhone, o atalho mostra a marca do Zay Health em vez de uma letra.',
+      'App e site abertos juntos: marcar dias no alerta do corpo em um não apaga mais o que foi marcado no outro, e a página avisa quando o servidor foi atualizado.',
+      'iPhone: as automações pedem envio a cada 5 minutos (treinos e sono, 15), e a aba iPhone explica como manter tudo atualizado.',
+      'No celular, as dicas dos gráficos aparecem inteiras, e o Perfil abre pelo ícone no alto.',
+    ],
+  },
+  {
+    versao: '0.2.0', data: '15/12/2026', titulo: 'Perfil e administração',
+    itens: [
+      'Meu perfil: corrigir nome, nascimento, tabela de referência e altura, e trocar o e-mail com um código enviado para o novo.',
+      'Administração, só para quem cuida do servidor: convidar, suspender e apagar contas, ver o estado e fazer um backup na hora.',
+      'Peso: registrar, corrigir e ignorar uma pesagem errada, em Alimentação. Vale por cima do que vem do app Saúde.',
+      'As datas ganharam um campo próprio: dá para digitar direto, e o calendário começa pelo ano.',
+      'A caixa do termo segue o visual do app.',
+    ],
+  },
   {
     versao: '0.1.0', data: '15/12/2026', titulo: 'O Zay Health com conta',
     itens: [

@@ -17,8 +17,10 @@ if [ -z "$CTID" ]; then
   [ -n "$DEPOSITO" ] && [ -n "$MODELOS" ] || { echo "Não achei onde guardar o container (pvesm status)."; exit 1; }
   echo "== baixando o Debian"
   pveam update >/dev/null
-  MODELO="$(pveam available --section system | awk '$2 ~ /^debian-1[23]-standard/ {print $2}' | sort -V | tail -1)"
-  [ -n "$MODELO" ] || { echo "Nenhum modelo do Debian 12 ou 13 na lista do Proxmox."; exit 1; }
+  # a lista traz o mesmo Debian para mais de um processador (amd64, arm64): só serve o deste computador
+  ARQ="$(dpkg --print-architecture)"
+  MODELO="$(pveam available --section system | awk -v a="_$ARQ." '$2 ~ /^debian-1[23]-standard/ && index($2, a) {print $2}' | sort -V | tail -1)"
+  [ -n "$MODELO" ] || { echo "Nenhum modelo do Debian 12 ou 13 para $ARQ na lista do Proxmox."; exit 1; }
   pveam list "$MODELOS" | grep -q "$MODELO" || pveam download "$MODELOS" "$MODELO"
   echo "== criando o container $CTID ($NOME) em $DEPOSITO"
   pct create "$CTID" "$MODELOS:vztmpl/$MODELO" --hostname "$NOME" --unprivileged 1 --features nesting=1 \

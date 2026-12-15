@@ -3,8 +3,10 @@
   python ferramentas/levar.py https://zay-health.suarede.ts.net
 
 Só LÊ a pasta local; nada é apagado nem alterado nela. Pode parar e rodar de novo: o servidor reconhece o que
-já tem. Vão, nesta ordem, os envios do iPhone (do mais antigo ao mais novo), os exports do app Saúde, o diário
-e as marcas. Entra-se com o código por e-mail, ou com --google pelo navegador. Só biblioteca padrão.
+já tem. Vão, nesta ordem, o diário (água, refeições, alimentos e metas), as marcas, os envios do iPhone (do mais
+antigo ao mais novo) e os exports do app Saúde. O diário vai primeiro por ser pequeno e digitado à mão: um erro
+nos envios não pode deixá-lo para trás. Com --so-diario, só ele e as marcas. Entra-se com o código por e-mail, ou
+com --google pelo navegador. Só biblioteca padrão.
 
 Os envios usam uma chave de aparelho temporária, desvinculada no fim.
 """
@@ -129,10 +131,53 @@ def levar_exports(s, dados):
         print(" já estava lá" if r.get("duplicado") else " enviado")
 
 
-def levar_diario(s, dados):
-    arq = dados / "diario.db"
+def achar_diario(casa):
+    """O diário mora ao lado do saude.db, e o app local deixa mudar esse lugar (a chave "sqlite" do config).
+    Ao mudar, uma cópia PARADA fica na pasta padrão: por isso o config manda."""
+    arq = casa / "config" / "health-config.json"
     if not arq.exists():
+        arq = casa / "health-config.json"
+    sq = None
+    if arq.exists():
+        bruto = arq.read_bytes()
+        try:
+            sq = json.loads(bruto.decode("utf-16" if bruto[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")).get("sqlite")
+        except (ValueError, AttributeError):
+            print(f"  aviso: não consegui ler {arq}; vou pela pasta padrão")
+    pasta = Path(str(sq).strip()).expanduser().parent if sq else casa / "dados"
+    return pasta / "diario.db"
+
+
+def outros_diarios(casa, usado):
+    """Diários em outros lugares conhecidos, só para avisar: backups da pasta e a cópia que o Windows desvia
+    quando o app é aberto por dentro do Claude."""
+    local = casa.parent
+    achados = [casa / "dados" / "diario.db", *local.glob(casa.name + ".*/dados/diario.db"),
+               *local.glob(f"Packages/Claude_*/LocalCache/Local/{casa.name}*/dados/diario.db")]
+    return [a for a in achados if a.exists() and a.resolve() != usado.resolve()]
+
+
+def contar_agua(arq):
+    try:
+        con = sqlite3.connect(f"file:{arq.as_posix()}?mode=ro", uri=True)
+        try:
+            n, de, ate = con.execute("SELECT COUNT(*), MIN(dia), MAX(dia) FROM agua").fetchone()
+        finally:
+            con.close()
+    except sqlite3.Error as e:
+        return f"não abriu ({e})"
+    return f"{n} registros de água" + (f", de {de} a {ate}" if n else "")
+
+
+def levar_diario(s, casa, arq=None):
+    arq = Path(arq) if arq else achar_diario(casa)
+    print(f"  diário local: {arq}")
+    for outro in outros_diarios(casa, arq):
+        print(f"  há outro diário em {outro} ({contar_agua(outro)}); para levar esse: --diario \"{outro}\"")
+    if not arq.exists():
+        print("  ATENÇÃO: esse arquivo não existe. Nada de água nem refeições foi levado.")
         return
+    print(f"  ele tem {contar_agua(arq)}")
     con = sqlite3.connect(f"file:{arq.as_posix()}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     try:
@@ -141,8 +186,9 @@ def levar_diario(s, dados):
     finally:
         con.close()
     la = s.pedir("/api/diario")
-    n = 0
-    for tabela, acao in (("alimentos", "alimento"), ("refeicoes", "refeicao"), ("agua", "agua")):
+    feito, ruins = [], 0
+    for tabela, acao, nome in (("alimentos", "alimento", "alimentos"), ("refeicoes", "refeicao", "refeições"), ("agua", "agua", "água")):
+        n = 0
         tem = {x["id"] for x in la[tabela]}                 # o que já está no servidor não é sobrescrito
         for r in tabelas[tabela]:
             if r["id"] in tem:
@@ -150,13 +196,19 @@ def levar_diario(s, dados):
             for campo in ("itens", "porcoes"):
                 if campo in r:
                     r[campo] = json.loads(r[campo] or "[]")
-            s.pedir("/api/diario", {"acao": acao, "dados": r})
-            n += 1
+            try:
+                s.pedir("/api/diario", {"acao": acao, "dados": r})
+                n += 1
+            except RuntimeError as e:                   # um lançamento recusado não segura os outros
+                ruins += 1
+                print(f"  {nome} {r.get('dia', '')} {r.get('hora', '')}: {e}")
+        feito.append(f"{nome} {n} de {len(tabelas[tabela])}")
     if ajustes.get("metas"):
         s.pedir("/api/diario", {"acao": "metas", "dados": ajustes["metas"]})
     for m in ajustes.get("metasAneis") or []:
         s.pedir("/api/diario", {"acao": "metas-aneis", "dados": m})
-    print(f"  diário: {n} lançamentos novos")       # o perfil não vai: é o que você digitou no cadastro
+    # o perfil não vai: é o que você digitou no cadastro
+    print(f"  diário, novos no servidor: {', '.join(feito)}" + (f"; {ruins} com problema" if ruins else ""))
 
 
 def levar_marcas(s, dados):
@@ -172,7 +224,10 @@ def levar_marcas(s, dados):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("endereco")
-    p.add_argument("--casa", default=str(Path(os.environ.get("LOCALAPPDATA", ".")) / "ZayHealth"), help="a pasta do Zay Health local")
+    p.add_argument("--casa", default=os.environ.get("ZAY_HEALTH_CASA") or str(Path(os.environ.get("LOCALAPPDATA", ".")) / "ZayHealth"),
+                   help="a pasta do Zay Health local")
+    p.add_argument("--diario", help="o diario.db a levar, se não for o que o app local usa")
+    p.add_argument("--so-diario", action="store_true", help="só o diário e as marcas, sem os envios e os exports")
     p.add_argument("--google", action="store_true", help="entrar com o Google, pelo navegador")
     a = p.parse_args()
     dados = Path(a.casa) / "dados"
@@ -181,12 +236,13 @@ def main():
     s = Servidor(a.endereco)
     entrar(s, a.google)
     try:
-        levar_envios(s, dados)
-        esperar_fila(s)
-        levar_exports(s, dados)
-        levar_diario(s, dados)
+        levar_diario(s, Path(a.casa), a.diario)
         levar_marcas(s, dados)
-        esperar_fila(s)
+        if not a.so_diario:
+            levar_envios(s, dados)
+            esperar_fila(s)
+            levar_exports(s, dados)
+            esperar_fila(s)
         t = s.pedir("/api/resumo")["totais"]
         print("No servidor agora:", ", ".join(f"{k} {v}" for k, v in t.items()))
     finally:

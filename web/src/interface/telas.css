@@ -204,7 +204,7 @@
 /* ================= TREINOS ================= */
 .p-fusao .treinos { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr); gap: 18px; align-items: start; }
 .p-fusao .treinos-lista { position: sticky; top: 92px; }
-.p-fusao .lista-treinos { max-height: calc(100vh - 230px); overflow-y: auto; margin: 0 -8px; padding-right: 4px; }
+.p-fusao .lista-treinos { max-height: calc(100vh / var(--z, 1) - 230px); overflow-y: auto; margin: 0 -8px; padding-right: 4px; }
 .p-fusao .treino-linha { display: grid; grid-template-columns: minmax(0, 1fr) 54px 66px 72px; grid-template-rows: auto auto; column-gap: 12px; row-gap: 3px; width: 100%; padding: 9px 10px; border-radius: 6px; align-items: center; }
 .p-fusao .treino-linha:hover { background: var(--laje-2); }
 .p-fusao .treino-linha.on { background: var(--laje-3); box-shadow: inset 2px 0 0 var(--acento); }

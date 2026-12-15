@@ -13,7 +13,7 @@ import '@fontsource/inter-tight/latin-600.css'
 import '@fontsource/jetbrains-mono/latin-400.css'
 import '@fontsource/jetbrains-mono/latin-500.css'
 import { usePonte } from '../nucleo/ponte.js'
-import { diaLongo, somarDias, diaDaSemana, NIVEIS, duracaoH, numero } from '../nucleo/consultas.js'
+import { diaLongo, somarDias, diaDaSemana, NIVEIS, duracaoH, numero, pesoAte } from '../nucleo/consultas.js'
 import Marca from './marca.jsx'
 import { Icone } from './icones.jsx'
 import { useFora, useLargura } from './pecas.jsx'
@@ -28,10 +28,12 @@ import TelaHabitos from './telas/Habitos.jsx'
 import { Treinos as TelaTreinos } from './st/Treinos.jsx'
 import { Tendencias as TelaTendencias } from './st/Tendencias.jsx'
 import { Ctx as StCtx, Ic } from './st/pecas.jsx'
-import TelaSistema from './telas/Sistema.jsx'
-import TelaAlimentacao, { useDiario } from './telas/Alimentacao.jsx'
-import TelaReceptor from '../conta/Iphone.jsx'
-import TelaConta from '../conta/Conta.jsx'
+import { TelaAparencia, TelaIphone, TelaSobre } from './telas/Sistema.jsx'
+import TelaAlimentacao, { hojeLocal, useDiario } from './telas/Alimentacao.jsx'
+import { useSessao } from '../nucleo/sessao.js'
+import TelaConta, { TelaSeguranca } from '../conta/Conta.jsx'
+import TelaPerfil from '../conta/Perfil.jsx'
+import TelaAdministracao from '../conta/Administracao.jsx'
 import TelaIdade, { useIdade } from './telas/Idade.jsx'
 import { Gaveta } from './telas/Explicacao.jsx'
 import './tema.css'
@@ -46,8 +48,12 @@ import './celular.css'
 
 const TELAS = {
   central: TelaCentral, sono: TelaSono, coracao: TelaCoracao, habitos: TelaHabitos,
-  treinos: TelaTreinos, tendencias: TelaTendencias, alimentacao: TelaAlimentacao, sistema: TelaSistema, receptor: TelaReceptor, conta: TelaConta, idade: TelaIdade,
+  treinos: TelaTreinos, tendencias: TelaTendencias, alimentacao: TelaAlimentacao, 
+  sistema: TelaIphone, receptor: TelaIphone, conta: TelaConta, seguranca: TelaSeguranca, aparencia: TelaAparencia, sobre: TelaSobre,
+  perfil: TelaPerfil, administracao: TelaAdministracao, idade: TelaIdade,
 }
+
+const DO_SISTEMA = ['receptor', 'conta', 'seguranca', 'aparencia', 'sobre', 'administracao']      // as abas de Sistema (telas/Abas.jsx)
 
 export default function Interface({ rota = '' }) {
   const app = usePonte()
@@ -125,6 +131,12 @@ export default function Interface({ rota = '' }) {
             <Trilho area={area} ir={ir} p={p} />
             <div className="palco">
               <Topo tema={tema} />
+              {app.velha && (
+                <div className="fu-velha" role="status">
+                  <span>O Zay Health foi atualizado. Recarregue para usar a versão nova.</span>
+                  <button type="button" className="bt" onClick={() => window.location.reload()}>Recarregar</button>
+                </div>
+              )}
               <main className={`miolo fu-painel ${abertura ? 'abertura' : ''}`} key={area}>
                 <div className="fu-dia" ref={deslize}>
                   <Tela />
@@ -158,6 +170,8 @@ function Trilho({ area, ir, p }) {
   const d = dados.dias[dia] || {}
   const di = useDiario()
   const bio = useIdade(app)
+  const { pessoa } = useSessao()
+  const peso = pesoAte(dados, hojeLocal())
   const resumo = {
     central: p.nota !== null ? `${p.nota} · ${NIVEIS[p.nivel].rotulo}` : 'sem nota',
     sono: n ? (n.soNaCama ? `${duracaoH(n.naCamaH)} na cama` : duracaoH(n.dormidoH)) : 'sem noite',
@@ -168,10 +182,11 @@ function Trilho({ area, ir, p }) {
     tendencias: 'semanas e meses',
     idade: bio.estado === 'pronto' ? `${numero(bio.bio)} anos, estimativa` : bio.estado === 'sem-perfil' ? 'falta o seu perfil' : 'faltam dados',
     sistema: 'conta, iPhone, tema e sobre',
+    perfil: peso ? `${numero(peso.kg, 1)} kg · ${pessoa.nome}` : pessoa.nome,
   }
   const item = (j, k) => (
     <button key={j.id} type="button" style={{ '--i': k }}
-      className={`st-trilho-item ${area === j.id || (j.id === 'sistema' && (area === 'receptor' || area === 'conta')) ? 'ativo' : ''} ${j.id === 'central' ? 'principal' : ''}`}
+      className={`st-trilho-item ${j.id === 'perfil' ? 'so-larga' : ''} ${area === j.id || (j.id === 'sistema' && DO_SISTEMA.includes(area)) ? 'ativo' : ''} ${j.id === 'central' ? 'principal' : ''}`}
       onClick={() => ir(j.id)} aria-current={area === j.id ? 'page' : undefined}>
       <Ic nome={j.ic} tam={18} />
       <span className="st-trilho-txt">
@@ -188,13 +203,16 @@ function Trilho({ area, ir, p }) {
         <small className="lockup-sub">status window</small>
       </div>
       <div className="trilho-grupo">{JANELAS.map(item)}</div>
-      <div className="trilho-pe">{item({ id: 'sistema', nome: 'Sistema', ic: 'sistema' }, JANELAS.length)}</div>
+      <div className="trilho-pe">
+        {item({ id: 'perfil', nome: 'Perfil', ic: 'pessoa' }, JANELAS.length)}
+        {item({ id: 'sistema', nome: 'Sistema', ic: 'sistema' }, JANELAS.length + 1)}
+      </div>
     </nav>
   )
 }
 
 function Topo({ tema }) {
-  const { app } = React.useContext(CentralCtx)
+  const { app, area, ir } = React.useContext(CentralCtx)
   const { dia, hoje, setDia, dias } = app
   // o tema mora em Sistema · Aparência (regra da família: nada de trocar tema pelo topo)
   const [aberto, setAberto] = useState(null) // 'cal' | null
@@ -225,6 +243,8 @@ function Topo({ tema }) {
           </button>
           {aberto === 'cal' && <Calendario fechar={fechar} />}
         </div>
+        {/* no celular a barra de baixo já tem nove: o perfil abre por aqui */}
+        <button type="button" className={`bt-ic so-celular ${area === 'perfil' ? 'on' : ''}`} aria-label="Perfil" onClick={() => ir('perfil')}><Icone nome="pessoa" /></button>
       </div>
     </header>
   )

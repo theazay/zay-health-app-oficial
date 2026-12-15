@@ -49,6 +49,31 @@ def ler(pessoa):
 
 
 def gravar(pessoa, obj):
+    """{"mudar": {"marcas": {dia: "mal"|"bem"|None}, "ignorados": {dia: True|None}}} mexe só nesses dias (None tira).
+    Com o app e o site abertos juntos, mandar a lista inteira apagaria o que a outra tela marcou. A lista inteira
+    ainda é aceita, para a página 0.2 que ficou aberta durante a atualização."""
+    if isinstance(obj, dict) and "mudar" in obj:
+        with pessoa.trava:                               # ler, juntar e gravar sem ninguém no meio
+            return _gravar(pessoa, _juntar(ler(pessoa), obj["mudar"]))
+    return _gravar(pessoa, obj)
+
+
+def _juntar(atual, mudar):
+    if not isinstance(mudar, dict):
+        raise ValueError("mudar deve ser um objeto")
+    for parte in ("marcas", "ignorados"):
+        novos = mudar.get(parte, {})
+        if not isinstance(novos, dict):
+            raise ValueError("marcas e ignorados devem ser objetos {dia: valor}")
+        for dia, valor in novos.items():
+            if valor is None:
+                atual[parte].pop(dia, None)
+            else:
+                atual[parte][dia] = valor
+    return atual
+
+
+def _gravar(pessoa, obj):
     limpo = validar(obj)
     diario.gravar_ajuste(pessoa, "marcasAlerta", limpo)
     return limpo

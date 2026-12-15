@@ -6,6 +6,7 @@ import { useCentral } from '../contexto.js'
 import { normalDe, ultimos, diaComAno, agruparEventos, EVENTOS_SOM, primeiroDia } from '../dados.js'
 import { diferenca } from './comum.js'
 import { Painel, Vazio, Faisca, useLargura, useEntrada } from '../pecas.jsx'
+import { CampoData } from '../campo-data.jsx'
 import { guiaDoDia } from '../guia-gaveta.jsx'
 import { hojeLocal } from './Alimentacao.jsx'
 
@@ -106,6 +107,7 @@ function FormMetasAneis({ atual, fechar }) {
   const n = v => (v === '' ? null : Number(v))
   const salvar = async e => {
     e.preventDefault()
+    if (!f.desde) { setErro('Preencha a data a partir de quando as metas valem.'); return }
     const r = await gravar('metas-aneis', { desde: f.desde, moverMeta: n(f.moverMeta), exercicioMeta: n(f.exercicioMeta), emPeMeta: n(f.emPeMeta) })
     if (r) fechar()
   }
@@ -120,9 +122,7 @@ function FormMetasAneis({ atual, fechar }) {
         {campo('moverMeta', 'Mover (kcal)', '(10–5000)')}
         {campo('exercicioMeta', 'Exercício (min)', '(1–300)')}
         {campo('emPeMeta', 'Em pé (h)', '(1–24)')}
-        <label>Valem a partir de
-          <input type="date" value={f.desde} max={hojeLocal()} onChange={e => setF({ ...f, desde: e.target.value })} />
-        </label>
+        <CampoData rotulo="Valem a partir de" className="ali-campo" min="2015-01-01" max={hojeLocal()} valor={f.desde} aoMudar={v => setF({ ...f, desde: v })} />
       </div>
       <div className="acoes-linha">
         <button type="submit" className="al-bt bem on">Guardar metas</button>

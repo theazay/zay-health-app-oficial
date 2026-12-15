@@ -4,6 +4,7 @@ import json
 import pytest
 
 from zay import configurar as mod
+from zay.__main__ import main
 from zay.cofre import Chaveiro
 from zay.config import ErroConfig, carregar
 
@@ -22,7 +23,7 @@ def test_primeira_vez_e_repetir(tmp_path, monkeypatch, capsys):
     mod.configurar(tmp_path, BASE)
     c = carregar(tmp_path)
     assert c.google() and c.email() and not c.apple() and not c.local
-    assert c.pode_criar("bia@exemplo.com") and not c.pode_criar("outra@exemplo.com")
+    assert c.cadastro == "convidados" and c.convidados == {"ana@exemplo.com", "bia@exemplo.com"} and c.dono == "ana@exemplo.com"
     assert c.segredos == {"google": "g-segredo", "smtp": "abcdefgh"}
     saida = capsys.readouterr().out
     assert "g-segredo" not in saida and "abcdefgh" not in saida and BASE + "/entrar/google/volta" in saida
@@ -41,3 +42,16 @@ def test_config_errada_nao_sobe(tmp_path, muda):
     (tmp_path / "config.json").write_text(json.dumps({"endereco": BASE, **muda}))
     with pytest.raises(ErroConfig):
         carregar(tmp_path)
+
+
+def test_mudar_so_o_endereco(tmp_path, monkeypatch):
+    antes = {"endereco": BASE, "cadastro": "convidados", "convidados": ["ana@exemplo.com"], "dono": "ana@exemplo.com"}
+    (tmp_path / "config.json").write_text(json.dumps(antes))
+    mod.mudar_endereco(tmp_path, "https://health.panda-azul.ts.net")
+    assert json.loads((tmp_path / "config.json").read_text()) == {**antes, "endereco": "https://health.panda-azul.ts.net"}
+    for ruim in ("https://", "http://health.panda-azul.ts.net", "https://health.panda-azul.ts.net/x"):
+        with pytest.raises(ValueError):
+            mod.mudar_endereco(tmp_path, ruim)
+    monkeypatch.setenv("ZAY_CONFIG", str(tmp_path))
+    assert main(["endereco", "https://outro.panda-azul.ts.net"]) == 0
+    assert carregar(tmp_path).endereco == "https://outro.panda-azul.ts.net"

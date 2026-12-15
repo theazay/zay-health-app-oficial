@@ -43,3 +43,21 @@ describe('janela larga', () => {
     }
   })
 })
+
+// GUARDA DO MONITOR GRANDE (0.3): a interface cresce com `zoom: var(--z)`. Altura em vh sem dividir por --z passa da
+// janela, e o ponteiro lido sem xDoPonteiro aponta para o dia errado. Só aparece em tela larga, então o teste lê o código.
+describe('monitor grande', () => {
+  const raiz = join(import.meta.dirname, '..', 'src', 'interface')
+  const todos = readdirSync(raiz, { recursive: true }).map(String)
+  const ler = f => readFileSync(join(raiz, f), 'utf8')
+  it('toda altura pela janela desconta a escala', () => {
+    for (const f of todos.filter(x => x.endsWith('.css'))) {
+      for (const m of ler(f).matchAll(/100vh(?! \/ var\(--z, 1\))/g)) expect.fail(`${f}: ${ler(f).slice(m.index - 40, m.index + 20)}`)
+    }
+  })
+  it('a posição do ponteiro passa por xDoPonteiro (ou vira fração da largura medida)', () => {
+    for (const f of todos.filter(x => x.endsWith('.jsx'))) {
+      for (const l of ler(f).split('\n')) if (l.includes('clientX')) expect(l, f).toContain('/ r.width')
+    }
+  })
+})

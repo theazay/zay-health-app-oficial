@@ -26,7 +26,7 @@ def preparar(porta_da_tela):
     pasta.mkdir(exist_ok=True)
     (pasta / "config.json").write_text(json.dumps({
         "endereco": f"http://localhost:{porta_da_tela}", "porta": 8850, "dados": str(pasta / "dados"),
-        "site": str(RAIZ / "web" / "dist"), "google_id": "id-de-mentira"}), encoding="utf-8")
+        "site": str(RAIZ / "web" / "dist"), "google_id": "id-de-mentira", "dono": "dono@exemplo.com"}), encoding="utf-8")
     (pasta / "segredos").mkdir(exist_ok=True)
     (pasta / "segredos" / "segredos.json").write_text('{"google": "segredo-de-mentira"}', encoding="utf-8")
     os.environ["ZAY_CONFIG"] = str(pasta)

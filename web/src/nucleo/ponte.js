@@ -16,6 +16,8 @@
 //  - resposta 401/403 de conta → `aoPerderSessao` (nucleo/sessao.js) leva para a tela de entrar.
 import { useMemo, useSyncExternalStore } from 'react'
 import { noitesDosTrechos, noitesPorDia } from '../motor/sono.js'
+import { juntarPesos } from '../motor/diario.js'
+import { ZAY_HEALTH_VERSAO } from './versao.js'
 
 const CHAVE_PREF = 'zay-health:pref'
 /** De quem é esta aba. Vai em todo pedido: se outra conta entrou no mesmo navegador, o servidor recusa (409) em vez
@@ -35,6 +37,7 @@ let estado = {
   diario: { refeicoes: [], agua: [], alimentos: [], metas: {}, perfil: null },
   recepcao: { ultimoEnvio: null, naFila: 0, foraDoAr: false, verificadoEm: null },
   atualizando: false,
+  velha: false,                  // o servidor foi atualizado e esta página é a de antes
 }
 let marcaAtual = null
 let marcaDiario = null           // a marca do diário que esta tela já tem (null = ainda não perguntou)
@@ -132,6 +135,8 @@ export async function conferir() {
     mudar({ recepcao: { ...estado.recepcao, foraDoAr: true, verificadoEm: new Date().toISOString() } })
     return
   }
+  const velha = !!m.versao && m.versao !== ZAY_HEALTH_VERSAO
+  if (velha !== estado.velha) mudar({ velha })
   await conferirDiario(m.diario)
   const recepcao = { ultimoEnvio: m.ultimoEnvio, naFila: m.naFila, foraDoAr: false, verificadoEm: new Date().toISOString() }
   if (m.marca === marcaAtual) { mudar({ recepcao }); return }
@@ -169,7 +174,7 @@ function setPref(mudanca) {
   guardarPref({ ...pref, ...mudanca })
   avisar()
   gravacoesDaqui += 1
-  postar('/api/preferencias', pref).catch(() => { /* fica neste aparelho; a próxima troca tenta de novo */ })
+  postar('/api/preferencias', mudanca).catch(() => { /* fica neste aparelho até a conta mudar de novo */ })
 }
 
 /** Saiu da conta: nada dela fica na memória desta página nem neste aparelho. */
@@ -178,6 +183,7 @@ export function esquecerTudo() {
   timers = []
   vigiando = false
   marcaAtual = marcaDiario = diaEscolhido = null
+  junto = { base: null, chave: '', dados: null }
   etiqueta = ''
   pref = {}
   try { localStorage.removeItem(CHAVE_PREF) } catch { /* sem storage */ }
@@ -190,13 +196,22 @@ function setDia(d) {
   avisar()
 }
 
-/** Grava as marcas do alerta: aparece na hora; se o receptor recusar, volta ao que era. */
-async function gravarMarcas(novo) {
+/** Uma mudança {dia: valor} por cima do que há; null tira o dia. */
+function aplicar(atual, mudanca = {}) {
+  const novo = { ...atual }
+  for (const [d, v] of Object.entries(mudanca)) { if (v === null) delete novo[d]; else novo[d] = v }
+  return novo
+}
+
+/** Grava as marcas do alerta: aparece na hora; se o receptor recusar, volta ao que era. Vai só o que MUDOU
+ *  ({ marcas: {dia: 'mal'|'bem'|null}, ignorados: {dia: true|null} }): a lista inteira desta tela apagaria a que
+ *  o app marcou enquanto o site estava aberto. */
+async function gravarMarcas(mudanca) {
   const antes = estado.marcas
-  mudar({ marcas: novo })
+  mudar({ marcas: { marcas: aplicar(antes.marcas, mudanca.marcas), ignorados: aplicar(antes.ignorados, mudanca.ignorados) } })
   try {
     gravacoesDaqui += 1
-    mudar({ marcas: await postar('/api/marcas', novo) })
+    mudar({ marcas: await postar('/api/marcas', { mudar: mudanca }) })
   } catch (e) {
     mudar({ marcas: antes })
     throw e
@@ -220,6 +235,16 @@ const fotografar = () => {
   return foto
 }
 
+/** Os dados com o peso registrado à mão por cima. O objeto só muda quando muda o retrato ou um peso: anotar um
+ *  copo d'água não pode fazer a tela inteira refazer as contas (elas guardam o resultado por objeto). */
+let junto = { base: null, chave: '', dados: null }
+function comPesos(base, pesos) {
+  if (!base) return base
+  const chave = JSON.stringify(pesos || [])
+  if (junto.base !== base || junto.chave !== chave) junto = { base, chave, dados: juntarPesos(base, pesos) }
+  return junto.dados
+}
+
 /** Estado cru (carregando/erro) — para a casca decidir o que mostrar. */
 export function useEstadoPonte() {
   return useSyncExternalStore(assinar, fotografar).estado
@@ -234,13 +259,14 @@ export function usePonte() {
   const { estado: e, pref: p, diaEscolhido: escolhido } = useSyncExternalStore(assinar, fotografar)
   const dia = escolhido && e.base && e.base.dias[escolhido] ? escolhido : e.hoje
   return useMemo(() => ({
-    dados: e.base, noites: e.noites, listaNoites: e.listaNoites, dias: e.dias, hoje: e.hoje,
+    dados: comPesos(e.base, e.diario.pesos), noites: e.noites, listaNoites: e.listaNoites, dias: e.dias, hoje: e.hoje,
     dia, setDia, pref: p, setPref, origem: 'receptor',
     marcas: e.marcas.marcas, ignorados: e.marcas.ignorados, gravarMarcas,
-    recepcao: e.recepcao, atualizando: e.atualizando,
+    recepcao: e.recepcao, atualizando: e.atualizando, velha: e.velha,
     diario: e.diario, gravarDiario,
   }), [e, p, dia])
 }
 
 /** Só para os testes: a foto do estado agora. */
 export const _estado = () => estado
+export const _gravarMarcas = gravarMarcas

@@ -8,6 +8,7 @@ import {
 import { useCentral } from '../contexto.js'
 import { diaComAno } from '../dados.js'
 import { Painel, LeituraGrafico, useLargura, useEntrada } from '../pecas.jsx'
+import { xDoPonteiro } from '../movimento.js'
 import { Janela, Ic } from '../st/pecas.jsx'
 import { BotaoIA } from './AlertaIA.jsx'
 
@@ -42,14 +43,11 @@ export function useAlerta() {
   const modelo = useMemo(() => modeloDe(dados, diasCom, ler, marcas), [dados, ler, diasCom, marcas])
   const alerta = useMemo(() => alertaDoDia(ler, dia, modelo), [ler, dia, modelo])
   const marcar = useCallback((d, estado) => {
-    const m = { ...marcas }
-    if (!estado || m[d] === estado) delete m[d]
-    else m[d] = estado
-    gravarMarcas({ marcas: m, ignorados }).catch(() => { /* a ponte já voltou ao que era */ })
-  }, [marcas, ignorados, gravarMarcas])
+    gravarMarcas({ marcas: { [d]: !estado || marcas[d] === estado ? null : estado } }).catch(() => { /* a ponte já voltou ao que era */ })
+  }, [marcas, gravarMarcas])
   const ignorar = useCallback(d => {
-    gravarMarcas({ marcas, ignorados: { ...ignorados, [d]: true } }).catch(() => {})
-  }, [marcas, ignorados, gravarMarcas])
+    gravarMarcas({ ignorados: { [d]: true } }).catch(() => {})
+  }, [gravarMarcas])
   return { ler, dias: diasCom, dia, hoje, modelo, marcas, ignorados, marcar, ignorar, alerta, setDia: app.setDia }
 }
 
@@ -229,8 +227,7 @@ function CurvaAlerta({ serie, marcas, dia, setDia, ano }) {
   })
   if (atual) trechos.push(atual)
   const mover = e => {
-    const r = e.currentTarget.getBoundingClientRect()
-    const k = Math.round(((e.clientX - r.left - m.e) / Math.max(1, L)) * (n - 1))
+    const k = Math.round(((xDoPonteiro(e) - m.e) / Math.max(1, L)) * (n - 1))
     setSob(k >= 0 && k < n ? k : -1)
   }
   const ps = sob >= 0 ? serie[sob] : null

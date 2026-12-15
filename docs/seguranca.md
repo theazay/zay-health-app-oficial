@@ -50,13 +50,23 @@ backup que dependa dela. Se a suspeita for vazamento da mestra, trocar **não ba
 - Pedido que altera algo precisa vir do próprio site (`Origin` e um cabeçalho próprio). O site só executa o próprio
   código (CSP) e não abre dentro de outra página.
 
+- Trocar o e-mail pede login de menos de 10 minutos e um código enviado ao e-mail novo. Esse código não serve para entrar,
+  nem o de entrar serve para trocar.
+
+## Quem administra
+
+Uma conta só, marcada no banco. A instalação diz qual é (o primeiro e-mail da lista); ela cuida de convites, contas e
+backup pela tela. O que a tela **não** faz, de propósito: mostrar dado de saúde, suspender ou apagar quem administra,
+restaurar backup, mexer na chave-mestra ou nas senhas do Google e do e-mail. Apagar a conta de alguém pede login recente
+e o e-mail digitado. Quem rouba a sessão de quem administra consegue convidar e suspender, mas não ler a saúde dos outros.
+
 ## Direitos da pessoa (LGPD)
 
 | Direito | Onde |
 |---|---|
 | Consentir | Cadastro, com a versão do termo e a data registradas |
 | Ver e levar os dados | Conta > Seus dados > exportar. Vai tudo: resumo, diário, marcas, preferências, conta e cada envio original |
-| Corrigir | Nascimento, sexo e altura no Perfil; o diário, na própria tela. **Nome e e-mail ainda não têm tela** |
+| Corrigir | Nome, nascimento, sexo, altura e peso em Perfil; o diário, na própria tela. E-mail em Sistema > Conta |
 | Apagar | Conta > apagar (ou "Não concordo", no cadastro). Some do servidor na hora; ver abaixo os backups |
 
 **Backups depois de uma exclusão.** O dado cifrado continua nas cópias até elas vencerem, e cada lugar tem o seu prazo:

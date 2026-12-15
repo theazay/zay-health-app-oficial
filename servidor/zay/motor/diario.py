@@ -10,6 +10,8 @@ dono e não tem bruto de onde voltar.
              (leve/normal/pesado), qualidade (1–5) e, se o dono detalhar, os ITENS com
              gramas e os números (kcal, proteína, carboidrato, gordura) já calculados na tela
   agua       um lançamento por copo/garrafa (ml)
+  pesos      o peso que a pessoa registrou, um por dia. Vale por cima do que veio do app Saúde naquele
+             dia; kg vazio = ignorar o do app Saúde (pesagem errada). O saude.db não é tocado
   alimentos  alimentos do próprio dono (por 100 g), além da tabela embutida na interface
   ajustes    as metas (água pelo peso/treino ou fixa, kcal opcional) e (1.3.5) as metas dos
              ANÉIS que o dono digitou — o Health Auto Export não manda as do relógio;
@@ -22,7 +24,7 @@ import json
 import math
 import re
 import secrets
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 TIPOS = ("cafe", "almoco", "lanche", "jantar", "ceia", "outro")
 PORCOES = ("leve", "normal", "pesado")
@@ -93,6 +95,7 @@ CREATE INDEX IF NOT EXISTS agua_dia ON agua(dia);
 CREATE TABLE IF NOT EXISTS alimentos (
     id TEXT PRIMARY KEY, nome TEXT NOT NULL, kcal REAL NOT NULL, prot REAL NOT NULL,
     carb REAL NOT NULL, gord REAL NOT NULL, porcoes TEXT NOT NULL DEFAULT '[]', criado_em TEXT);
+CREATE TABLE IF NOT EXISTS pesos (dia TEXT PRIMARY KEY, kg REAL, criado_em TEXT);
 CREATE TABLE IF NOT EXISTS ajustes (chave TEXT PRIMARY KEY, valor TEXT NOT NULL);
 """
 
@@ -190,6 +193,25 @@ def validar_agua(o):
         raise ValueError("água deve ser um objeto")
     dia, hora = _dia_hora(o)
     return {"id": _id(o), "dia": dia, "hora": hora, "ml": _numero(o.get("ml"), "ml", 10, 3000, inteiro=True)}
+
+
+def _dia_do_peso(o):
+    try:
+        if not (isinstance(o, dict) and isinstance(o.get("dia"), str) and _RE_DIA.match(o["dia"])):
+            raise ValueError
+        d = date.fromisoformat(o["dia"])
+    except ValueError:
+        raise ValueError("dia inválido (AAAA-MM-DD)") from None
+    if d.year < 1920 or d > date.today() + timedelta(days=1):      # um dia de folga: quem viaja pode estar adiante
+        raise ValueError("o peso precisa ser de hoje ou de um dia que já passou")
+    return o["dia"]
+
+
+def validar_peso(o):
+    dia = _dia_do_peso(o)
+    if "kg" not in o:
+        raise ValueError("peso deve ser número")
+    return {"dia": dia, "kg": None if o["kg"] is None else _numero(o["kg"], "peso (kg)", *_LIMITES_METAS["pesoKg"])}
 
 
 def validar_alimento(o):
@@ -325,7 +347,8 @@ def ler(pessoa):
                 metas = validar_metas(json.loads(linha["valor"]))
             except ValueError:
                 pass
-        return {"refeicoes": refeicoes, "agua": agua, "alimentos": alimentos, "metas": metas,
+        pesos = [dict(r) for r in con.execute("SELECT dia, kg FROM pesos ORDER BY dia")]
+        return {"refeicoes": refeicoes, "agua": agua, "pesos": pesos, "alimentos": alimentos, "metas": metas,
                 "metasAneis": _ler_metas_aneis(con), "perfil": _ler_perfil(con)}
     finally:
         con.close()
@@ -333,7 +356,7 @@ def ler(pessoa):
 
 # ------------------------------------------------------------ gravação -----
 
-ACOES = ("refeicao", "apagar-refeicao", "agua", "apagar-agua", "alimento", "apagar-alimento", "metas",
+ACOES = ("refeicao", "apagar-refeicao", "agua", "apagar-agua", "peso", "apagar-peso", "alimento", "apagar-alimento", "metas",
          "metas-aneis", "apagar-metas-aneis", "perfil")
 
 
@@ -359,6 +382,11 @@ def agir(pessoa, acao, dados):
                 a = validar_agua(dados)
                 con.execute("INSERT OR REPLACE INTO agua (id, dia, hora, ml, criado_em) VALUES (?,?,?,?,?)",
                             (a["id"], a["dia"], a["hora"], a["ml"], agora))
+            elif acao == "peso":
+                p = validar_peso(dados)
+                con.execute("INSERT OR REPLACE INTO pesos (dia, kg, criado_em) VALUES (?,?,?)", (p["dia"], p["kg"], agora))
+            elif acao == "apagar-peso":
+                con.execute("DELETE FROM pesos WHERE dia = ?", (_dia_do_peso(dados),))
             elif acao == "alimento":
                 a = validar_alimento(dados)
                 con.execute("INSERT OR REPLACE INTO alimentos (id, nome, kcal, prot, carb, gord, porcoes,"

@@ -62,6 +62,7 @@ const DESENHOS = {
   ),
   'seta-esq': <path d="M12.4 4.6L7 10l5.4 5.4" />,
   'seta-dir': <path d="M7.6 4.6L13 10l-5.4 5.4" />,
+  'seta-baixo': <path d="M4.6 7.4L10 12.8l5.4-5.4" />,
   calendario: (
     <>
       <rect x="3" y="4.4" width="14" height="12.6" rx="1.6" />
@@ -91,6 +92,12 @@ const DESENHOS = {
     <>
       <path d="M10 3v9.4M6.4 9l3.6 3.6L13.6 9" />
       <path d="M3.5 13.6v2.9h13v-2.9" />
+    </>
+  ),
+  pessoa: (
+    <>
+      <circle cx="10" cy="6.6" r="3.4" />
+      <path d="M3.4 17c.5-3.500 3.200-5.400 6.600-5.400s6.100 1.900 6.600 5.400" />
     </>
   ),
   celular: (

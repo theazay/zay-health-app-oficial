@@ -1,7 +1,7 @@
 // Peças da Central: painel, número, faísca, medidor de afastamento, controles
 // próprios (nenhum controle nativo) e o gráfico de série desenhado à mão em SVG.
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useMov } from './movimento.js'
+import { escalaDe, useMov, xDoPonteiro } from './movimento.js'
 import { BotaoGuia, GuiaGaveta, useGuia } from './guia-gaveta.jsx'
 
 /** Largura do contêiner, medida (os SVG desenham em pixel, sem esticar texto). */
@@ -12,7 +12,7 @@ export function useLargura(inicial = 640, refDeFora = null) {
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return undefined
-    const medir = () => setW(Math.max(120, Math.floor(el.getBoundingClientRect().width)))
+    const medir = () => setW(Math.max(120, Math.floor(el.getBoundingClientRect().width / escalaDe(el))))
     medir()
     if (typeof ResizeObserver === 'undefined') return undefined
     const ro = new ResizeObserver(medir)
@@ -192,9 +192,7 @@ export function GraficoSerie({
     : pontos.map((p, i) => (Number.isFinite(p.valor) && !Number.isFinite(pontos[i - 1]?.valor) && !Number.isFinite(pontos[i + 1]?.valor) ? i : -1)).filter(i => i >= 0)
 
   const mover = e => {
-    const r = e.currentTarget.getBoundingClientRect()
-    const px = e.clientX - r.left
-    const i = Math.round(((px - m.e) / Math.max(1, L)) * (n - 1))
+    const i = Math.round(((xDoPonteiro(e) - m.e) / Math.max(1, L)) * (n - 1))
     setSob(i >= 0 && i < n ? i : -1)
   }
   const atual = sob >= 0 ? sob : destaque
@@ -261,7 +259,7 @@ export function LeituraGrafico({ x, fx, svg, ativa, repouso, className = '', chi
     let px = x
     if (svg && svg.current && Number.isFinite(fx)) { // gráfico em viewBox: a fração vira pixel do SVG na tela
       const rs = svg.current.getBoundingClientRect()
-      px = rs.left - caixa.getBoundingClientRect().left + fx * rs.width
+      px = (rs.left - caixa.getBoundingClientRect().left + fx * rs.width) / escalaDe(caixa)
     }
     const w = el.offsetWidth
     const esq = Math.max(0, Math.min(total - w, (px || 0) - w / 2))

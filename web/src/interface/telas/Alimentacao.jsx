@@ -136,12 +136,14 @@ export function AguaCartao() {
 function PainelAgua({ i }) {
   const { meta, agua, ritmo, diaD, ehHoje } = useDiario()
   const { gravar } = useGravar()
+  const { ir } = useCentral()
   const [metas, setMetas] = useState(false)
   return (
     <Painel i={i} titulo="Água" className="ali-painel-agua"
       sub={meta.modo === 'fixa' ? 'meta fixa que você escolheu'
-        : `${numero(meta.mlKg)} ml por kg${meta.pesoKg ? ` · ${numero(meta.pesoKg, 1)} kg${meta.pesoDe === 'saude' ? ` (app Saúde, ${diaComAno(meta.pesoDia)})` : ''}` : ' · sem peso: 2,5 L de partida'}${meta.extraMl ? ` + ${mlOuL(meta.extraMl)} do treino` : ''}`}
-      acao={<button type="button" className="st-link" onClick={() => setMetas(x => !x)}>{metas ? 'fechar metas' : 'metas'}</button>}>
+        : `${numero(meta.mlKg)} ml por kg${meta.pesoKg ? ` · ${numero(meta.pesoKg, 1)} kg${meta.pesoDia ? ` (${meta.pesoDe === 'manual' ? 'seu registro' : 'app Saúde'}, ${diaComAno(meta.pesoDia)})` : ''}` : ' · sem peso: 2,5 L de partida'}${meta.extraMl ? ` + ${mlOuL(meta.extraMl)} do treino` : ''}`}
+      acao={<span className="ps-acoes">{meta.modo === 'peso' && <button type="button" className="st-link" onClick={() => ir('perfil')}>peso</button>}
+        <button type="button" className="st-link" onClick={() => setMetas(x => !x)}>{metas ? 'fechar metas' : 'metas'}</button></span>}>
       {metas && <FormMetas fechar={() => setMetas(false)} />}
       <div className="ali-cab">
         <span className="ali-grande num">{mlOuL(agua.ml)}</span>
@@ -201,7 +203,7 @@ function FormMetas({ fechar }) {
         {f.aguaModo === 'peso' ? (
           <>
             {campo('aguaMlKg', 'ml por kg', '(20–60; comum: 30–35)')}
-            {campo('pesoKg', 'Peso (kg)', '(vazio = o do app Saúde)')}
+            {m.pesoKg ? campo('pesoKg', 'Peso fixo (kg)', '(apague para usar o registrado)') : null}
             {campo('extraTreinoMl', 'Extra por 30 min de treino (ml)')}
           </>
         ) : campo('aguaFixaMl', 'Meta de água (ml)', '(500–8000)')}

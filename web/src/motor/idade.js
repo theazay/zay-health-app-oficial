@@ -198,7 +198,7 @@ export const FATORES = [
       return r && { valor: r.valor, ref: 81, hr: hrRegular(r.valor) / hrRegular(81), n: r.pares, unN: 'pares de noites', refNome: 'mediana do estudo' }
     } },
   { id: 'imc', nome: 'IMC', grupo: 'Corpo', un: 'kg/m²', casas: 1, peso: 0.7, teto: 5, erro: 0.7, erroSem: 2, fonte: 'bmi',
-    dica: 'não distingue músculo de gordura. Registre o peso de vez em quando para a conta acompanhar você', falta: 'altura e peso',
+    dica: 'não distingue músculo de gordura. Registre o peso no Perfil de vez em quando para a conta acompanhar você', falta: 'altura e peso',
     ler: c => {
       const alt = ok(c.alturaCm) ? c.alturaCm : (ultimaMedida(c.dados, 'alturaCm', c.dia, 3650) || {}).valor
       const p = c.peso || ultimaMedida(c.dados, 'pesoKg', c.dia)

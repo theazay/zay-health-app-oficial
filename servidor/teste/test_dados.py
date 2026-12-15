@@ -4,8 +4,9 @@ import io
 import json
 import shutil
 import tarfile
-from dataclasses import replace
 import zipfile
+from dataclasses import replace
+from datetime import datetime
 
 import pytest
 from conftest import AQUI, BASE, CAB
@@ -264,3 +265,42 @@ def test_email():
     for ruim in ("", "a", "a@b", "a@@b.com", "a b@c.com", "a@b.com\nBcc: x@y.com", "<a@b.com>", None, "á@b.com", "a@b.com,c@d.com"):
         with pytest.raises(ValueError):
             normalizar_email(ruim)
+
+
+def test_peso_registrado(mundo):
+    n = mundo.por_email("ana@exemplo.com")
+
+    def peso(acao="peso", **d):
+        return n.post("/api/diario", json={"acao": acao, "dados": d}, headers=CAB)
+    hoje = datetime.now().strftime("%Y-%m-%d")
+    assert peso(dia=hoje, kg=82.55).json()["pesos"] == [{"dia": hoje, "kg": 82.55}]
+    assert peso(dia=hoje, kg=81).json()["pesos"] == [{"dia": hoje, "kg": 81}]           # um por dia: o novo fica no lugar
+    assert peso(dia="2026-01-02", kg=None).json()["pesos"][0] == {"dia": "2026-01-02", "kg": None}
+    for ruim in ({"kg": 80}, {"dia": hoje}, {"dia": hoje, "kg": 500}, {"dia": hoje, "kg": "80"}, {"dia": hoje, "kg": True},
+                 {"dia": "2026-02-30", "kg": 80}, {"dia": "2099-01-01", "kg": 80}):
+        assert peso(**ruim).status_code == 400, ruim
+    assert [p["dia"] for p in peso("apagar-peso", dia="2026-01-02").json()["pesos"]] == [hoje]
+    outra = mundo.por_email("bia@exemplo.com")
+    assert outra.get("/api/diario").json()["pesos"] == []
+
+
+def test_automacoes_pedem_envio_frequente(mundo):
+    r = mundo.por_email("ana@exemplo.com").post("/api/aparelhos/criar", json={"nome": "iPhone"}, headers=CAB).json()
+    link = {a["titulo"]: a["link"] for a in r["automacoes"]}
+    assert "syncinterval=minutes&syncquantity=5&" in link["Métricas de saúde"]
+    assert "syncinterval=minutes&syncquantity=15&" in link["Treinos"] and "syncinterval=minutes&syncquantity=15&" in link["Fases do sono (detalhe)"]
+    assert all("period=none" in x for x in link.values())        # ontem e hoje: o relógio entrega atrasado
+
+
+def test_a_hora_que_veio_pela_metade_e_corrigida_pelo_envio_seguinte(mundo):
+    """Com envio a cada 5 min a hora corrente chega várias vezes, cada vez maior: vale a última, sem somar."""
+    n = mundo.por_email("ana@exemplo.com")
+    token = mundo.token(n)
+    hoje = f"{datetime.now():%Y-%m-%d}"
+
+    def passos(qtd):
+        corpo = {"data": {"metrics": [{"name": "step_count", "units": "count",
+                                       "data": [{"date": f"{hoje} 00:00:00 -0300", "qty": qtd, "source": "iPhone"}]}]}}
+        assert mundo.enviar(token, json.dumps(corpo).encode(), **{"automation-aggregation": "hours"}).status_code == 200
+        return n.get("/api/retrato").json()["dias"][hoje]["passos"]
+    assert [passos(q) for q in (100, 250, 400)] == [100, 250, 400]

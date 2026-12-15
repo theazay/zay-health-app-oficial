@@ -34,7 +34,9 @@ install -m 0755 "$PACOTE/implantar/zay-health" "$NOVA/sistema/"
 # cada versão leva as próprias units e o próprio comando: voltar atrás volta tudo
 usar() {
   install -m 0644 "$1"/sistema/zay-health*.service "$1"/sistema/zay-health*.timer /etc/systemd/system/
-  install -m 0755 "$1/sistema/zay-health" /usr/local/bin/zay-health
+  # em /usr/bin, e não em /usr/local/bin: o "pct exec" do Proxmox não procura lá
+  install -m 0755 "$1/sistema/zay-health" /usr/bin/zay-health
+  rm -f /usr/local/bin/zay-health
   ln -sfn "$1" "$BASE/atual"
   systemctl daemon-reload
 }

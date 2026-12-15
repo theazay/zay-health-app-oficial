@@ -76,8 +76,30 @@ export function itemDe(alimento, gramas) {
 
 /* ------------------------------------------------------------------ meta de água */
 
-/** O último peso registrado até o dia (pesoKg vem do app Saúde). */
+/**
+ * O peso registrado à mão por cima do que veio do app Saúde: um por dia, e kg null = ignorar o daquele dia.
+ * → { ...dados, dias (com o pesoKg que vale), pesos: [{ dia, kg, de: 'manual'|'saude', saude }] } em ordem.
+ * Peso de um dia sem medida nenhuma fica só em `pesos`: ele não inventa um dia de relógio na faixa.
+ */
+export function juntarPesos(dados, manuais = []) {
+  const dias = { ...dados.dias }
+  const meus = new Set(manuais.map(p => p.dia))
+  const pesos = Object.keys(dias).filter(d => Number.isFinite(dias[d].pesoKg) && !meus.has(d))
+    .map(d => ({ dia: d, kg: dias[d].pesoKg, de: 'saude', saude: dias[d].pesoKg }))
+  for (const { dia, kg } of manuais) {
+    const antes = dias[dia]
+    pesos.push({ dia, kg, de: 'manual', saude: antes && Number.isFinite(antes.pesoKg) ? antes.pesoKg : null })
+    if (!antes) continue
+    dias[dia] = { ...antes, pesoKg: kg }
+    if (kg === null) delete dias[dia].pesoKg
+  }
+  pesos.sort((a, b) => (a.dia < b.dia ? -1 : 1))
+  return { ...dados, dias, pesos }
+}
+
+/** O último peso até o dia → { kg, dia, de } ou null. */
 export function pesoAte(dados, dia, dias) {
+  if (dados.pesos) return dados.pesos.filter(p => p.kg !== null && p.dia <= dia).at(-1) || null
   for (let i = dias.length - 1; i >= 0; i--) {
     if (dias[i] > dia) continue
     const p = dados.dias[dias[i]]?.pesoKg
@@ -89,17 +111,16 @@ export function pesoAte(dados, dia, dias) {
 /**
  * Meta de água do dia. Modo 'peso': ml/kg × peso + extra pelo exercício do dia (minutos do anel
  * verde do relógio; a cada 30 min, `extraTreinoMl`). Modo 'fixa': o número que o dono escolheu.
- * → { metaMl, baseMl, extraMl, pesoKg, pesoDe ('ajuste'|'saude'|null), exercicioMin, modo }
+ * O peso: o registrado à mão; senão o número fixo das metas (só quem já o tinha); senão o do app Saúde.
+ * → { metaMl, baseMl, extraMl, pesoKg, pesoDe ('manual'|'ajuste'|'saude'|null), exercicioMin, modo }
  */
 export function metaAgua(metas, dados, dia, dias) {
   const m = metas || {}
   if (m.aguaModo === 'fixa') {
     return { metaMl: m.aguaFixaMl || 3000, baseMl: m.aguaFixaMl || 3000, extraMl: 0, pesoKg: null, pesoDe: null, exercicioMin: null, modo: 'fixa' }
   }
-  const p = Number.isFinite(m.pesoKg) ? { kg: m.pesoKg, de: 'ajuste' } : (() => {
-    const s = pesoAte(dados, dia, dias)
-    return s ? { kg: s.kg, de: 'saude', dia: s.dia } : null
-  })()
+  const s = pesoAte(dados, dia, dias)
+  const p = Number.isFinite(m.pesoKg) && s?.de !== 'manual' ? { kg: m.pesoKg, de: 'ajuste' } : s && { de: 'saude', ...s }
   const mlKg = m.aguaMlKg || 35
   const baseMl = p ? arred(p.kg * mlKg, 50) : 2500        // sem peso: 2,5 L de partida
   const ex = Number(dados.dias[dia]?.exercicioMin) || 0

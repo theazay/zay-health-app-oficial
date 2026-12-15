@@ -2,6 +2,7 @@
 
   servir                  sobe o servidor (só em 127.0.0.1: quem fala com a rede é o tailscale serve)
   configurar <endereço>   as perguntas da instalação; cria a chave-mestra se não houver
+  endereco <endereço>     só troca o endereço do site
   backup [pasta]          cópia de tudo, já cifrada, sem a chave-mestra; guarda as 3 últimas
   restaurar <arquivo>     volta para um backup, com o serviço PARADO; o que havia fica guardado ao lado
   conferir                abre cada conta e cada banco e diz se estão íntegros
@@ -19,6 +20,7 @@ import sys
 import tarfile
 import tempfile
 import time
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -78,11 +80,30 @@ def _faxina(c, pasta):
             shutil.rmtree(antes, ignore_errors=True)
 
 
+@contextmanager
+def _um_por_vez(pasta):
+    """O das 04:15 e o pedido pela tela são processos diferentes, e a faxina de um apagaria o rascunho do outro:
+    quem chega depois espera. A trava é do sistema: se o processo cair, ela cai junto."""
+    with open(pasta / "backup.trava", "a") as f:
+        try:
+            import fcntl
+        except ImportError:                              # Windows: só em desenvolvimento
+            pass
+        else:
+            fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
 def backup(c, pasta=None):
     """Devolve o arquivo, ou None se alguma conta não entrou inteira (o resto entra do mesmo jeito)."""
-    from .cofre import abrir_banco
     pasta = Path(pasta or c.dados / "backups")
     pasta.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with _um_por_vez(pasta):
+        return _backup(c, pasta)
+
+
+def _backup(c, pasta):
+    from .cofre import abrir_banco
     _faxina(c, pasta)
     precisa = sum(a.stat().st_size for a in (c.dados / "pessoas").rglob("*") if a.is_file()) + RESERVA
     prontos = sorted(pasta.glob("zay-health-*[0-9].tar"))
@@ -196,10 +217,14 @@ def reembrulhar(c):
 
 def main(args):
     fazer = {"servir": servir, "backup": None, "conferir": conferir, "nova-chave": nova_chave, "reembrulhar": reembrulhar}
-    if not args or (args[0] not in fazer and not (args[0] in ("configurar", "restaurar") and len(args) == 2)):
+    if not args or (args[0] not in fazer and not (args[0] in ("configurar", "endereco", "restaurar") and len(args) == 2)):
         print(__doc__)
         return 2
     try:
+        if args[0] == "endereco":
+            from .configurar import mudar_endereco
+            mudar_endereco(os.environ.get("ZAY_CONFIG") or "/etc/zay-health", args[1])
+            return 0
         if args[0] == "configurar":
             from .configurar import configurar
             configurar(os.environ.get("ZAY_CONFIG") or "/etc/zay-health", args[1])

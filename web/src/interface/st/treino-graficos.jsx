@@ -3,6 +3,7 @@
 import React, { useMemo, useRef, useState } from 'react'
 import { diaCurto, numero } from '../../nucleo/consultas.js'
 import { LeituraGrafico, useLargura } from '../pecas.jsx'
+import { xDoPonteiro } from '../movimento.js'
 
 const limitar = (x, a, b) => Math.max(a, Math.min(b, x))
 export const relogioDe = s => {
@@ -70,8 +71,7 @@ export function CurvaTreino({ curva, zonas = null, duracao }) {
   const p = mira === null ? null : pts[Math.min(mira, pts.length - 1)]
   const z = p && zonas && curva.id === 'fc' ? zonas.find(k => k.ate === null || p[1] < k.ate) : null
   const mover = e => {
-    const r = svg.current.getBoundingClientRect()
-    const s = limitar((e.clientX - r.left - L) / (W - L - R), 0, 1) * Math.max(duracao || 0, pts[pts.length - 1][0], 60)
+    const s = limitar((xDoPonteiro(e, svg.current) - L) / (W - L - R), 0, 1) * Math.max(duracao || 0, pts[pts.length - 1][0], 60)
     let k = 0
     pts.forEach((q, i) => { if (Math.abs(q[0] - s) < Math.abs(pts[k][0] - s)) k = i })
     setMira(k)

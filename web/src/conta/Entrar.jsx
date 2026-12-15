@@ -1,6 +1,7 @@
 // AS TELAS DE FORA: entrar e o cadastro do primeiro uso.
 import React, { useEffect, useRef, useState } from 'react'
 import Marca from '../interface/marca.jsx'
+import { CampoData } from '../interface/campo-data.jsx'
 import { BotoesDaJanela, propsDeArrasto } from '../interface/moldura/Moldura.jsx'
 import { cadastrar, cancelarEntrada, confirmarCodigo, entrarCom, foiEmbora, noAplicativo, pedirCodigo, sair, useSessao } from '../nucleo/sessao.js'
 import { postar } from '../nucleo/ponte.js'
@@ -131,53 +132,60 @@ export function Entrar() {
 
 const HOJE = new Date().toISOString().slice(0, 10)
 
+/* Os campos do cadastro, os mesmos no Perfil. f = { nome, nascimento, sexo, alturaCm } */
+export const faltaNoPerfil = f => (!f.nome.trim() ? 'Preencha o seu nome.' : !f.nascimento ? 'Preencha a data de nascimento.'
+  : !f.sexo ? 'Escolha a tabela de referência.' : '')
+export const paraEnviar = f => ({ ...f, nome: f.nome.trim(), alturaCm: f.alturaCm ? Number(f.alturaCm) : null })
+export function CamposDoPerfil({ f, mudar, foco, className = 'porta-grade', children }) {
+  return (
+    <div className={className}>
+      <label>Seu nome
+        <input autoFocus={foco} autoComplete="given-name" maxLength={60} value={f.nome} onChange={e => mudar({ ...f, nome: e.target.value })} />
+      </label>
+      <CampoData rotulo="Nascimento" className="porta-campo" autoComplete="bday" max={HOJE} valor={f.nascimento} aoMudar={v => mudar({ ...f, nascimento: v })} />
+      <div className="porta-campo" role="radiogroup" aria-label="Tabela de referência">
+        <span>Tabela de referência</span>
+        <div className="st-chaves" data-junto>
+          {[['F', 'Feminina'], ['M', 'Masculina']].map(([id, nome]) => (
+            <button key={id} type="button" role="radio" aria-checked={f.sexo === id} className={f.sexo === id ? 'ativo' : ''} onClick={() => mudar({ ...f, sexo: id })}>{nome}</button>
+          ))}
+        </div>
+      </div>
+      <label>Altura em cm (opcional)
+        <input inputMode="numeric" value={f.alturaCm} onChange={e => mudar({ ...f, alturaCm: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
+      </label>
+      {children}
+    </div>
+  )
+}
+
 export function Cadastro() {
   const { pessoa, termo } = useSessao()
   const [f, setF] = useState({ nome: pessoa.nome || '', nascimento: '', sexo: '', alturaCm: '' })
   const [aceite, setAceite] = useState(false)
   const [s, rodar] = useAcao()
   const [falta, setFalta] = useState('')
-  const por = k => e => setF({ ...f, [k]: e.target.value })
   const desistir = async () => {
     await postar('/api/conta/apagar', { email: pessoa.email })
     foiEmbora('A conta foi apagada. Nada seu ficou guardado.')
   }
   const enviar = e => {
     e.preventDefault()
-    const oque = !f.nome.trim() ? 'Preencha o seu nome.' : !f.nascimento ? 'Preencha a data de nascimento.'
-      : !f.sexo ? 'Escolha a tabela de referência.' : !aceite ? 'Para guardar dado de saúde, precisamos do seu consentimento.' : ''
+    const oque = faltaNoPerfil(f) || (!aceite ? 'Para guardar dado de saúde, precisamos do seu consentimento.' : '')
     setFalta(oque)
-    if (!oque) rodar(() => cadastrar({ ...f, nome: f.nome.trim(), alturaCm: f.alturaCm ? Number(f.alturaCm) : null, aceite: termo }))
+    if (!oque) rodar(() => cadastrar({ ...paraEnviar(f), aceite: termo }))
   }
   return (
     <Porta larga titulo="Crie o seu cadastro" sub={<>Você entrou como <b>{pessoa.email}</b>. Faltam estes dados para as contas do app fazerem sentido para você.</>}>
       <form className="porta-form" onSubmit={enviar} noValidate>
-        <div className="porta-grade">
-          <label>Seu nome
-            <input autoFocus autoComplete="given-name" maxLength={60} value={f.nome} onChange={por('nome')} />
-          </label>
-          <label>Nascimento
-            <input type="date" min="1920-01-01" max={HOJE} autoComplete="bday" value={f.nascimento} onChange={por('nascimento')} />
-          </label>
-          <div className="porta-campo" role="radiogroup" aria-label="Tabela de referência">
-            <span>Tabela de referência</span>
-            <div className="st-chaves">
-              {[['F', 'Feminina'], ['M', 'Masculina']].map(([id, nome]) => (
-                <button key={id} type="button" role="radio" aria-checked={f.sexo === id} className={f.sexo === id ? 'ativo' : ''} onClick={() => setF({ ...f, sexo: id })}>{nome}</button>
-              ))}
-            </div>
-          </div>
-          <label>Altura em cm (opcional)
-            <input inputMode="numeric" value={f.alturaCm} onChange={e => setF({ ...f, alturaCm: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
-          </label>
-        </div>
+        <CamposDoPerfil f={f} mudar={setF} foco />
         <section className="porta-termo" aria-label="O que acontece com os seus dados">
           <h2>O que acontece com os seus dados</h2>
           <ul className="sis-lista">
             <li><b>O que guardamos:</b> as medidas que o seu iPhone enviar (coração, sono, treinos, atividade, peso), o que você anotar de comida e água, e este cadastro.</li>
             <li><b>Para quê:</b> só para mostrar a você os seus números. Nada vai para outra empresa, propaganda ou IA.</li>
             <li><b>Onde:</b> em um servidor particular, cifrados com uma chave só da sua conta.</li>
-            <li><b>Quem pode ver:</b> você. Quem administra o servidor guarda a chave-mestra e, tecnicamente, conseguiria abrir: entre só se confia nessa pessoa.</li>
+            <li><b>Quem pode ver:</b> você. Quem administra o servidor guarda a chave-mestra e, tecnicamente, conseguiria abrir: entre só se confia nessa pessoa. Na tela dela aparecem só o seu nome, o e-mail e a data da conta.</li>
             <li><b>Você manda:</b> em Conta dá para baixar tudo ou apagar tudo na hora. As cópias de segurança vencem depois, no prazo de quem administra o servidor.</li>
           </ul>
           <label className="porta-aceite">

@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS aparelhos (
     nome TEXT NOT NULL, criado_em INTEGER NOT NULL, usado_em INTEGER);
 CREATE TABLE IF NOT EXISTS auditoria (
     n INTEGER PRIMARY KEY AUTOINCREMENT, quando INTEGER NOT NULL, pessoa_id TEXT, evento TEXT NOT NULL, detalhe TEXT);
+CREATE TABLE IF NOT EXISTS convites (email TEXT PRIMARY KEY, vale INTEGER NOT NULL DEFAULT 1, criado_em INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS apagadas (id TEXT PRIMARY KEY, quando INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS auditoria_pessoa ON auditoria(pessoa_id, n);
 """
@@ -71,6 +72,7 @@ class Contas:
     def __init__(self, arq, chaveiro):
         self._arq, self._chaveiro = Path(arq), chaveiro
         self._hmac = chaveiro.segredo("codigo-email")
+        self.aberto, self._email_do_dono = False, ""     # até `preparar` dizer, ninguém novo entra
         self._arq.parent.mkdir(parents=True, exist_ok=True)
         chaves = chaveiro.chaves_das_contas()
         for k, chave in enumerate(chaves):
@@ -82,6 +84,11 @@ class Contas:
                 con.execute("PRAGMA journal_mode = DELETE")
                 con.execute(f"PRAGMA rekey = \"x'{chaves[0]}'\"")
             con.executescript(_SCHEMA)
+            tem = {r["name"] for r in con.execute("PRAGMA table_info(pessoas)")}
+            for coluna in ("dono", "bloqueada"):         # banco da 0.1 ainda não tem
+                if coluna not in tem:
+                    con.execute(f"ALTER TABLE pessoas ADD COLUMN {coluna} INTEGER NOT NULL DEFAULT 0")
+            con.commit()
             con.close()
             break
         else:
@@ -113,6 +120,71 @@ class Contas:
         con.execute("INSERT INTO auditoria (quando, pessoa_id, evento, detalhe) VALUES (?,?,?,?)",
                     (agora(), pessoa_id, evento, detalhe[:200]))
         return None
+
+    # ------------------------------------------------ convites e quem administra ---
+
+    def preparar(self, aberto, convidados, email_do_dono):
+        """O que a instalação respondeu. Os convites passam a morar aqui e se cuidam pela tela: o que foi tirado por
+        lá fica marcado (vale = 0), para a lista do config.json não o trazer de volta a cada partida."""
+        self.aberto, self._email_do_dono = aberto, email_do_dono
+        with self._con() as con:
+            for email in convidados:
+                con.execute("INSERT OR IGNORE INTO convites (email, criado_em) VALUES (?,?)", (email, agora()))
+            if con.execute("SELECT 1 FROM pessoas WHERE dono = 1").fetchone():
+                return
+            gente = con.execute("SELECT id, email FROM pessoas").fetchall()
+            if email_do_dono:
+                gente = [r for r in gente if r["email"] == email_do_dono]
+            elif len(gente) == 1:                        # instalação da 0.1, que não perguntava: só se não houver dúvida
+                gente = [r for r in gente if self._convidado(con, r["email"])]
+            if len(gente) == 1:
+                con.execute("UPDATE pessoas SET dono = 1 WHERE id = ?", (gente[0]["id"],))
+                self.anotar("passou a administrar", gente[0]["id"], con=con)
+
+    @staticmethod
+    def _convidado(con, email):
+        return con.execute("SELECT 1 FROM convites WHERE email = ? AND vale = 1", (email,)).fetchone() is not None
+
+    def _pode_criar(self, con, email):
+        return self.aberto or self._convidado(con, email)
+
+    def pode_criar(self, email):
+        with self._con() as con:
+            return self._pode_criar(con, email)
+
+    def convites(self):
+        """Só os que ainda esperam: quem já tem conta aparece em `todas`."""
+        with self._con() as con:
+            return [dict(r) for r in con.execute(
+                "SELECT email, criado_em FROM convites WHERE vale = 1 AND email NOT IN (SELECT email FROM pessoas) ORDER BY criado_em, email")]
+
+    @staticmethod
+    def _por_convite(con, email, vale):
+        con.execute("INSERT INTO convites (email, vale, criado_em) VALUES (?,?,?)"
+                    " ON CONFLICT (email) DO UPDATE SET vale = excluded.vale, criado_em = excluded.criado_em", (email, vale, agora()))
+
+    def convidar(self, email, vale=True):
+        with self._con() as con:
+            self._por_convite(con, email, int(vale))
+
+    def todas(self):
+        with self._con() as con:
+            return [dict(r, dono=bool(r["dono"]), bloqueada=bool(r["bloqueada"])) for r in con.execute(
+                "SELECT nome, email, estado, dono, bloqueada, criada_em FROM pessoas ORDER BY criada_em, rowid")]
+
+    def outra_pessoa(self, email):
+        """O id de quem NÃO administra. Suspender e apagar por fora nunca alcançam quem administra."""
+        with self._con() as con:
+            r = con.execute("SELECT id FROM pessoas WHERE email = ? AND dono = 0", (email,)).fetchone()
+            return r["id"] if r else None
+
+    def suspender(self, pessoa_id, sim):
+        """Reversível: os dados ficam, mas a pessoa não entra e o iPhone dela não envia."""
+        with self._con() as con:
+            con.execute("UPDATE pessoas SET bloqueada = ? WHERE id = ? AND dono = 0", (int(sim), pessoa_id))
+            if sim:
+                con.execute("DELETE FROM sessoes WHERE pessoa_id = ?", (pessoa_id,))
+            self.anotar("acesso suspenso" if sim else "acesso devolvido", pessoa_id, "por quem administra", con=con)
 
     # ------------------------------------------------------------ pessoas ---
 
@@ -149,12 +221,18 @@ class Contas:
     def _criar(self, con, email):
         pid = str(uuid.uuid4())
         chave_id, pacote = self._chaveiro.embrulhar(secrets.token_bytes(32), pid)
-        con.execute("INSERT INTO pessoas (id, criada_em, email, chave_id, dek) VALUES (?,?,?,?,?)",
-                    (pid, agora(), email, chave_id, pacote))
+        dono = email == self._email_do_dono and not con.execute("SELECT 1 FROM pessoas WHERE dono = 1").fetchone()
+        con.execute("INSERT INTO pessoas (id, criada_em, email, chave_id, dek, dono) VALUES (?,?,?,?,?,?)",
+                    (pid, agora(), email, chave_id, pacote, int(dono)))
         self.anotar("conta criada", pid, con=con)
         return pid
 
-    def entrar_por_provedor(self, provedor, sub, email, dono_do_email, pode_criar, vincular_a=None):
+    @staticmethod
+    def _entra(con, pessoa_id):
+        suspensa = con.execute("SELECT bloqueada FROM pessoas WHERE id = ?", (pessoa_id,)).fetchone()["bloqueada"]
+        return (None, "sem-acesso") if suspensa else (pessoa_id, None)
+
+    def entrar_por_provedor(self, provedor, sub, email, dono_do_email, vincular_a=None):
         """A pessoa desta identidade (criando ou ligando, se couber). Devolve (pessoa_id, motivo).
 
         Ligar a uma conta que já existe só por causa do e-mail é como se roubam contas: só vale quando
@@ -165,7 +243,7 @@ class Contas:
             if r:
                 if vincular_a and r["pessoa_id"] != vincular_a:
                     return None, "ja-ligada"
-                return r["pessoa_id"], None
+                return self._entra(con, r["pessoa_id"])
             if vincular_a:
                 pid = vincular_a
             else:
@@ -174,21 +252,21 @@ class Contas:
                 existe = con.execute("SELECT id FROM pessoas WHERE email = ?", (email,)).fetchone()
                 if existe and not dono_do_email:
                     return None, "entre-pelo-email"
-                if not existe and not pode_criar(email):
+                if not existe and not self._pode_criar(con, email):
                     return None, "sem-convite"
                 pid = existe["id"] if existe else self._criar(con, email)
             con.execute("INSERT INTO identidades (provedor, sub, pessoa_id, email, criada_em) VALUES (?,?,?,?,?)",
                         (provedor, sub, pid, email, agora()))
             self.anotar("login ligado", pid, provedor, con=con)
-            return pid, None
+            return self._entra(con, pid)
 
-    def entrar_por_email(self, email, pode_criar):
+    def entrar_por_email(self, email):
         """Só depois de conferido o código: quem chegou aqui provou que recebe neste e-mail."""
         with self._con() as con:
             r = con.execute("SELECT id FROM pessoas WHERE email = ?", (email,)).fetchone()
             if r:
-                return r["id"], None
-            return (self._criar(con, email), None) if pode_criar(email) else (None, "sem-convite")
+                return self._entra(con, r["id"])
+            return (self._criar(con, email), None) if self._pode_criar(con, email) else (None, "sem-convite")
 
     def ativar(self, pessoa_id, nome, aceite_versao):
         with self._con() as con:
@@ -196,9 +274,26 @@ class Contas:
                         (nome, aceite_versao, agora(), pessoa_id))
             self.anotar("cadastro completo", pessoa_id, f"termo {aceite_versao}", con=con)
 
-    def apagar(self, pessoa_id):
-        """Leva junto logins, sessões, aparelhos e a DEK (ON DELETE CASCADE)."""
+    def renomear(self, pessoa_id, nome):
         with self._con() as con:
+            con.execute("UPDATE pessoas SET nome = ? WHERE id = ?", (nome, pessoa_id))
+
+    def trocar_email(self, pessoa_id, novo):
+        """Só depois de provado o e-mail novo. False: ele já é de outra conta. O convite acompanha a pessoa."""
+        with self._con() as con:
+            if con.execute("SELECT 1 FROM pessoas WHERE email = ? AND id <> ?", (novo, pessoa_id)).fetchone():
+                return False
+            con.execute("UPDATE convites SET vale = 0 WHERE email = (SELECT email FROM pessoas WHERE id = ?)", (pessoa_id,))
+            con.execute("UPDATE pessoas SET email = ? WHERE id = ?", (novo, pessoa_id))
+            self._por_convite(con, novo, 1)
+            self.anotar("e-mail trocado", pessoa_id, con=con)
+            return True
+
+    def apagar(self, pessoa_id, sem_volta=False):
+        """Leva junto logins, sessões, aparelhos e a DEK (ON DELETE CASCADE). `sem_volta` tira também o convite."""
+        with self._con() as con:
+            if sem_volta:
+                con.execute("UPDATE convites SET vale = 0 WHERE email = (SELECT email FROM pessoas WHERE id = ?)", (pessoa_id,))
             con.execute("DELETE FROM auditoria WHERE pessoa_id = ?", (pessoa_id,))
             con.execute("DELETE FROM pessoas WHERE id = ?", (pessoa_id,))
             con.execute("INSERT OR IGNORE INTO apagadas (id, quando) VALUES (?,?)", (pessoa_id, agora()))
@@ -239,8 +334,8 @@ class Contas:
         with self._con() as con:
             t = agora()
             r = con.execute(
-                "SELECT s.id, s.pessoa_id, s.criada_em, s.usada_em, p.email, p.nome, p.estado FROM sessoes s"
-                " JOIN pessoas p ON p.id = s.pessoa_id WHERE s.token = ? AND s.usada_em >= ? AND s.criada_em >= ?",
+                "SELECT s.id, s.pessoa_id, s.criada_em, s.usada_em, p.email, p.nome, p.estado, p.dono FROM sessoes s"
+                " JOIN pessoas p ON p.id = s.pessoa_id WHERE s.token = ? AND p.bloqueada = 0 AND s.usada_em >= ? AND s.criada_em >= ?",
                 (resumo(token), t - SESSAO_PARADA, t - SESSAO_TOTAL)).fetchone()
             if not r:
                 return None
@@ -287,18 +382,18 @@ class Contas:
     def _resumo_codigo(self, email, codigo, navegador):
         return hmac.new(self._hmac, f"{email}|{codigo}|{navegador}".encode(), hashlib.sha256).hexdigest()
 
-    def abrir_codigo_email(self, email):
-        """(código de 6 dígitos, segredo do navegador que pediu)."""
+    def abrir_codigo_email(self, email, pessoa=None):
+        """(código de 6 dígitos, segredo do navegador que pediu). Com `pessoa`, serve só para ELA trocar de e-mail."""
         codigo, navegador = f"{secrets.randbelow(10 ** 6):06d}", secrets.token_urlsafe(32)
         with self._con() as con:
             con.execute("DELETE FROM fluxos WHERE vence_em < ?", (agora(),))
             con.execute("INSERT INTO fluxos (id, navegador, tipo, dados, vence_em) VALUES (?,?,?,?,?)",
                         (resumo(navegador), resumo(navegador), "email",
-                         json.dumps({"email": email, "codigo": self._resumo_codigo(email, codigo, navegador)}), agora() + VALE_FLUXO))
+                         json.dumps({"email": email, "pessoa": pessoa, "codigo": self._resumo_codigo(email, codigo, navegador)}), agora() + VALE_FLUXO))
         return codigo, navegador
 
-    def conferir_codigo_email(self, navegador, codigo):
-        """O e-mail provado, ou None. Cinco erros queimam o código."""
+    def conferir_codigo_email(self, navegador, codigo, pessoa=None):
+        """O e-mail provado, ou None. Cinco erros queimam o código. O de entrar não troca e-mail, nem o contrário."""
         if not navegador:
             return None
         digitos = "".join(c for c in str(codigo or "") if c in "0123456789")
@@ -308,6 +403,8 @@ class Contas:
             if not r:
                 return None
             d = json.loads(r["dados"])
+            if d.get("pessoa") != pessoa:
+                return None
             certo = len(digitos) == 6 and hmac.compare_digest(self._resumo_codigo(d["email"], digitos, navegador), d["codigo"])
             if certo or r["erros"] + 1 >= MAX_ERROS:
                 con.execute("DELETE FROM fluxos WHERE id = ?", (fid,))
@@ -351,7 +448,7 @@ class Contas:
             return None
         with self._con() as con:
             r = con.execute("SELECT a.id, a.pessoa_id, a.usado_em FROM aparelhos a JOIN pessoas p ON p.id = a.pessoa_id"
-                            " WHERE a.token = ? AND p.estado = 'ativa'", (resumo(token),)).fetchone()
+                            " WHERE a.token = ? AND p.estado = 'ativa' AND p.bloqueada = 0", (resumo(token),)).fetchone()
             if not r:
                 return None
             if agora() - (r["usado_em"] or 0) > 60:

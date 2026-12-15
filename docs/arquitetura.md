@@ -13,7 +13,7 @@ endereço e a sessão.
 | Pasta | O que é |
 |---|---|
 | `servidor/zay/cofre.py` | Toda cifra e toda chave passam por aqui, e só por aqui |
-| `servidor/zay/contas.py` | Pessoas, logins, sessões, aparelhos, histórico de acesso |
+| `servidor/zay/contas.py` | Pessoas, convites, quem administra, logins, sessões, aparelhos, histórico de acesso |
 | `servidor/zay/pessoa.py` | Os dados de uma pessoa e a fila que traduz os envios |
 | `servidor/zay/motor/` | As contas de saúde, trazidas do `zay-health-app` |
 | `servidor/zay/web.py` | As rotas e as regras de quem pode o quê |

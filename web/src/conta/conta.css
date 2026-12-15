@@ -35,7 +35,49 @@
 .p-fusao .porta-termo h2 { font: 600 18px/1.2 var(--voz); color: var(--claro); margin-bottom: 12px; }
 .p-fusao .porta-termo .sis-lista { font-size: 14px; line-height: 1.5; }
 .p-fusao .porta-form label.porta-aceite { flex-direction: row; align-items: flex-start; gap: 11px; margin-top: 18px; font-size: 14.5px; line-height: 1.45; color: var(--tinta); cursor: pointer; }
-.p-fusao .porta-aceite input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--acento); }
+/* a caixa é um checkbox de verdade (teclado e leitor de tela iguais), só que desenhada aqui */
+.p-fusao .porta-aceite input { appearance: none; -webkit-appearance: none; display: grid; place-content: center; width: 22px; height: 22px; margin: 0; flex: none; cursor: pointer;
+  background: var(--poco); border: 1.5px solid var(--tinta-3); border-radius: 6px; transition: background-color 120ms, border-color 120ms; }
+.p-fusao .porta-aceite input::before { content: ''; width: 11px; height: 6px; margin-top: -3px; border: solid var(--breu); border-width: 0 0 2.5px 2.5px; rotate: -45deg; scale: 0; transition: scale 120ms ease-out; }
+.p-fusao .porta-aceite:hover input { border-color: var(--acento); }
+.p-fusao .porta-aceite input:checked { background: var(--acento); border-color: var(--acento); }
+.p-fusao .porta-aceite input:checked::before { scale: 1; }
+.p-fusao .porta-aceite input:focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .p-fusao .porta-aceite input, .p-fusao .porta-aceite input::before { transition: none; } }
+@media (forced-colors: active) { .p-fusao .porta-aceite input { appearance: auto; -webkit-appearance: auto; } .p-fusao .porta-aceite input::before { content: none; } }
+
+/* Perfil: a folha do alto e os campos, numa linha só quando cabem */
+.p-fusao .pf { container-type: inline-size; }
+.p-fusao .pf-folha { display: flex; align-items: center; flex-wrap: wrap; gap: 22px 56px; }
+.p-fusao .pf-quem { display: flex; align-items: center; gap: 18px; min-width: 0; }
+.p-fusao .pf-quem > div { min-width: 0; overflow-wrap: anywhere; }
+.p-fusao .pf-sigilo { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 10px; font: 600 32px/1 var(--voz); color: var(--luz-forte);
+  background: color-mix(in srgb, var(--acento) 12%, var(--breu)); border: 1px solid color-mix(in srgb, var(--acento) 50%, transparent); box-shadow: inset 0 0 18px color-mix(in srgb, var(--acento) 14%, transparent); }
+.p-fusao .pf-nome { font: 600 26px/1.15 var(--voz); color: var(--claro); }
+.p-fusao .pf-nums { flex: 1 1 560px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px 24px; }
+.p-fusao .pf-nums dt { font-size: 12.5px; color: var(--tinta-3); }
+.p-fusao .pf-nums dd.num { margin-top: 5px; font-size: 25px; line-height: 1.1; color: var(--claro); white-space: nowrap; }
+.p-fusao .pf-nums dd small { margin-left: 5px; font-size: 13px; color: var(--tinta-3); }
+.p-fusao .pf-nums dd.pf-nota { margin-top: 5px; font-size: 12.5px; line-height: 1.35; color: var(--tinta-3); }
+.p-fusao .pf-campos { display: grid; grid-template-columns: minmax(200px, 360px) 190px max-content 170px auto; gap: 18px; align-items: end; justify-content: start; }
+.p-fusao .pf-campos .st-chaves { height: 44px; }
+.p-fusao .pf-campos .st-chaves button { flex: 1; text-align: center; padding-inline: 16px; }
+.p-fusao .pf-salvar { display: flex; align-items: center; gap: 14px; min-height: 44px; }
+.p-fusao .pf-salvar .bt { height: 44px; padding-inline: 20px; }
+@container (max-width: 1080px) { .p-fusao .pf-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 640px) { .p-fusao .pf-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); flex-basis: 100%; } }
+@container (max-width: 460px) { .p-fusao .pf-campos { grid-template-columns: minmax(0, 1fr); } }
+
+/* os mesmos campos dentro de um painel (Perfil, Administração) */
+.p-fusao .ct-form { margin-top: 4px; }
+.p-fusao .ct-form .acoes-linha { align-items: center; gap: 12px; margin-top: 2px; }
+.p-fusao .ct-form .rc-ok { margin: 0; }
+.p-fusao .sis-texto + .ct-form { margin-top: 16px; }
+.p-fusao .ct-convite { flex-direction: row; align-items: flex-end; gap: 10px; margin-bottom: 8px; }
+.p-fusao .ct-convite label { flex: 1; min-width: 0; }
+.p-fusao .ct-convite .bt { height: 44px; }
+.p-fusao .ct-convite ~ .sis-texto { margin: 16px 0 14px; }
+.p-fusao .ct-botoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; flex: none; max-width: 60%; }
 
 /* primeiros passos: a conta existe e ainda não chegou nada */
 .p-fusao.primeiros { box-sizing: border-box; padding: 48px 32px 72px; }
@@ -50,6 +92,12 @@
 .p-fusao .ct-lista b { display: block; font-size: 14.5px; overflow-wrap: anywhere; }
 .p-fusao .ct-lista small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--tinta-3); overflow-wrap: anywhere; }
 .p-fusao .ct-lista .fraco { font-size: 12.5px; text-align: right; }
+.p-fusao .ct-lista li > .bt, .p-fusao .ct-lista li > .ct-botoes { flex: none; }
+.p-fusao .ct-quem { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 18px 24px; }
+.p-fusao .ct-quem .acoes-linha { margin: 0; }
+.p-fusao .ct-mais { margin-top: 14px; }
+.p-fusao .ct-abrir { margin-top: 14px; padding-top: 18px; border-top: 1px solid var(--fio-2); }
+.p-fusao .ct-abrir > .sis-texto { margin: 0; }
 .p-fusao .ct-acessos li { min-height: 0; padding: 7px 0; }
 .p-fusao .ct-acessos li > div { display: flex; justify-content: space-between; gap: 14px; width: 100%; align-items: baseline; }
 .p-fusao .ct-acessos b { font-weight: 500; font-size: 14px; }

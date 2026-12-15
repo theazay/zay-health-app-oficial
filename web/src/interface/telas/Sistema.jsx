@@ -1,13 +1,14 @@
-// SISTEMA — a recepção (o que chegou e quando), os atalhos para a conta e o iPhone, importar o
-// histórico, a aparência e o Sobre.
-import React, { useState } from 'react'
+// SISTEMA: as abas iPhone, Aparência e Sobre. Conta e Segurança moram em conta/Conta.jsx; a moldura, em Abas.jsx.
+import React, { useEffect, useState } from 'react'
 import { useCentral, TEMAS, temaValido } from '../contexto.js'
 import { diaComAno } from '../dados.js'
 import { numero } from '../../nucleo/consultas.js'
 import { ZAY_HEALTH_VERSAO, HISTORICO, PROJETO, OWNER, CO_OWNERS } from '../../nucleo/versao.js'
 import { Painel } from '../pecas.jsx'
 import { Icone } from '../icones.jsx'
-import { Importar } from '../../conta/Iphone.jsx'
+import { Atualizado, Importar, Vincular } from '../../conta/Iphone.jsx'
+import { Aparelhos, useConta } from '../../conta/Conta.jsx'
+import { TelaDeSistema } from './Abas.jsx'
 
 /** '2026-11-15T15:58:14' → '15 nov, 15:58' (o servidor grava na hora local dele) */
 function quandoDe(iso) {
@@ -21,7 +22,7 @@ function Recepcao({ i }) {
   const comFases = listaNoites.filter(n => !n.soNaCama).length
   const ok = !recepcao.foraDoAr
   return (
-    <Painel i={i} titulo="Recepção" sub="o iPhone envia direto para o servidor, pela Tailscale">
+    <Painel i={i} titulo="O que chegou" sub="o iPhone envia direto para o servidor, pela Tailscale">
       <div className="sis-estado">
         <span className={`sis-luz ${ok ? 'ok' : ''}`} />
         <div>
@@ -42,19 +43,6 @@ function Recepcao({ i }) {
       </dl>
       <p className="fraco sis-nota">A tela confere a cada 30 segundos e se atualiza sozinha quando chega envio novo.
         A noite costuma chegar horas depois do resto: o relógio passa o sono ao iPhone quando termina de processar.</p>
-    </Painel>
-  )
-}
-
-function Atalhos({ i }) {
-  const { ir } = useCentral()
-  return (
-    <Painel i={i} titulo="Sua conta" sub="quem entra, em que aparelhos, e os seus dados">
-      <p className="sis-texto">O que você vê aqui é o mesmo no site e no aplicativo: tudo mora na sua conta.</p>
-      <div className="acoes-linha">
-        <button type="button" className="bt bt-forte" onClick={() => ir('conta')}>Abrir a conta</button>
-        <button type="button" className="bt" onClick={() => ir('receptor')}><Icone nome="celular" tamanho={16} /> Meu iPhone</button>
-      </div>
     </Painel>
   )
 }
@@ -110,21 +98,37 @@ function Sobre({ i }) {
   )
 }
 
-export default function TelaSistema() {
+/** A aba do iPhone: o que chegou, quem envia, como manter em dia e o histórico antigo. */
+export function TelaIphone() {
+  const conta = useConta()
+  const [vinculando, setVinculando] = useState(false)
+  const nenhum = !!conta.c && !conta.c.aparelhos.length
+  useEffect(() => { if (nenhum) setVinculando(true) }, [nenhum])      // fica aberto depois: a chave só aparece uma vez
   return (
-    <div className="tela tela-sistema">
-      <header className="tela-topo">
-        <p className="rotulo-sis">Sistema</p>
-        <h2 className="tela-titulo">Recepção, conta, aparência e sobre</h2>
-      </header>
+    <TelaDeSistema aba="sistema">
       <div className="duas">
         <Recepcao i={0} />
-        <Atalhos i={1} />
+        <Aparelhos i={1} conta={conta} vinculando={vinculando} vincular={() => setVinculando(true)} />
       </div>
-      <Importar i={2} />
-      <Aparencia i={3} />
+      {vinculando && <Vincular i={2} aoVincular={conta.ler} />}
       <div className="duas">
-        <Painel i={4} titulo="De onde vem a prontidão" sub="transparência da nota">
+        <Atualizado i={3} />
+        <Importar i={4} />
+      </div>
+    </TelaDeSistema>
+  )
+}
+
+export function TelaAparencia() {
+  return <TelaDeSistema aba="aparencia"><Aparencia i={0} /></TelaDeSistema>
+}
+
+export function TelaSobre() {
+  return (
+    <TelaDeSistema aba="sobre">
+      <div className="duas">
+        <Sobre i={0} />
+        <Painel i={1} titulo="De onde vem a prontidão" sub="transparência da nota">
           <ul className="sis-lista">
             <li>Compara o dia com os <b>28 dias anteriores</b> dele mesmo (mediana e desvio robusto), não com tabela de população.</li>
             <li>Sete medidas somam ou tiram pontos a partir de 68: HRV (variabilidade da frequência cardíaca), FC em repouso, sono, sono reparador, respiração, temperatura do pulso e esforço de ontem.</li>
@@ -132,8 +136,7 @@ export default function TelaSistema() {
             <li>É uma medida do app para o dia a dia, não um diagnóstico.</li>
           </ul>
         </Painel>
-        <Sobre i={5} />
       </div>
-    </div>
+    </TelaDeSistema>
   )
 }

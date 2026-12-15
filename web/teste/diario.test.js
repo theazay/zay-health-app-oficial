@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   metaAgua, ritmoAgua, janelaDoDia, lembretes, padroes, resumoDiarioParaIA, tipoPelaHora, totaisDe,
-  itemDe, relogioDe, MINIMO_PADRAO,
+  itemDe, relogioDe, MINIMO_PADRAO, juntarPesos, pesoAte,
 } from '../src/motor/diario.js'
 import { ALIMENTOS, buscarAlimentos } from '../src/motor/alimentos.js'
 import { somarDias } from '../src/motor/tempo.js'
@@ -142,5 +142,34 @@ describe('alimentos', () => {
   it('itens somam', () => {
     const t = totaisDe([{ itens: [itemDe(ALIMENTOS[0], 100), itemDe(ALIMENTOS[0], 50)] }])
     expect(t.kcal).toBe(192)
+  })
+})
+
+describe('peso registrado à mão', () => {
+  const { dados, dias } = base()                         // 98 kg do app Saúde no primeiro dia
+  const [primeiro, ontem] = [dias[0], '2026-11-14']
+  it('vale por cima do app Saúde no dia, e o mais recente é o que conta', () => {
+    const d = juntarPesos(dados, [{ dia: primeiro, kg: 97 }, { dia: ontem, kg: 90 }])
+    expect(d.dias[primeiro].pesoKg).toBe(97)
+    expect(pesoAte(d, '2026-11-13', dias)).toMatchObject({ kg: 97, de: 'manual', saude: 98 })
+    expect(metaAgua(METAS, d, '2026-11-15', dias)).toMatchObject({ baseMl: 3150, pesoDe: 'manual', pesoDia: ontem })
+    expect(dados.dias[primeiro].pesoKg).toBe(98)         // o retrato original não é tocado
+  })
+  it('ignorar tira a pesagem errada de todas as contas', () => {
+    const d = juntarPesos(dados, [{ dia: primeiro, kg: null }])
+    expect('pesoKg' in d.dias[primeiro]).toBe(false)
+    expect(pesoAte(d, '2026-11-15', dias)).toBe(null)
+    expect(metaAgua(METAS, d, '2026-11-15', dias).baseMl).toBe(2500)
+    expect(d.pesos).toEqual([{ dia: primeiro, kg: null, de: 'manual', saude: 98 }])
+  })
+  it('peso de um dia sem relógio conta, sem inventar um dia na faixa', () => {
+    const d = juntarPesos(dados, [{ dia: '2026-11-16', kg: 88 }])
+    expect(d.dias['2026-11-16']).toBe(undefined)
+    expect(pesoAte(d, '2026-11-16', dias).kg).toBe(88)
+    expect(pesoAte(d, '2026-11-15', dias).kg).toBe(98)
+  })
+  it('ganha do peso fixo das metas; sem registro, o fixo continua valendo', () => {
+    expect(metaAgua({ ...METAS, pesoKg: 80 }, juntarPesos(dados, [{ dia: ontem, kg: 90 }]), '2026-11-15', dias).pesoKg).toBe(90)
+    expect(metaAgua({ ...METAS, pesoKg: 80 }, juntarPesos(dados), '2026-11-15', dias).pesoKg).toBe(80)
   })
 })

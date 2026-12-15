@@ -11,6 +11,7 @@ import { diferenca } from './comum.js'
 import { guiaDoDia } from '../guia-gaveta.jsx'
 import { PainelAlerta } from './Alerta.jsx'
 import { Painel, Vazio, GraficoSerie, Faisca, LeituraGrafico, useLargura, useEntrada } from '../pecas.jsx'
+import { xDoPonteiro } from '../movimento.js'
 
 export default function TelaCoracao() {
   return (
@@ -93,8 +94,7 @@ function HrvSecao() {
   if (atual) trechos.push(atual)
   const ticks = [lo, Math.round((lo + hi) / 2), hi]
   const mover = e => {
-    const r = e.currentTarget.getBoundingClientRect()
-    const k = Math.round(((e.clientX - r.left - m.e) / Math.max(1, L)) * (N_HRV - 1))
+    const k = Math.round(((xDoPonteiro(e) - m.e) / Math.max(1, L)) * (N_HRV - 1))
     setSob(k >= 0 && k < N_HRV ? k : -1)
   }
   const ps = sob >= 0 ? pts[sob] : null
@@ -271,8 +271,7 @@ function CurvaDoDia() {
   const ticksY = [lo, Math.round((lo + hi) / 2), hi]
   const cAtual = curva.find(c => c.hora === sob)
   const mover = e => {
-    const r = e.currentTarget.getBoundingClientRect()
-    const h = Math.floor(((e.clientX - r.left - m.e) / Math.max(1, L)) * 24)
+    const h = Math.floor(((xDoPonteiro(e) - m.e) / Math.max(1, L)) * 24)
     setSob(h >= 0 && h < 24 ? h : -1)
   }
   return (

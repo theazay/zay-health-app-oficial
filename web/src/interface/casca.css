@@ -6,7 +6,7 @@
  */
 .p-fusao {
   position: relative;
-  min-height: 100vh;
+  min-height: calc(100vh / var(--z, 1));
   background:
     radial-gradient(60% 40% at 62% -6%, color-mix(in srgb, var(--acento) 7%, transparent), transparent 70%),
     var(--vacuo);
@@ -48,9 +48,9 @@
 .p-fusao .seg-miudo button { font: 500 13px/1 var(--sans); letter-spacing: 0; padding: 7px 9px 8px; }
 
 /* ---------------- a casca ---------------- */
-.p-fusao .casca { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-height: 100vh; }
+.p-fusao .casca { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-height: calc(100vh / var(--z, 1)); }
 
-.p-fusao .trilho { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 22px 14px 0;
+.p-fusao .trilho { position: sticky; top: 0; height: calc(100vh / var(--z, 1)); display: flex; flex-direction: column; padding: 22px 14px 0;
   background: linear-gradient(180deg, color-mix(in srgb, var(--breu) 92%, transparent), var(--vacuo));
   box-shadow: inset -1px 0 0 var(--fio); }
 .p-fusao .lockup { display: flex; align-items: center; gap: 9px; padding: 0 8px 26px; }

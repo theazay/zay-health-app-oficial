@@ -67,6 +67,12 @@ export function useDeslizeDoDia(dia) {
   return ref
 }
 
+/* A escala de tela larga (fusao.css, --z): getBoundingClientRect e clientX vêm em pixel da TELA, e o desenho é em
+   pixel da interface. Quem mistura os dois passa por aqui. */
+export const escalaDe = el => (el && el.currentCSSZoom) || 1
+/** O x do ponteiro dentro do elemento, em pixel da interface. */
+export const xDoPonteiro = (e, el = e.currentTarget) => (e.clientX - el.getBoundingClientRect().left) / escalaDe(el)
+
 /** Indicador que desliza até o item marcado (`seletor`) dentro do contêiner. */
 export function useIndicador(seletor, deps, vertical) {
   const caixa = useRef(null)
@@ -79,13 +85,14 @@ export function useIndicador(seletor, deps, vertical) {
     if (!alvo) { m.style.opacity = '0'; return }
     const rc = c.getBoundingClientRect()
     const ra = alvo.getBoundingClientRect()
+    const z = escalaDe(c)
     m.style.opacity = '1'
     if (vertical) {
-      m.style.height = `${ra.height}px`
-      m.style.transform = `translateY(${ra.top - rc.top}px)`
+      m.style.height = `${ra.height / z}px`
+      m.style.transform = `translateY(${(ra.top - rc.top) / z}px)`
     } else {
-      m.style.width = `${ra.width}px`
-      m.style.transform = `translateX(${ra.left - rc.left}px)`
+      m.style.width = `${ra.width / z}px`
+      m.style.transform = `translateX(${(ra.left - rc.left) / z}px)`
     }
   }, deps)
   return [caixa, marca]
