@@ -1,7 +1,7 @@
 ﻿# No PC: monta o pacote e instala (ou atualiza) no mini PC. Pede a senha do root do Proxmox duas vezes.
 #   .\implantar\enviar.ps1                       (ou  -Servidor 192.168.0.10)
 # O pacote é só programa: nenhum dado, chave ou senha sai daqui.
-# Na primeira vez dá para escolher o número do container e o armazenamento:  -Ctid 401 -Deposito local-lvm
+# Na primeira vez dá para escolher o número do container e o armazenamento:  -Ctid 201 -Deposito nome-do-armazenamento
 param([string]$Servidor = 'pve', [ValidateRange(0, 999999999)][int]$Ctid = 0, [ValidatePattern('^[A-Za-z0-9._-]*$')][string]$Deposito = '')
 $ErrorActionPreference = 'Stop'
 $raiz = Split-Path -Parent $PSScriptRoot

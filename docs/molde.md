@@ -5,13 +5,12 @@ estrutura; a versão local continua existindo, sem login, e não é alterada.
 
 ## Nomes, portas e containers
 
-| App | Pasta nova | Container | Nome na Tailscale | Porta no PC (dev) |
+Cada app tem os seus, sem repetir. Exemplo:
+
+| App | Pasta | Container | Nome na Tailscale | Porta no PC (dev) |
 |---|---|---|---|---|
-| Health | `zay-health-cloud` | 401 | `zay-health` | 8850 |
-| Finance | `zay-finance-cloud` | 402 | `zay-finance` | 8851 |
-| Timesheet | `zay-timesheet-cloud` | 403 | `zay-timesheet` | 8852 |
-| Track | `zay-track-cloud` | 404 | `zay-track` | 8853 |
-| Central + Hub | `zay-central` | 405 | `zay` | 8854 |
+| Health | `zay-health-cloud` | 201 | `zay-health` | 8850 |
+| Outro | `zay-outro-cloud` | 202 | `zay-outro` | 8851 |
 
 Repositórios: a versão local vira `zay-<app>-app-local` e a nova nasce `zay-<app>-app-oficial`, privados. Renomear, criar,
 commitar e publicar só quando o dono pedir. Um container por app, porque cookie não se separa por porta.

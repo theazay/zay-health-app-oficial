@@ -54,7 +54,7 @@ No PC, dentro da pasta do projeto:
 ```
 
 Sem mais nada, o container ganha o próximo número livre. Para escolher, na primeira vez:
-`.\implantar\enviar.ps1 -Ctid 401 -Deposito local-lvm`.
+`.\implantar\enviar.ps1 -Ctid 201 -Deposito nome-do-armazenamento`.
 
 Pede a senha do root do Proxmox duas vezes (enviar e instalar). Depois ele:
 
