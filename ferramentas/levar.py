@@ -1,0 +1,197 @@
+"""Leva os dados do Zay Health LOCAL deste computador para a sua conta no servidor.
+
+  python ferramentas/levar.py https://zay-health.suarede.ts.net
+
+Só LÊ a pasta local; nada é apagado nem alterado nela. Pode parar e rodar de novo: o servidor reconhece o que
+já tem. Vão, nesta ordem, os envios do iPhone (do mais antigo ao mais novo), os exports do app Saúde, o diário
+e as marcas. Entra-se com o código por e-mail, ou com --google pelo navegador. Só biblioteca padrão.
+
+Os envios usam uma chave de aparelho temporária, desvinculada no fim.
+"""
+import argparse
+import gzip
+import http.client
+import json
+import os
+import sqlite3
+import sys
+import time
+from pathlib import Path
+from urllib.parse import urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
+from entrar import Login  # noqa: E402
+
+
+class Servidor:
+    """Um navegador mínimo: guarda os cookies e se identifica como a própria tela do site."""
+
+    def __init__(self, endereco):
+        u = urlsplit(endereco)
+        if not (u.scheme == "https" or (u.scheme == "http" and u.hostname == "localhost")):
+            sys.exit("o endereço precisa ser https://")
+        self.endereco, self._cookies = f"{u.scheme}://{u.netloc}", {}
+        classe = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
+        self._con = classe(u.hostname, u.port, timeout=600)     # uma conexão só: são mil envios
+
+    def pedir(self, rota, corpo=None, cabecalhos=None, tamanho=None):
+        cab = {"Origin": self.endereco, "X-Zay-Painel": "1", "User-Agent": "ZayHealthApp/levar", **(cabecalhos or {})}
+        if self._cookies and "X-Zay-Token" not in cab:
+            cab["Cookie"] = "; ".join(f"{k}={v}" for k, v in self._cookies.items())
+        if isinstance(corpo, dict):
+            corpo = json.dumps(corpo).encode()
+        if tamanho is not None:
+            cab["Content-Length"] = str(tamanho)
+        try:
+            self._con.request("GET" if corpo is None else "POST", rota, corpo, cab)
+            r = self._con.getresponse()
+            bruto = r.read()
+        except (OSError, http.client.HTTPException) as e:
+            self._con.close()                                   # a próxima chamada reconecta sozinha
+            raise RuntimeError(f"a conexão caiu ({type(e).__name__}); rode de novo que ele continua") from None
+        for k, v in r.getheaders():
+            if k.lower() == "set-cookie":
+                nome, _, valor = v.partition(";")[0].partition("=")
+                if valor.strip('"'):
+                    self._cookies[nome] = valor
+                else:
+                    self._cookies.pop(nome, None)
+        dados = json.loads(bruto or b"{}")
+        if r.status >= 400:
+            raise RuntimeError(dados.get("erro") or f"HTTP {r.status}")
+        return dados
+
+
+def entrar(s, google, email=None, codigo=None):
+    if google:
+        print("Termine a entrada no navegador que se abriu.")
+        r = Login().entrar(s.endereco, "google")
+        if r.get("erro"):
+            sys.exit(f"não deu para entrar ({r['erro']})")
+        s.pedir("/api/entrar/app", r)
+    else:
+        s.pedir("/api/entrar/email", {"email": email or input("E-mail da conta: ").strip()})
+        s.pedir("/api/entrar/codigo", {"codigo": codigo() if codigo else input("Código que chegou no e-mail: ").strip()})
+    p = s.pedir("/api/sessao")["pessoa"]
+    if not p or p["estado"] != "ativa":
+        sys.exit("esta conta ainda não tem cadastro: abra o site, termine o cadastro e rode de novo")
+
+
+def brutos(dados):
+    """Os envios guardados, na ordem em que chegaram, com os cabeçalhos de então."""
+    itens = []
+    for arq in (dados / "recebidos").rglob("*.json.gz"):
+        try:
+            meta = json.loads(arq.with_name(arq.name[:-8] + ".meta.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            meta = {}
+        itens.append((str(meta.get("recebido_em") or arq.name), arq, meta.get("cabecalhos") or {}))
+    return sorted(itens, key=lambda x: (x[0], x[1].name))
+
+
+def levar_envios(s, dados):
+    itens = brutos(dados)
+    if not itens:
+        return
+    token = s.pedir("/api/aparelhos/criar", {"nome": "migração"})["token"]
+    novos = ruins = 0
+    try:
+        for n, (_, arq, cab) in enumerate(itens, 1):
+            try:
+                gzip.decompress(arq.read_bytes())
+                r = s.pedir("/hae", arq.read_bytes(), {**{k: str(v) for k, v in cab.items() if k.startswith(("automation-", "session-"))},
+                                                       "Content-Type": "application/json", "Content-Encoding": "gzip", "X-Zay-Token": token})
+                novos += not r.get("duplicado")
+            except (RuntimeError, OSError, EOFError) as e:
+                ruins += 1
+                print(f"\n  {arq.name}: {e}")
+            print(f"\r  envios do iPhone: {n} de {len(itens)}", end="", flush=True)
+    finally:
+        for a in s.pedir("/api/conta")["aparelhos"]:
+            if a["nome"] == "migração":
+                s.pedir("/api/aparelhos/revogar", {"id": a["id"]})
+    print(f"\n  {novos} novos, {len(itens) - novos - ruins} já estavam lá, {ruins} com problema")
+
+
+def esperar_fila(s):
+    """Os exports entram DEPOIS dos envios: o treino do app é mais completo que o do export e deve vencer."""
+    while (n := s.pedir("/api/marca")["naFila"]):
+        print(f"\r  o servidor está lendo: faltam {n}   ", end="", flush=True)
+        time.sleep(2)
+    print("\r  o servidor leu tudo.                   ")
+
+
+def levar_exports(s, dados):
+    for arq in sorted((dados / "importacoes").glob("*.zip")):
+        print(f"  export {arq.name} ({arq.stat().st_size / 1048576:.0f} MB)...", end="", flush=True)
+        with open(arq, "rb") as f:
+            r = s.pedir("/api/importar", f, {"Content-Type": "application/zip"}, arq.stat().st_size)
+        print(" já estava lá" if r.get("duplicado") else " enviado")
+
+
+def levar_diario(s, dados):
+    arq = dados / "diario.db"
+    if not arq.exists():
+        return
+    con = sqlite3.connect(f"file:{arq.as_posix()}?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+    try:
+        tabelas = {t: [dict(r) for r in con.execute(f"SELECT * FROM {t}")] for t in ("refeicoes", "agua", "alimentos")}  # noqa: S608
+        ajustes = {r["chave"]: json.loads(r["valor"]) for r in con.execute("SELECT * FROM ajustes")}
+    finally:
+        con.close()
+    la = s.pedir("/api/diario")
+    n = 0
+    for tabela, acao in (("alimentos", "alimento"), ("refeicoes", "refeicao"), ("agua", "agua")):
+        tem = {x["id"] for x in la[tabela]}                 # o que já está no servidor não é sobrescrito
+        for r in tabelas[tabela]:
+            if r["id"] in tem:
+                continue
+            for campo in ("itens", "porcoes"):
+                if campo in r:
+                    r[campo] = json.loads(r[campo] or "[]")
+            s.pedir("/api/diario", {"acao": acao, "dados": r})
+            n += 1
+    if ajustes.get("metas"):
+        s.pedir("/api/diario", {"acao": "metas", "dados": ajustes["metas"]})
+    for m in ajustes.get("metasAneis") or []:
+        s.pedir("/api/diario", {"acao": "metas-aneis", "dados": m})
+    print(f"  diário: {n} lançamentos novos")       # o perfil não vai: é o que você digitou no cadastro
+
+
+def levar_marcas(s, dados):
+    try:
+        m = json.loads((dados / "marcas.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    la = s.pedir("/api/marcas")
+    s.pedir("/api/marcas", {k: {**(m.get(k) or {}), **la[k]} for k in ("marcas", "ignorados")})
+    print("  marcas do alerta: ok")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("endereco")
+    p.add_argument("--casa", default=str(Path(os.environ.get("LOCALAPPDATA", ".")) / "ZayHealth"), help="a pasta do Zay Health local")
+    p.add_argument("--google", action="store_true", help="entrar com o Google, pelo navegador")
+    a = p.parse_args()
+    dados = Path(a.casa) / "dados"
+    if not dados.is_dir():
+        sys.exit("não achei os dados do Zay Health local neste computador (use --casa)")
+    s = Servidor(a.endereco)
+    entrar(s, a.google)
+    try:
+        levar_envios(s, dados)
+        esperar_fila(s)
+        levar_exports(s, dados)
+        levar_diario(s, dados)
+        levar_marcas(s, dados)
+        esperar_fila(s)
+        t = s.pedir("/api/resumo")["totais"]
+        print("No servidor agora:", ", ".join(f"{k} {v}" for k, v in t.items()))
+    finally:
+        s.pedir("/api/sair", {})            # parou no meio? não deixa a sessão aberta
+
+
+if __name__ == "__main__":
+    main()

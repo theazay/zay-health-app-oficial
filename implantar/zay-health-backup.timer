@@ -1,0 +1,10 @@
+[Unit]
+Description=Backup diário do Zay Health Cloud
+
+[Timer]
+OnCalendar=*-*-* 04:15
+Persistent=true
+Unit=zay-health-tarefa@backup.service
+
+[Install]
+WantedBy=timers.target

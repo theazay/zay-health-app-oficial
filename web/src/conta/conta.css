@@ -1,0 +1,81 @@
+/* As telas de fora (entrar, cadastro, primeiros passos) e a tela Conta. Cores só pelas variáveis do tema. */
+.p-fusao.porta { box-sizing: border-box; display: grid; place-items: center; padding: 48px 20px calc(48px + env(safe-area-inset-bottom, 0px)); }
+.p-fusao .porta-topo { position: fixed; inset: 0 0 auto 0; height: 40px; }
+.p-fusao .porta-caixa { position: relative; width: 100%; max-width: 400px; }
+.p-fusao .porta-caixa.larga { max-width: 640px; }
+.p-fusao .porta-marca { display: flex; align-items: center; gap: 10px; margin-bottom: 30px; }
+.p-fusao .porta-marca :is(.lockup-zay, .lockup-sub) { display: inline; }
+.p-fusao.porta h1 { font: 600 30px/1.1 var(--voz); letter-spacing: .01em; color: var(--claro); text-wrap: balance; }
+.p-fusao .porta-sub { margin-top: 10px; color: var(--tinta-2); line-height: 1.55; }
+.p-fusao .porta-sub b { overflow-wrap: anywhere; }
+.p-fusao .porta-logins { display: flex; flex-direction: column; gap: 10px; margin-top: 28px; }
+/* Google e Apple exigem o botão deles: fundo branco/preto e o logo nas cores originais */
+.p-fusao button.porta-p { display: flex; align-items: center; justify-content: center; gap: 12px; height: 46px; border-radius: 8px; font: 500 15px/1 var(--sans); }
+.p-fusao button.porta-p:disabled { opacity: .6; }
+.p-fusao button.porta-p.google { background: #fff; color: #1f1f1f; }
+.p-fusao button.porta-p.google:hover:not(:disabled) { background: #eef1f6; }
+.p-fusao button.porta-p.apple { background: #000; color: #fff; box-shadow: inset 0 0 0 1px var(--tinta-3); }
+.p-fusao .porta-ou { display: flex; align-items: center; gap: 12px; margin-top: 22px; font-size: 13px; color: var(--tinta-3); }
+.p-fusao .porta-ou::before, .p-fusao .porta-ou::after { content: ''; flex: 1; height: 1px; background: var(--fio-2); }
+.p-fusao .porta-form { display: flex; flex-direction: column; gap: 14px; margin-top: 20px; }
+.p-fusao .porta-form label, .p-fusao .porta-campo, .p-fusao .ct-apagar label { display: flex; flex-direction: column; gap: 7px; font-size: 13px; color: var(--tinta-2); }
+.p-fusao .porta-form input:not([type="checkbox"]), .p-fusao .ct-apagar input { height: 44px; padding: 0 13px; font: 400 16px/1 var(--sans); color: var(--claro); background: var(--poco); border: 1px solid var(--fio-2); border-radius: 8px; width: 100%; min-width: 0; }
+.p-fusao .porta-form input:focus-visible, .p-fusao .ct-apagar input:focus-visible { outline: 2px solid var(--acento); outline-offset: 0; border-color: transparent; }
+.p-fusao .porta-form input[aria-invalid="true"] { border-color: var(--pena); }
+.p-fusao .porta-form input.porta-codigo:not([type="checkbox"]) { height: 60px; font: 600 28px/1 var(--mono); letter-spacing: .34em; text-align: center; padding-left: calc(13px + .34em); }
+.p-fusao .porta-form .porta-bt { height: 46px; justify-content: center; border-radius: 8px; font-size: 15px; }
+.p-fusao .bt:disabled { opacity: .45; }
+.p-fusao .porta-aviso { margin-top: 20px; padding: 11px 14px; border-radius: 8px; background: var(--laje-2); color: var(--tinta); line-height: 1.5; font-size: 14px; }
+.p-fusao .porta-erro { margin-top: 2px; color: var(--pena); line-height: 1.5; font-size: 14px; }
+.p-fusao .porta-pe { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 22px; font-size: 13px; }
+.p-fusao .porta-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.p-fusao .porta-grade .st-chaves { height: 44px; }
+.p-fusao .porta-grade .st-chaves button { flex: 1; text-align: center; }
+.p-fusao .porta-termo { margin-top: 10px; padding-top: 20px; border-top: 1px solid var(--fio-2); }
+.p-fusao .porta-termo h2 { font: 600 18px/1.2 var(--voz); color: var(--claro); margin-bottom: 12px; }
+.p-fusao .porta-termo .sis-lista { font-size: 14px; line-height: 1.5; }
+.p-fusao .porta-form label.porta-aceite { flex-direction: row; align-items: flex-start; gap: 11px; margin-top: 18px; font-size: 14.5px; line-height: 1.45; color: var(--tinta); cursor: pointer; }
+.p-fusao .porta-aceite input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--acento); }
+
+/* primeiros passos: a conta existe e ainda não chegou nada */
+.p-fusao.primeiros { box-sizing: border-box; padding: 48px 32px 72px; }
+.p-fusao .primeiros-topo { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 34px; }
+.p-fusao .primeiros-topo .porta-marca { margin: 0; }
+.p-fusao.primeiros .tela { margin-top: 26px; }
+
+.p-fusao .ct-lista { display: flex; flex-direction: column; }
+.p-fusao .ct-lista li { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 52px; padding: 9px 0; box-shadow: inset 0 -1px 0 var(--fio); }
+.p-fusao .ct-lista li:last-child { box-shadow: none; }
+.p-fusao .ct-lista li > div { min-width: 0; }
+.p-fusao .ct-lista b { display: block; font-size: 14.5px; overflow-wrap: anywhere; }
+.p-fusao .ct-lista small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--tinta-3); overflow-wrap: anywhere; }
+.p-fusao .ct-lista .fraco { font-size: 12.5px; text-align: right; }
+.p-fusao .ct-acessos li { min-height: 0; padding: 7px 0; }
+.p-fusao .ct-acessos li > div { display: flex; justify-content: space-between; gap: 14px; width: 100%; align-items: baseline; }
+.p-fusao .ct-acessos b { font-weight: 500; font-size: 14px; }
+.p-fusao .ct-acessos small { white-space: nowrap; }
+.p-fusao .ct-perigo { color: var(--pena); }
+.p-fusao .ct-apagar { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--fio-2); }
+.p-fusao .ct-apagar label { width: min(100%, 420px); }
+.p-fusao .ct-apagar .sis-texto { margin: 0; }
+.p-fusao .ct-autos { display: flex; flex-direction: column; }
+.p-fusao .ct-autos li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; box-shadow: inset 0 -1px 0 var(--fio); }
+.p-fusao .ct-autos p { margin-top: 3px; font-size: 13px; color: var(--tinta-2); line-height: 1.45; }
+.p-fusao .ct-autos small { color: var(--tinta-3); }
+.p-fusao a.bt { text-decoration: none; }
+.p-fusao .ct-arquivo { position: relative; cursor: pointer; }
+.p-fusao .ct-arquivo.off { opacity: .6; cursor: default; }
+.p-fusao .ct-arquivo input { position: absolute; inset: 0; opacity: 0; cursor: inherit; width: 100%; }
+.p-fusao .ct-arquivo:focus-within { outline: 2px solid var(--acento); outline-offset: 2px; }
+.p-fusao .ct-barra { position: relative; height: 22px; margin-top: 14px; border-radius: 6px; overflow: hidden; background: var(--laje-2); }
+.p-fusao .ct-barra i { display: block; height: 100%; background: var(--luz-fraca); transition: width 200ms ease-out; }
+.p-fusao .ct-barra span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; color: var(--claro); }
+.p-fusao .ct-feito { margin: 14px 0 0; }
+
+@media (max-width: 640px) {
+  .p-fusao.porta { place-items: start center; padding-top: calc(40px + env(safe-area-inset-top, 0px)); }
+  .p-fusao.porta h1 { font-size: 27px; }
+  .p-fusao .porta-grade { grid-template-columns: minmax(0, 1fr); }
+  .p-fusao.primeiros { padding: calc(22px + env(safe-area-inset-top, 0px)) 14px 40px; }
+  .p-fusao .bt { height: 40px; }
+}

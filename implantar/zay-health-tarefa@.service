@@ -1,0 +1,32 @@
+[Unit]
+Description=Zay Health Cloud: %i
+
+[Service]
+Type=oneshot
+ExecStart=/opt/zay-health/atual/venv/bin/python -m zay %i
+User=zay
+Group=zay
+WorkingDirectory=/opt/zay-health/atual
+Environment=ZAY_CONFIG=/etc/zay-health PYTHONDONTWRITEBYTECODE=1
+# os originais são do root (0600); o systemd entrega uma cópia só para este processo
+LoadCredential=chaves.json:/etc/zay-health/segredos/chaves.json
+LoadCredential=segredos.json:/etc/zay-health/segredos/segredos.json
+StateDirectory=zay-health
+StateDirectoryMode=0700
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+# não fala com rede nenhuma
+PrivateNetwork=yes

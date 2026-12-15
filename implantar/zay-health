@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# O comando de quem administra, dentro do container (no Proxmox: pct exec <id> -- zay-health <o que>).
+set -euo pipefail
+export ZAY_CONFIG=/etc/zay-health LC_ALL=C.UTF-8
+cd /opt/zay-health/atual
+PY=venv/bin/python
+
+# o que mexe nos dados roda como o usuário do serviço, pelo systemd: o root deixaria arquivo que o serviço não abre
+tarefa() {
+  systemctl start "zay-health-tarefa@$1.service" || { journalctl -u "zay-health-tarefa@$1" -n 15 --no-pager -o cat; exit 1; }
+  # só o que o programa disse, sem as linhas do systemd
+  journalctl -u "zay-health-tarefa@$1" -n 12 --no-pager -o cat SYSLOG_IDENTIFIER=python | tail -4 || true
+}
+endereco() { $PY -c 'import json; print(json.load(open("/etc/zay-health/config.json"))["endereco"])'; }
+esperar() {
+  local host; host="$(endereco)"; host="${host#https://}"
+  for _ in $(seq 1 20); do curl -fsS -m 3 -H "Host: $host" http://127.0.0.1:8000/api/vivo >/dev/null 2>&1 && return 0; sleep 1; done
+  echo "O Zay Health não respondeu."; return 1
+}
+
+# põe (ou repõe) tudo no ar. Pode repetir: quem parou no meio da primeira vez termina por aqui
+publicar() {
+  systemctl enable -q zay-health.service; systemctl restart zay-health.service
+  systemctl enable -q --now zay-health-backup.timer
+  esperar || return 1
+  if ! tailscale serve status 2>/dev/null | grep -q "http://127.0.0.1:8000"; then
+    echo "== endereço https na Tailscale (se aparecer um link, abra: é você quem habilita o HTTPS da sua rede)"
+    tailscale serve --bg --https=443 http://127.0.0.1:8000 || { echo "A Tailscale não publicou o endereço. Veja o passo 1 do guia e rode de novo."; return 2; }
+  fi
+  # o certificado sai no primeiro acesso e pode demorar alguns segundos
+  local url; url="$(endereco)"
+  if curl -fsS -m 60 --retry 3 --retry-all-errors "$url/api/vivo" >/dev/null; then
+    echo "No ar: $url"
+  else
+    echo "O serviço está de pé, mas $url ainda não respondeu. Veja no guia: HTTPS da Tailscale."; return 2
+  fi
+}
+
+case "${1:-}" in
+  configurar)
+    NOME="$(tailscale status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')"
+    $PY -m zay configurar "https://$NOME"
+    chown -R root:root /etc/zay-health/segredos; chmod 0700 /etc/zay-health/segredos; chmod 0600 /etc/zay-health/segredos/*
+    publicar
+    ;;
+  publicar) publicar ;;
+  estado)
+    systemctl is-active zay-health.service zay-health-backup.timer || true
+    echo "versão:   $(basename "$(readlink -f .)")"
+    echo "endereço: $(endereco)"
+    echo "disco:    $(du -sh /var/lib/zay-health | cut -f1) de dados, $(df -h --output=avail / | tail -1 | tr -d ' ') livres"
+    echo "backup:   $(ls -1t /var/lib/zay-health/backups/*.tar 2>/dev/null | head -1 || true)"
+    if systemctl is-failed -q zay-health-tarefa@backup.service; then
+      echo "ATENÇÃO:  o último backup falhou:"; journalctl -u zay-health-tarefa@backup -n 12 --no-pager -o cat SYSLOG_IDENTIFIER=python | tail -4 || true
+    fi
+    ;;
+  backup|conferir) tarefa "$1" ;;
+  trocar-chave)
+    tarefa backup
+    systemctl stop zay-health.service
+    $PY -m zay nova-chave
+    tarefa reembrulhar
+    systemctl start zay-health.service; esperar
+    ;;
+  restaurar)
+    [ -f "${2:-}" ] || { echo "Diga qual:  zay-health restaurar /var/lib/zay-health/backups/<arquivo>.tar"; exit 1; }
+    systemctl stop zay-health.service
+    R=0; $PY -m zay restaurar "$2" || R=$?
+    # rodou como root: devolve os arquivos ao usuário do serviço
+    chown -R zay:zay /var/lib/zay-health
+    systemctl start zay-health.service; esperar; exit "$R"
+    ;;
+  registros) journalctl -u zay-health -n "${2:-50}" --no-pager ;;
+  esperar) esperar ;;
+  *)
+    echo "zay-health estado | configurar | publicar | backup | restaurar <arquivo> | conferir | trocar-chave | registros"
+    ;;
+esac

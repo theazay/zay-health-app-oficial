@@ -1,25 +1,19 @@
-# dados de saúde e o token NUNCA entram no repositório
-/dados/
-/backups/
-health-config.json
+# segredo, chave, dado de saúde e endereço da rede NUNCA entram no repositório
+chaves*.json
+segredos.json
+config.json
+servidor.json
+*.p8
 *.db
-*.db-journal
-*.db-wal
-*.db-shm
-*.db.bak-*
+*.db-*
+*.tar
+/dados/
+/.dev/
 
-# ambiente
-*.log
+node_modules/
+dist/
 __pycache__/
 *.pyc
 .pytest_cache/
-.vscode/
-.idea/
-
-# a interface: dependências e build não são código-fonte
-node_modules/
-dist/
-
-# o empacotamento: saídas e o ícone são gerados
-/empacotamento/dist/
-/empacotamento/icone.ico
+.venv/
+*.log

@@ -1,0 +1,600 @@
+"""As ROTAS. Regras que valem para o arquivo inteiro:
+
+- dado de saúde só sai por `_dona(request)`: o id vem da sessão, nunca da URL nem do corpo. Não existe rota
+  que receba o id de outra pessoa;
+- tudo o que grava exige Origin do próprio site E o cabeçalho X-Zay-Painel (que formulário de outro site
+  não consegue pôr); o /hae usa token próprio e não aceita cookie;
+- erro para fora é curto; log nunca leva corpo, token, código nem dado de saúde.
+"""
+import gzip
+import hashlib
+import io
+import json
+import re
+import threading
+import time
+import traceback
+import zipfile
+from collections import defaultdict, deque
+from datetime import date
+from pathlib import Path
+from urllib.parse import parse_qs, urlencode
+
+import anyio
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
+from starlette.concurrency import run_in_threadpool
+
+from . import VERSAO, correio, vinculo
+from .cofre import Chaveiro, ErroCofre
+from .contas import Contas, normalizar_email
+from .identidades import ErroLogin, desafio_de, provedores
+from .motor import diario, marcas
+from .pessoa import Pessoas, SemEspaco, abrir_gzip
+
+COOKIE, COOKIE_FLUXO = "__Host-zh", "__Host-zh-fluxo"
+TERMO = "2026-12-15"                                     # mudou o texto do aceite (web/src/conta): muda aqui
+MB = 1024 * 1024
+MAX_CORPO, MAX_ENVIO, MAX_EXPORT = 1 * MB, 32 * MB, 2048 * MB    # o maior envio real visto tem 1 MB
+_RE_DESAFIO = re.compile(r"^[A-Za-z0-9_-]{43}$")
+_RE_ESTADO = re.compile(r"^[A-Za-z0-9_-]{16,100}$")
+_RE_ASSET = re.compile(r"^[A-Za-z0-9._-]+\.(js|css|woff2?|svg|png|ico|webmanifest)$")
+_CABECALHOS_UTEIS = ("automation-name", "automation-id", "automation-aggregation", "automation-period", "session-id")
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self';"
+       " connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+
+
+class Recusa(Exception):
+    def __init__(self, codigo, erro, **mais):
+        self.codigo, self.corpo = codigo, {"erro": erro, **mais}
+
+
+def _etiqueta(pessoa_id):
+    """Diz se é a mesma conta sem dizer o id."""
+    return hashlib.sha256(("etiqueta|" + pessoa_id).encode()).hexdigest()[:16]
+
+
+class _Cano(io.RawIOBase):
+    """Onde o zip escreve: guarda só o que ainda não foi enviado."""
+
+    def __init__(self):
+        self.cheio = bytearray()
+
+    def writable(self):
+        return True
+
+    def write(self, b):
+        self.cheio += b
+        return len(b)
+
+    def esvaziar(self):
+        b, self.cheio = bytes(self.cheio), bytearray()
+        return b
+
+
+def _zip_aos_poucos(textos, p):
+    cano = _Cano()
+    with zipfile.ZipFile(cano, "w", zipfile.ZIP_DEFLATED) as z:
+        for nome, v in textos.items():
+            z.writestr(nome, v if isinstance(v, bytes) else json.dumps(v, ensure_ascii=False, indent=1))
+            yield cano.esvaziar()
+        for rel in p.brutos():                           # cada envio como chegou: nenhuma medida fica de fora
+            info = zipfile.ZipInfo("envios/" + rel.removeprefix("brutos/"))
+            with p.cofre.leitor(p.pasta / rel, rel) as de, z.open(info, "w", force_zip64=True) as para:
+                while b := de.read(MB):
+                    para.write(b)
+                    yield cano.esvaziar()
+    yield cano.esvaziar()
+
+
+class Ritmo:
+    """Teto de tentativas por janela, em memória (um processo só). Estourou: 429."""
+
+    def __init__(self):
+        self._t, self._trava = defaultdict(deque), threading.Lock()
+
+    def contar(self, chave, teto, janela):
+        t = time.monotonic()
+        with self._trava:
+            if len(self._t) > 20000:
+                self._t.clear()
+            fila = self._t[chave]
+            while fila and t - fila[0] > janela:
+                fila.popleft()
+            if len(fila) >= teto:
+                raise Recusa(429, "muitas tentativas; espere alguns minutos")
+            fila.append(t)
+
+
+def criar(config, http=None, mandar=correio.mandar_codigo):
+    app = FastAPI(title="Zay Health", docs_url=None, redoc_url=None, openapi_url=None)
+    contas = Contas(config.dados / "contas.db", Chaveiro.ler(config.chaves))
+    pessoas = Pessoas(config.dados / "pessoas", contas, int(config.limite_gb * 1024 * MB))
+    logins = provedores(config, http)
+    ritmo = Ritmo()
+    pessoas.iniciar()
+    app.state.contas, app.state.pessoas = contas, pessoas
+    host = config.endereco.split("://", 1)[1]
+
+    # ------------------------------------------------------------ a portaria ---
+
+    @app.middleware("http")
+    async def portaria(request: Request, seguir):
+        caminho = request.url.path
+        if (request.headers.get("host") or "").lower() != host:
+            r = JSONResponse({"erro": "abra pelo endereço do Zay Health"}, 421)
+        elif request.method not in ("GET", "HEAD", "POST"):
+            r = JSONResponse({"erro": "método não usado aqui"}, 405)
+        elif request.method == "POST" and caminho != "/hae" and not _do_site(request):
+            r = JSONResponse({"erro": "pedido vindo de outro site"}, 403)
+        else:
+            r = await seguir(request)
+        r.headers["Content-Security-Policy"] = CSP
+        r.headers["X-Content-Type-Options"] = "nosniff"
+        r.headers["Referrer-Policy"] = "no-referrer"
+        r.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+        r.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+        r.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        if not config.local:
+            r.headers["Strict-Transport-Security"] = "max-age=31536000"
+        if not caminho.startswith("/assets/"):
+            r.headers["Cache-Control"] = "no-store"
+        return r
+
+    def _do_site(request):
+        if request.url.path == "/entrar/apple/volta":
+            return request.headers.get("origin") == "https://appleid.apple.com"
+        return request.headers.get("origin") == config.endereco and request.headers.get("x-zay-painel") == "1"
+
+    @app.exception_handler(Recusa)
+    async def _recusa(request, e):
+        if request.url.path.startswith("/entrar/"):      # aqui quem navega é a pessoa: aviso na tela, não JSON
+            motivo = "tentativas" if e.codigo == 429 else e.corpo.get("motivo") or "falhou"
+            return _volta_com(motivo, "conta" if motivo == "entre-de-novo" else "entrar")
+        return JSONResponse(e.corpo, e.codigo)
+
+    @app.exception_handler(ErroCofre)
+    async def _cofre(_, e):
+        print(f"cofre: {e}", flush=True)
+        return JSONResponse({"erro": "não consegui abrir os seus dados"}, 500)
+
+    @app.exception_handler(SemEspaco)
+    async def _cheio(_, e):
+        return JSONResponse({"erro": str(e)}, 507)
+
+    @app.exception_handler(Exception)
+    async def _geral(_, e):
+        onde = traceback.extract_tb(e.__traceback__)[-1]     # o lugar ajuda a consertar; a mensagem pode ter dado pessoal
+        print(f"erro: {type(e).__name__} em {Path(onde.filename).name}:{onde.lineno}", flush=True)
+        return JSONResponse({"erro": "algo falhou no servidor"}, 500)
+
+    def _ip(request):
+        return request.client.host if request.client else "?"
+
+    async def _corpo(request, teto):
+        dados = bytearray()
+        async for p in request.stream():
+            dados += p
+            if len(dados) > teto:
+                raise Recusa(413, "envio grande demais")
+        return bytes(dados)
+
+    async def _json(request):
+        try:
+            d = json.loads(await _corpo(request, MAX_CORPO) or b"{}")
+        except ValueError:
+            raise Recusa(400, "JSON inválido") from None
+        if not isinstance(d, dict):
+            raise Recusa(400, "JSON inválido")
+        return d
+
+    def _sessao(request, estado="ativa"):
+        s = contas.sessao(request.cookies.get(COOKIE))
+        if not s:
+            raise Recusa(401, "entre na sua conta", motivo="sem-sessao")
+        # a aba diz de quem ela é: se outra pessoa entrou neste navegador, a velha não lê nem grava na conta nova
+        de_quem = request.headers.get("x-zay-conta")
+        if de_quem and de_quem != _etiqueta(s["pessoa_id"]):
+            raise Recusa(409, "outra conta entrou neste navegador", motivo="outra-conta")
+        if estado and s["estado"] != estado:
+            raise Recusa(403, "termine o cadastro", motivo="sem-cadastro")
+        return s
+
+    def _recente(request, estado="ativa"):
+        s = _sessao(request, estado)
+        if not s["recente"]:
+            raise Recusa(403, "por segurança, saia e entre de novo antes disto", motivo="entre-de-novo")
+        return s
+
+    def _dona(request):
+        return pessoas.de(_sessao(request)["pessoa_id"])
+
+    # -------------------------------------------------------------- cookies ---
+
+    def _por_cookie(r, nome, valor, segundos, samesite="lax"):
+        r.set_cookie(nome, valor, max_age=segundos, path="/", secure=True, httponly=True, samesite=samesite)
+
+    def _tirar_cookie(r, nome):
+        r.delete_cookie(nome, path="/", secure=True, httponly=True)
+
+    def _onde(request):
+        ua = request.headers.get("user-agent") or ""
+        aparelho = next((n for t, n in (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Windows", "Windows"),
+                                        ("Macintosh", "Mac"), ("Linux", "Linux")) if t in ua), "aparelho desconhecido")
+        return f"{'aplicativo' if 'ZayHealthApp/' in ua else 'site'} · {aparelho}"
+
+    def _entrar(request, r, pessoa_id):
+        """Sessão nova a cada login (a antiga deste navegador cai): não há o que fixar."""
+        antiga = contas.sessao(request.cookies.get(COOKIE))
+        if antiga:
+            contas.fechar_sessao(antiga["pessoa_id"], antiga["id"])
+        _por_cookie(r, COOKIE, contas.abrir_sessao(pessoa_id, _onde(request)), 180 * 86400)
+        return r
+
+    # ---------------------------------------------------------------- entrar ---
+
+    @app.get("/api/sessao")
+    def sessao(request: Request):
+        s = contas.sessao(request.cookies.get(COOKIE))
+        return {"versao": VERSAO, "termo": TERMO,
+                "logins": {"google": "google" in logins, "apple": "apple" in logins, "email": config.email()},
+                "pessoa": s and {"etiqueta": _etiqueta(s["pessoa_id"]), "nome": s["nome"], "email": s["email"], "estado": s["estado"]}}
+
+    @app.get("/entrar/{provedor}")
+    def comecar(request: Request, provedor: str, porta: int = 0, desafio: str = "", estado: str = "", vincular: int = 0):
+        p = logins.get(provedor)
+        if not p:
+            return _volta_com("indisponivel")
+        ritmo.contar(("login", _ip(request)), 30, 600)
+        dados = {"provedor": provedor}
+        if porta:                                        # o aplicativo do PC abriu este navegador (RFC 8252)
+            if not (1024 <= porta <= 65535 and _RE_DESAFIO.match(desafio) and _RE_ESTADO.match(estado)):
+                return _volta_com("falhou")
+            dados["app"] = {"porta": porta, "desafio": desafio, "estado": estado}
+        elif vincular:
+            if request.headers.get("sec-fetch-site", "same-origin") != "same-origin":
+                return _volta_com("falhou")              # um link de outro site não começa a ligar conta
+            dados["vincular"] = _recente(request)["pessoa_id"]
+        dados["nonce"], dados["verificador"] = p.comecar()
+        fid, navegador = contas.abrir_fluxo("oidc", dados)
+        r = RedirectResponse(p.url(fid, dados["nonce"], dados["verificador"]), 303)
+        # a volta da Apple é um POST vindo de outro site: cookie Lax não viria junto
+        _por_cookie(r, COOKIE_FLUXO, navegador, 600, "none" if provedor == "apple" else "lax")
+        return r
+
+    def _volta_com(motivo, tela="entrar"):
+        r = RedirectResponse(f"/#/{tela}?aviso={motivo}", 303)
+        _tirar_cookie(r, COOKIE_FLUXO)
+        return r
+
+    def _para_o_app(do_app, **q):
+        r = RedirectResponse(f"http://127.0.0.1:{do_app['porta']}/volta?{urlencode(dict(q, estado=do_app['estado']))}", 303)
+        _tirar_cookie(r, COOKIE_FLUXO)
+        return r
+
+    def _terminar(request, provedor, codigo, state, erro):
+        p = logins.get(provedor)
+        dados = contas.usar_fluxo("oidc", state, request.cookies.get(COOKIE_FLUXO))
+        if not p or not dados or dados["provedor"] != provedor:
+            return _volta_com("expirou")
+        do_app = dados.get("app")
+
+        def falhar(motivo):
+            return _para_o_app(do_app, erro=motivo) if do_app else _volta_com(motivo)
+        if erro or not codigo:
+            return falhar("cancelado")
+        try:
+            quem = p.concluir(codigo, dados["nonce"], dados["verificador"])
+        except ErroLogin as e:
+            print(f"login recusado: {e}", flush=True)
+            return falhar("falhou")
+        alvo = dados.get("vincular")
+        if alvo:                                         # a sessão que pediu ainda é a deste navegador?
+            s = contas.sessao(request.cookies.get(COOKIE))
+            if not s or s["pessoa_id"] != alvo:
+                return _volta_com("expirou")
+        pid, motivo = contas.entrar_por_provedor(provedor, quem["sub"], quem["email"], quem["dono"], config.pode_criar, alvo)
+        if not pid:
+            return falhar(motivo)
+        if do_app:
+            return _para_o_app(do_app, codigo=contas.abrir_codigo_app(pid, do_app["desafio"]))
+        r = RedirectResponse("/#/conta" if alvo else "/", 303)
+        if not alvo:
+            _entrar(request, r, pid)
+        _tirar_cookie(r, COOKIE_FLUXO)
+        return r
+
+    @app.get("/entrar/google/volta")
+    def volta_google(request: Request, code: str = "", state: str = "", error: str = ""):
+        return _terminar(request, "google", code, state, error)
+
+    @app.post("/entrar/apple/volta")
+    async def volta_apple(request: Request):
+        f = {k: v[0] for k, v in parse_qs((await _corpo(request, 64 * 1024)).decode("utf-8", "replace")).items()}
+        return await run_in_threadpool(_terminar, request, "apple", f.get("code", ""), f.get("state", ""), f.get("error", ""))
+
+    @app.post("/api/entrar/email")
+    async def pedir_codigo(request: Request):
+        d = await _json(request)
+        if not config.email():
+            raise Recusa(404, "entrar por e-mail não está ligado")
+        try:
+            email = normalizar_email(d.get("email"))
+        except ValueError as e:
+            raise Recusa(400, str(e)) from None
+        ritmo.contar(("codigo-ip", _ip(request)), 15, 3600)
+        # por par: senão bastaria pedir códigos com o e-mail de alguém para ela não conseguir entrar
+        ritmo.contar(("codigo", email, _ip(request)), 4, 900)
+        ritmo.contar(("codigo", email), 40, 3600)
+
+        def abrir():
+            codigo, navegador = contas.abrir_codigo_email(email)
+            # quem não pode criar conta recebe a MESMA resposta na tela, e nenhum e-mail
+            if contas.id_do_email(email) or config.pode_criar(email):
+                threading.Thread(target=enviar, args=(email, codigo), daemon=True).start()
+            return navegador
+
+        def enviar(para, codigo):                        # fora do pedido: o tempo não conta se a conta existe
+            try:
+                mandar(config, para, codigo)
+            except correio.ErroCorreio as e:
+                print(f"e-mail não saiu: {e}", flush=True)
+        r = JSONResponse({"ok": True})
+        _por_cookie(r, COOKIE_FLUXO, await run_in_threadpool(abrir), 600)
+        return r
+
+    @app.post("/api/entrar/codigo")
+    async def conferir_codigo(request: Request):
+        d = await _json(request)
+        ritmo.contar(("confere", _ip(request)), 40, 3600)
+
+        def conferir():
+            email = contas.conferir_codigo_email(request.cookies.get(COOKIE_FLUXO), d.get("codigo"))
+            if not email:
+                print("código de entrada recusado", flush=True)
+                raise Recusa(400, "código errado ou vencido")
+            pid, _ = contas.entrar_por_email(email, config.pode_criar)
+            if not pid:
+                raise Recusa(403, "este e-mail não tem convite")
+            r = _entrar(request, JSONResponse({"ok": True}), pid)
+            _tirar_cookie(r, COOKIE_FLUXO)
+            return r
+        return await run_in_threadpool(conferir)
+
+    @app.post("/api/entrar/app")
+    async def trocar_codigo_app(request: Request):
+        d = await _json(request)
+        ritmo.contar(("app", _ip(request)), 40, 3600)
+
+        def trocar():
+            v = d.get("verificador")
+            pid = contas.usar_codigo_app(d.get("codigo"), desafio_de(v)) if isinstance(v, str) and 43 <= len(v) <= 128 else None
+            if not pid:
+                raise Recusa(400, "o login expirou; tente de novo")
+            return _entrar(request, JSONResponse({"ok": True}), pid)
+        return await run_in_threadpool(trocar)
+
+    @app.post("/api/sair")
+    def sair(request: Request):
+        s = contas.sessao(request.cookies.get(COOKIE))
+        if s:
+            contas.fechar_sessao(s["pessoa_id"], s["id"])
+        r = JSONResponse({"ok": True}, headers={"Clear-Site-Data": '"cache", "storage"'})
+        _tirar_cookie(r, COOKIE)
+        return r
+
+    # ------------------------------------------------------------- cadastro ---
+
+    @app.post("/api/cadastro")
+    async def cadastro(request: Request):
+        d = await _json(request)
+
+        def gravar():
+            s = _sessao(request, "nova")
+            nome = re.sub(r"[\x00-\x1f\x7f]", "", str(d.get("nome") or "")).strip()
+            if not 1 <= len(nome) <= 60:
+                raise Recusa(400, "preencha o seu nome, em até 60 letras")
+            if d.get("aceite") != TERMO:
+                raise Recusa(400, "sem o seu consentimento não dá para guardar dado de saúde")
+            try:                                         # o mesmo validador da Idade biológica (18 anos ou mais)
+                perfil = diario.validar_perfil({k: d.get(k) for k in ("nascimento", "sexo", "alturaCm")})
+            except ValueError as e:
+                raise Recusa(400, str(e)) from None
+            diario.agir(pessoas.de(s["pessoa_id"]), "perfil", perfil)
+            contas.ativar(s["pessoa_id"], nome, TERMO)
+            return {"ok": True}
+        return await run_in_threadpool(gravar)
+
+    # ---------------------------------------------------------------- conta ---
+
+    @app.get("/api/conta")
+    def conta(request: Request):
+        s = _sessao(request)
+        pid = s["pessoa_id"]
+        return {"pessoa": {k: v for k, v in contas.pessoa(pid).items() if k != "id"}, "recente": s["recente"],
+                "logins": contas.identidades(pid), "aparelhos": contas.aparelhos(pid), "acessos": contas.acessos(pid),
+                "sessoes": [dict(x, esta=x["id"] == s["id"]) for x in contas.sessoes(pid)]}
+
+    @app.post("/api/sessoes/encerrar")
+    async def encerrar_sessao(request: Request):
+        d = await _json(request)
+
+        def fechar():
+            s = _sessao(request, None)
+            if d.get("todas"):
+                contas.fechar_as_outras(s["pessoa_id"], s["id"])
+            else:
+                contas.fechar_sessao(s["pessoa_id"], str(d.get("id") or ""))
+            return {"ok": True}
+        return await run_in_threadpool(fechar)
+
+    @app.post("/api/aparelhos/criar")
+    async def criar_aparelho(request: Request):
+        d = await _json(request)
+
+        def fazer():
+            s = _sessao(request)
+            if len(contas.aparelhos(s["pessoa_id"])) >= 10:
+                raise Recusa(409, "dez aparelhos é o limite: desvincule um antes")
+            nome = re.sub(r"[\x00-\x1f\x7f]", "", str(d.get("nome") or "")).strip()[:40] or "iPhone"
+            token, url = contas.criar_aparelho(s["pessoa_id"], nome), f"{config.endereco}/hae"
+            return {"url": url, "token": token, "automacoes": [
+                {"titulo": t, "descricao": desc, "recomendada": rec, "link": vinculo.link_automacao(url, token, t, par)}
+                for t, desc, rec, par in vinculo.AUTOMACOES]}
+        return await run_in_threadpool(fazer)
+
+    @app.post("/api/aparelhos/revogar")
+    async def revogar(request: Request):
+        d = await _json(request)
+        await run_in_threadpool(lambda: contas.revogar_aparelho(_sessao(request)["pessoa_id"], str(d.get("id") or "")))
+        return {"ok": True}
+
+    @app.get("/api/conta/exportar")
+    def exportar(request: Request):
+        """Portabilidade: tudo o que temos da pessoa, legível, só para ela. Vai saindo enquanto é montado: os
+        envios originais podem somar gigabytes."""
+        s = _recente(request)
+        p, pid = pessoas.de(s["pessoa_id"]), s["pessoa_id"]
+        textos = {"saude.json": gzip.decompress(p.retrato()), "diario.json": diario.ler(p), "marcas.json": marcas.ler(p),
+                  "preferencias.json": diario.ler_ajuste(p, "preferencias", {}),
+                  "conta.json": {"conta": contas.pessoa(pid), "logins": contas.identidades(pid), "aparelhos": contas.aparelhos(pid),
+                                 "sessoes": contas.sessoes(pid), "acessos": contas.acessos(pid, 100000)}}
+        contas.anotar("dados exportados", pid)
+        return StreamingResponse(_zip_aos_poucos(textos, p), media_type="application/zip",
+                        headers={"Content-Disposition": f'attachment; filename="zay-health-{date.today():%Y-%m-%d}.zip"'})
+
+    @app.post("/api/conta/apagar")
+    async def apagar(request: Request):
+        d = await _json(request)
+
+        def fazer():
+            s = _recente(request, None)                  # quem não aceitou o termo também pode sair de vez
+            if str(d.get("email") or "").strip().lower() != s["email"]:
+                raise Recusa(400, "digite o seu e-mail para confirmar")
+            contas.apagar(s["pessoa_id"])
+            pessoas.esquecer(s["pessoa_id"])
+            r = JSONResponse({"ok": True})
+            _tirar_cookie(r, COOKIE)
+            return r
+        return await run_in_threadpool(fazer)
+
+    # ---------------------------------------------------------------- dados ---
+
+    @app.get("/api/vivo")
+    def vivo():
+        return {"vivo": True}
+
+    @app.get("/api/retrato")
+    def retrato(request: Request):
+        return Response(_dona(request).retrato(), media_type="application/json", headers={"Content-Encoding": "gzip"})
+
+    @app.get("/api/marca")
+    def marca(request: Request):
+        return _dona(request).marca()
+
+    @app.get("/api/resumo")
+    def resumo(request: Request):
+        return _dona(request).resumo()
+
+    @app.get("/api/diario")
+    def ler_diario(request: Request):
+        return diario.ler(_dona(request))
+
+    @app.get("/api/marcas")
+    def ler_marcas(request: Request):
+        return marcas.ler(_dona(request))
+
+    @app.get("/api/preferencias")
+    def ler_preferencias(request: Request):
+        return diario.ler_ajuste(_dona(request), "preferencias", {})
+
+    def _gravacao(fazer):
+        async def rota(request: Request):
+            d = await _json(request)
+            try:
+                return await run_in_threadpool(lambda: fazer(_dona(request), d))
+            except ValueError as e:
+                raise Recusa(400, str(e)) from None
+        return rota
+
+    def _preferencias(p, d):
+        if len(d) > 40 or any(len(k) > 40 or not isinstance(v, (str, int, float, bool, type(None))) or len(str(v)) > 200 for k, v in d.items()):
+            raise ValueError("preferência inválida")
+        diario.gravar_ajuste(p, "preferencias", d)
+        return d
+    app.post("/api/diario")(_gravacao(lambda p, d: diario.agir(p, d.get("acao"), d.get("dados"))))
+    app.post("/api/marcas")(_gravacao(marcas.gravar))
+    app.post("/api/preferencias")(_gravacao(_preferencias))
+
+    @app.post("/api/importar")
+    async def importar(request: Request):
+        """O export.zip do app Saúde. Vai do corpo direto para o disco, já cifrado."""
+        p = await run_in_threadpool(_dona, request)
+        ritmo.contar(("importar", p.id), 10, 3600)
+        fluxo, total = request.stream().__aiter__(), 0
+
+        async def proximo():
+            try:
+                return await fluxo.__anext__()
+            except StopAsyncIteration:
+                return None
+
+        def pedacos():
+            nonlocal total
+            while (b := anyio.from_thread.run(proximo)) is not None:
+                total += len(b)
+                if total > MAX_EXPORT:
+                    raise Recusa(413, "export grande demais")
+                yield b
+        try:
+            rid = await run_in_threadpool(lambda: p.guardar_export(pedacos()))
+        except ValueError as e:
+            raise Recusa(400, str(e)) from None
+        if rid is None:
+            return {"ok": True, "duplicado": True}
+        pessoas.fila.put((p.id, rid))
+        return {"ok": True, "recebimento": rid}
+
+    # --------------------------------------------------------------- iPhone ---
+
+    @app.get("/hae")
+    def hae_teste():
+        return {"ok": True, "msg": "receptor no ar; as automações mandam por POST com o token"}
+
+    @app.post("/hae")
+    async def hae(request: Request):
+        ip = _ip(request)
+        pid = await run_in_threadpool(contas.dono_do_token, request.headers.get("x-zay-token"))
+        if not pid:
+            ritmo.contar(("token", ip), 20, 600)
+            raise Recusa(401, "token ausente, errado ou desvinculado")
+        corpo = await _corpo(request, MAX_ENVIO)
+        if (request.headers.get("content-encoding") or "").lower() == "gzip":
+            try:
+                corpo = await run_in_threadpool(abrir_gzip, corpo, MAX_ENVIO)
+            except OverflowError:
+                raise Recusa(413, "envio grande demais") from None
+            except Exception:  # noqa: BLE001 — zlib.error, ValueError
+                raise Recusa(400, "gzip inválido") from None
+        cab = {k: request.headers[k][:200] for k in _CABECALHOS_UTEIS if k in request.headers}
+        codigo, r, rid = await run_in_threadpool(lambda: pessoas.de(pid).receber(corpo, cab))
+        if rid:
+            pessoas.fila.put((pid, rid))
+        return JSONResponse(r, codigo)
+
+    # ----------------------------------------------------------------- site ---
+
+    @app.get("/assets/{nome}")
+    def asset(nome: str):
+        arq = config.site / "assets" / nome
+        if not _RE_ASSET.match(nome) or not arq.is_file():
+            raise Recusa(404, "não encontrado")
+        return FileResponse(arq, headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+    @app.get("/")
+    def pagina():
+        arq = config.site / "index.html"
+        return FileResponse(arq) if arq.is_file() else HTMLResponse("falta o site: npm run build em web/", 503)
+
+    return app
+

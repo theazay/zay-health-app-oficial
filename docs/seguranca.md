@@ -1,0 +1,89 @@
+# Segurança
+
+Dado de saúde é dado pessoal sensível (LGPD, art. 5º, II). Este documento diz o que o sistema protege, como, e o que
+ele **não** protege.
+
+## O que acontece se...
+
+| Situação | Resultado |
+|---|---|
+| Alguém leva um backup | Não lê nada: os dados estão cifrados e a chave não vai junto |
+| Alguém leva o disco do container | O mesmo. A chave-mestra mora no Proxmox, fora do disco do container |
+| Alguém leva **o mini PC inteiro** | **Lê tudo**, se o disco do Proxmox não for criptografado: a chave está lá |
+| Invasor com root no servidor ligado | **Lê tudo**: o servidor precisa abrir os dados para mostrar |
+| Falha que deixa ler arquivos de outra conta | Vêm cifrados com a chave daquela conta |
+| Alguém de fora da rede Tailscale | Não alcança o servidor: nenhuma porta aberta na internet |
+| Outro aparelho na rede de casa | Não alcança: o programa só escuta dentro do próprio container |
+| Roubam o token do iPhone | Não lê nada, mas pode enviar medida falsa e gastar o espaço daquela conta. Desvincula-se em Conta |
+| Uma pessoa envia um arquivo feito para travar o servidor | Há teto de memória, de disco e de tentativas; o envio é recusado ou marcado com erro |
+| O banco de uma pessoa se estraga | Só a conta dela para. Os envios originais continuam lá para refazê-lo |
+| Duas pessoas usam o mesmo navegador | A aba de quem saiu não lê nem grava na conta de quem entrou |
+| Roubam o celular com a sessão aberta | Entra. Encerra-se em Conta, de outro aparelho |
+| Roubam o e-mail da pessoa | Entra: o e-mail é a identidade dela. Use duas etapas no e-mail |
+| Quem administra o servidor | **Consegue ler**, tecnicamente. É a consequência de a chave ficar no servidor |
+
+O último ponto merece ser dito a quem você convidar. A alternativa, cifrar no aparelho de cada pessoa, impediria o
+servidor de calcular treinos, idade biológica e tendências, e uma senha perdida seria dado perdido.
+
+## Chaves
+
+```
+chave-mestra (chaves.json: só o root lê; o systemd entrega ao serviço)
+ ├─ banco de contas
+ └─ chave de cada pessoa (no banco só existe embrulhada, AES-256-GCM)
+     ├─ bancos dela      SQLCipher (AES-256 + HMAC por página)
+     └─ arquivos dela    AES-256-GCM em blocos, com ordem e fim conferidos
+```
+
+Trocar a mestra leva segundos, porque só reembrulha as chaves das pessoas. A antiga continua no arquivo enquanto houver
+backup que dependa dela. Se a suspeita for vazamento da mestra, trocar **não basta** para os backups antigos: apague-os.
+
+## Entrar
+
+- Sem senha própria: não há senha para vazar. Google (e Apple, quando ligada) por OpenID Connect com PKCE, `state` e
+  `nonce`; ou código de seis dígitos, válido por 10 minutos, com 5 erros no máximo.
+- Uma conta só é ligada a outra pelo e-mail quando o provedor é a autoridade daquele e-mail. Ligar um login novo
+  exige ter entrado há menos de 10 minutos, assim como exportar ou apagar a conta.
+- Sessão em cookie `__Host-`, `HttpOnly`, `Secure`. Cai com 30 dias parada e, em qualquer caso, com 180. No banco só
+  existe o resumo dela.
+- O aplicativo do PC abre o navegador do sistema para entrar (RFC 8252): nunca vê a senha do Google.
+- Pedido que altera algo precisa vir do próprio site (`Origin` e um cabeçalho próprio). O site só executa o próprio
+  código (CSP) e não abre dentro de outra página.
+
+## Direitos da pessoa (LGPD)
+
+| Direito | Onde |
+|---|---|
+| Consentir | Cadastro, com a versão do termo e a data registradas |
+| Ver e levar os dados | Conta > Seus dados > exportar. Vai tudo: resumo, diário, marcas, preferências, conta e cada envio original |
+| Corrigir | Nascimento, sexo e altura no Perfil; o diário, na própria tela. **Nome e e-mail ainda não têm tela** |
+| Apagar | Conta > apagar (ou "Não concordo", no cadastro). Some do servidor na hora; ver abaixo os backups |
+
+**Backups depois de uma exclusão.** O dado cifrado continua nas cópias até elas vencerem, e cada lugar tem o seu prazo:
+
+- no servidor: as 3 últimas cópias, ou seja, 3 dias se o backup diário estiver funcionando;
+- no backup do Proxmox (PBS): o prazo de retenção configurado lá;
+- nas cópias feitas com `guardar.ps1`: até quem guarda apagar;
+- na pasta `antes-da-restauracao-*`: 30 dias.
+
+Restaurar um backup não traz de volta quem apagou a conta depois dele, desde que o banco de contas atual ainda abra. Para
+isso o servidor guarda o id sorteado da conta apagada, sem nome nem e-mail.
+
+## Limites conhecidos
+
+- O contador de tentativas fica na memória: reiniciar o serviço o zera. Ele conta por IP, e por isso depende de o
+  `tailscale serve` informar o IP verdadeiro de quem chega: confira na instalação (docs/servidor.md).
+- Quem administra não tem uma tela com os acessos de todos. Cada pessoa vê os seus em Conta.
+- Não há aviso por e-mail quando alguém entra. O histórico em Conta mostra.
+- O aplicativo do PC não é assinado: o Windows avisa na primeira vez. Confira o `.sha256` que acompanha o instalador.
+- As dependências têm versão e hash travados, mas atualizá-las é manual. Revise de tempos em tempos.
+- Não houve teste de invasão por terceiros. **Antes de abrir na internet**, ou de aceitar gente que você não conhece,
+  isso e uma revisão jurídica do termo são necessários.
+
+## Se suspeitar de invasão
+
+1. `tailscale serve reset` dentro do container tira o site do ar sem perder nada.
+2. O histórico em Conta mostra as entradas de cada pessoa. `zay-health registros 500` mostra só erros e códigos recusados,
+   sem dizer de quem: os registros não levam dado pessoal.
+3. Troque a chave-mestra, a chave secreta do Google e a senha de app do e-mail.
+4. Avise as pessoas. Se houver risco a elas, a LGPD (art. 48) pede comunicação também à ANPD.
