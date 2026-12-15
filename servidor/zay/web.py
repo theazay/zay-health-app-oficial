@@ -47,6 +47,9 @@ CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline';
        " connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 
 
+_RE_TAILSCALE = re.compile(r"https://([a-z0-9-]+\.)?tailscale\.com/[A-Za-z0-9_./?=&%-]{1,300}")
+
+
 class Recusa(Exception):
     def __init__(self, codigo, erro, **mais):
         self.codigo, self.corpo = codigo, {"erro": erro, **mais}
@@ -109,7 +112,7 @@ class Ritmo:
             fila.append(t)
 
 
-def criar(config, http=None, mandar=correio.mandar_codigo):
+def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correio.mandar_convite):
     app = FastAPI(title="Zay Health", docs_url=None, redoc_url=None, openapi_url=None)
     contas = Contas(config.dados / "contas.db", Chaveiro.ler(config.chaves))
     pessoas = Pessoas(config.dados / "pessoas", contas, int(config.limite_gb * 1024 * MB))
@@ -588,8 +591,23 @@ def criar(config, http=None, mandar=correio.mandar_codigo):
         email = _email(d)
         if contas.id_do_email(email):
             raise Recusa(409, "essa pessoa já tem conta")
-        contas.convidar(email, d.get("vale") is not False)
-        return {"ok": True}
+        if d.get("vale") is False:
+            contas.convidar(email, False)
+            return {"ok": True}
+        # o link dá acesso à máquina na rede: vai no e-mail e não fica guardado aqui
+        link = str(d.get("tailscale") or "").strip()
+        if link and not _RE_TAILSCALE.fullmatch(link):
+            raise Recusa(400, "esse não parece um link de compartilhamento da Tailscale")
+        ritmo.contar("convites", 30, 3600)               # quem roubar a chave da central não vira fonte de spam
+        contas.convidar(email)
+        if not config.email():
+            return {"ok": True, "email": "desligado"}
+        try:
+            mandar_convite(config, email, contas.quem_administra(), link)
+        except correio.ErroCorreio as e:                 # o convite vale mesmo assim: a tela oferece mandar de novo
+            print(f"convite não saiu: {e}", flush=True)
+            return {"ok": True, "email": "falhou"}
+        return {"ok": True, "email": "enviado"}
 
     def _suspender(d):
         contas.suspender(_outra(d), d.get("sim") is not False)

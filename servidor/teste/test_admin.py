@@ -2,6 +2,7 @@
 import threading
 import time
 from dataclasses import replace
+from email import message_from_bytes, policy
 
 import pytest
 from conftest import CAB
@@ -9,6 +10,9 @@ from conftest import CAB
 import zay.__main__ as mod
 from zay.cofre import Chaveiro, abrir_banco
 from zay.contas import Contas
+from zay.cartas import BAIXAR, BANNER, convite
+from zay.config import Config
+from zay.correio import ErroCorreio, mandar_codigo, mandar_convite
 from zay.web import criar
 
 DONO, BIA = "ana@exemplo.com", "bia@exemplo.com"
@@ -316,3 +320,80 @@ def test_chave_da_central_trocada_retirada_ou_ausente(fechado):
     assert ana.get("/api/central").status_code == 401                                             # nem a sessão de quem administra
     codigos = [fora.post("/api/central/backup", json={}, headers=nova).status_code for _ in range(25)]
     assert codigos[0] == 401 and codigos[-1] == 429
+
+
+# ------------------------------------------------------ e-mail do convite ---
+
+LINK = "https://login.tailscale.com/admin/invite/abc-DEF_123"
+
+
+def test_convidar_manda_o_email_com_o_link(fechado):
+    ana = fechado.por_email(DONO)
+    assert post(ana, "/api/admin/convidar", email=" Caio@Exemplo.com ", tailscale=LINK).json() == {"ok": True, "email": "enviado"}
+    assert fechado.convites == [("caio@exemplo.com", "Ana", LINK)]
+    assert LINK not in ana.get("/api/admin").text                                                 # é acesso à rede: não fica guardado
+    assert LINK.encode() not in b"".join(a.read_bytes() for a in fechado.pasta.rglob("*") if a.is_file())
+    post(ana, "/api/admin/convidar", email="caio@exemplo.com", vale=False)
+    assert post(ana, "/api/admin/convidar", email=DONO).status_code == 409
+    assert len(fechado.convites) == 1                                                             # cancelar e recusar não mandam nada
+
+
+def test_link_de_outro_lugar_nao_entra_no_email(fechado):
+    ana = fechado.por_email(DONO)
+    for ruim in ("https://evil.com/x", "http://login.tailscale.com/x", "https://tailscale.com.evil.com/x", "https://eviltailscale.com/x",
+                 "https://login.tailscale.com@evil.com/x", 'https://login.tailscale.com/"><script>', "javascript:alert(1)"):
+        assert post(ana, "/api/admin/convidar", email="caio@exemplo.com", tailscale=ruim).status_code == 400, ruim
+    assert fechado.convites == [] and not fechado.contas.pode_criar("caio@exemplo.com")
+
+
+def test_convite_vale_mesmo_se_o_email_nao_sair(outro_mundo):
+    def falha(*_):
+        raise ErroCorreio("SMTPAuthenticationError")
+    m = outro_mundo(cadastro="convidados", convidados=frozenset({DONO}), dono=DONO)
+    ana = m.por_email(DONO)
+    for muda, manda, diz in (({}, falha, "falhou"), ({"smtp_host": ""}, falha, "desligado")):
+        m.app = criar(replace(m.config, **muda), mandar_convite=manda)
+        n = m.navegador()
+        n.cookies.update(ana.cookies)
+        assert post(n, "/api/admin/convidar", email="caio@exemplo.com").json()["email"] == diz
+    assert m.contas.pode_criar("caio@exemplo.com")
+
+
+def test_ha_um_teto_de_convites(fechado):
+    ana = fechado.por_email(DONO)
+    codigos = [post(ana, "/api/admin/convidar", email=f"p{i}@exemplo.com").status_code for i in range(31)]
+    assert codigos == [200] * 30 + [429]
+
+
+def test_o_email_diz_tudo_e_nao_aceita_codigo_no_nome():
+    assunto, texto, html = convite("https://zay-health.rede.ts.net", "caio@exemplo.com", '<img src=x onerror="a">', LINK)
+    for trecho in ("https://tailscale.com/download", LINK, "zay-health.rede.ts.net", BAIXAR, "caio@exemplo.com"):
+        assert trecho in texto and trecho in html
+    assert "<img src=x" not in html and html.count("<img") == 1 and "\n" not in assunto
+    _, sem_link, _ = convite("https://zay-health.rede.ts.net", "caio@exemplo.com", "Ana")
+    assert "Ana vai mandar a você um link" in sem_link
+
+
+def test_o_email_sai_inteiro_pelo_correio(monkeypatch):
+    """Do jeito que o programa de e-mail recebe: as duas versões, com acento."""
+    saiu = []
+
+    class Smtp:
+        def __init__(self, *_, **__): pass
+        def __enter__(self): return self
+        def __exit__(self, *_): pass
+        def send_message(self, m): saiu.append(message_from_bytes(m.as_bytes(), policy=policy.default))
+    monkeypatch.setattr("zay.correio.smtplib.SMTP_SSL", Smtp)
+    c = Config(endereco="https://zay-health.rede.ts.net", dados=None, chaves=None, site=None, smtp_host="smtp", smtp_de="zay@exemplo.com")
+    mandar_convite(c, "caio@exemplo.com", "Ana", LINK)
+    mandar_codigo(c, "caio@exemplo.com", "482913")
+    convidou, codigo = saiu
+    assert (convidou["To"], convidou["Subject"], convidou["From"]) == ("caio@exemplo.com", "Convite para o Zay Health", "zay@exemplo.com")
+    assert codigo["Subject"] == "482913 é o seu código do Zay Health"
+    for m, trechos in ((convidou, ("Ana convidou você", LINK, "Endereço")), (codigo, ("482913", "10 minutos"))):
+        for tipo in ("plain", "html"):
+            corpo = m.get_body((tipo,)).get_content()
+            assert all(t in corpo for t in trechos)
+        banner, = [p for p in m.walk() if p.get_content_type() == "image/png"]          # vai dentro: não há de onde buscar
+        assert banner["Content-ID"] == "<banner>" and 'src="cid:banner"' in m.get_body(("html",)).get_content()
+        assert banner.get_content() == BANNER.read_bytes()

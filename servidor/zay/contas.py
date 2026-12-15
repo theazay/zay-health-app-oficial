@@ -173,6 +173,11 @@ class Contas:
             return [dict(r, dono=bool(r["dono"]), bloqueada=bool(r["bloqueada"])) for r in con.execute(
                 "SELECT nome, email, estado, dono, bloqueada, criada_em FROM pessoas ORDER BY criada_em, rowid")]
 
+    def quem_administra(self):
+        with self._con() as con:
+            r = con.execute("SELECT nome FROM pessoas WHERE dono = 1").fetchone()
+            return r["nome"] if r else ""
+
     def outra_pessoa(self, email):
         """O id de quem NÃO administra. Suspender e apagar por fora nunca alcançam quem administra."""
         with self._con() as con:

@@ -57,9 +57,10 @@ class Mundo:
             endereco=BASE, dados=pasta / "dados", chaves=pasta / "chaves.json", site=pasta / "site", google_id="g-id",
             apple_id="a-id", apple_time="T", apple_chave_id="K", smtp_host="smtp", smtp_de="zay@exemplo.com",
             segredos={"google": "g-segredo", "apple": P8}), **mais})
-        self.idp, self.correio = ProvedorFalso(), {}
+        self.idp, self.correio, self.convites = ProvedorFalso(), {}, []
         self.app = criar(self.config, httpx.Client(transport=httpx.MockTransport(self.idp)),
-                         lambda _, para, codigo: self.correio.__setitem__(para, codigo))
+                         lambda _, para, codigo: self.correio.__setitem__(para, codigo),
+                         lambda _, *convite: self.convites.append(convite))
         self.contas, self.pessoas = self.app.state.contas, self.app.state.pessoas
 
     def navegador(self):

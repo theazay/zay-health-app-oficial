@@ -1,9 +1,17 @@
 // Versão do Zay Health e o HISTÓRICO (quem mostra é Sistema · Sobre).
 // Regra da família: funcionalidade nova visível = bump aqui + entrada no TOPO do histórico.
 // A versão do servidor (servidor/zay/__init__.py) anda junto: servidor/teste/test_app.py confere.
-export const ZAY_HEALTH_VERSAO = '0.4.0'
+export const ZAY_HEALTH_VERSAO = '0.5.0'
 
 export const HISTORICO = [
+  {
+    versao: '0.5.0', data: '15/12/2026', titulo: 'O convite chega por e-mail',
+    itens: [
+      'Ao convidar alguém, a pessoa recebe um e-mail com os passos: entrar na rede da Tailscale, o endereço, o aplicativo para baixar e com qual e-mail entrar.',
+      'Dá para colar o link de acesso da Tailscale, que vai junto, e mandar o convite de novo.',
+      'Os e-mails do convite e do código ganharam a marca Zay.',
+    ],
+  },
   {
     versao: '0.4.0', data: '15/12/2026', titulo: 'IA com a sua chave',
     itens: [

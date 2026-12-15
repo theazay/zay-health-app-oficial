@@ -110,10 +110,12 @@ compara os dois, mantenha também as automações do app local: uma não atrapal
 
 ## 7. Convidar alguém
 
-1. Na Tailscale, em **Machines**, menu da `zay-health`, **Share**. Compartilhe **só esta máquina**, não convide a
-   pessoa para a sua rede: assim ela não enxerga o Proxmox nem os seus computadores.
-2. No app, em **Sistema > Administração**, convide o e-mail dela. Suspender e apagar contas também é lá.
-3. Mande o endereço completo e, se ela usa Windows, o instalador do aplicativo.
+1. Na Tailscale, em **Machines**, menu da `zay-health`, **Share**, **Copy invite link**. Compartilhe **só esta máquina**,
+   não convide a pessoa para a sua rede: assim ela não enxerga o Proxmox nem os seus computadores.
+2. No app, em **Sistema > Administração**, convide o e-mail dela e cole o link. Suspender e apagar contas também é lá.
+
+Ela recebe um e-mail com tudo: a Tailscale, o link de acesso, o endereço, o aplicativo do Windows e com qual e-mail entrar.
+O link vale 30 dias sem uso e não fica guardado no servidor: para mandar de novo, gere outro.
 
 Quem recebe precisa ter conta na Tailscale e ver o endereço completo (`...ts.net`). A documentação deles não diz se o
 HTTPS funciona por compartilhamento: teste com uma pessoa antes de convidar as outras.

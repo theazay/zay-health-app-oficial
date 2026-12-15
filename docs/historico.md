@@ -6,6 +6,12 @@ versão de um computador só tem a etiqueta `local-v1.5.0`.
 
 ## Versão com contas
 
+### 0.5.0 · 15/12/2026 · O convite chega por e-mail
+
+- Ao convidar alguém, a pessoa recebe um e-mail com os passos: entrar na rede da Tailscale, o endereço, o aplicativo para baixar e com qual e-mail entrar.
+- Dá para colar o link de acesso da Tailscale, que vai junto, e mandar o convite de novo.
+- Os e-mails do convite e do código ganharam a marca Zay.
+
 ### 0.4.0 · 15/12/2026 · IA com a sua chave
 
 - Sistema > IA: escolha a empresa, guarde a sua chave e ligue. Ela explica em texto o alerta do corpo e comenta o dia de alimentação e água.

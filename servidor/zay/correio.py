@@ -1,24 +1,29 @@
-"""O e-mail com o código de entrada. Código em vez de link: link é aberto sozinho por antivírus de e-mail,
-e o código funciona igual no site e no aplicativo do PC."""
+"""O envio dos e-mails. O que eles dizem, e a cara deles, está em cartas.py.
+
+O código de entrada é código, e não link, porque link é aberto sozinho por antivírus de e-mail, e o código funciona
+igual no site e no aplicativo do PC."""
 import smtplib
 import ssl
 from email.message import EmailMessage
+
+from . import cartas
 
 
 class ErroCorreio(Exception):
     pass
 
 
-def mandar_codigo(config, para, codigo):
+def _enviar(config, para, carta):
+    assunto, texto, html = carta
     if config.local:
-        print(f"[desenvolvimento] código para {para}: {codigo}", flush=True)
+        print(f"[desenvolvimento] e-mail para {para}: {assunto}\n{texto}", flush=True)
         return
     m = EmailMessage()
-    m["From"], m["To"], m["Subject"] = config.smtp_de, para, f"{codigo} é o seu código do Zay Health"
+    m["From"], m["To"], m["Subject"] = config.smtp_de, para, assunto
     m["Auto-Submitted"] = "auto-generated"
-    m.set_content(f"Seu código do Zay Health: {codigo}\n\n"
-                  "Vale por 10 minutos e só no aparelho em que você pediu. Ninguém vai pedir este código a você.\n\n"
-                  "Não foi você? Ignore este e-mail: sem o código nada acontece.\n")
+    m.set_content(texto)
+    m.add_alternative(html, subtype="html")
+    m.get_payload()[1].add_related(cartas.BANNER.read_bytes(), "image", "png", cid="<banner>", disposition="inline", filename="zay.png")
     ctx = ssl.create_default_context()
     try:
         if config.smtp_porta == 465:
@@ -33,3 +38,11 @@ def mandar_codigo(config, para, codigo):
             s.send_message(m)
     except (OSError, smtplib.SMTPException) as e:
         raise ErroCorreio(type(e).__name__) from None
+
+
+def mandar_codigo(config, para, codigo):
+    _enviar(config, para, cartas.codigo(codigo))
+
+
+def mandar_convite(config, para, quem, tailscale=""):
+    _enviar(config, para, cartas.convite(config.endereco, para, quem, tailscale))

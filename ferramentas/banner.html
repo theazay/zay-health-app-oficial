@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- O banner dos e-mails. Cada app Zay usa este mesmo arquivo com o seu nome e a sua cor: ferramentas/banner.ps1 -->
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Raj; font-weight: 700; src: url(../web/node_modules/@fontsource/rajdhani/files/rajdhani-latin-700-normal.woff2); }
+  @font-face { font-family: Raj; font-weight: 600; src: url(../web/node_modules/@fontsource/rajdhani/files/rajdhani-latin-600-normal.woff2); }
+  * { margin: 0; box-sizing: border-box; }
+  body { width: 1200px; height: 400px; overflow: hidden; position: relative; background: #070a10; font-family: Raj; }
+  .luz { position: absolute; inset: 0; background: radial-gradient(620px 420px at 86% 34%, color-mix(in srgb, var(--cor) 30%, transparent), transparent 72%); }
+  .grande { position: absolute; right: -70px; top: -190px; width: 800px; }
+  .marca { position: absolute; left: 72px; top: 94px; display: flex; align-items: center; gap: 30px; }
+  .marca svg { width: 150px; }
+  .zay { color: #fff; font-weight: 700; font-size: 128px; line-height: .8; letter-spacing: .06em; }
+  .nome { position: absolute; left: 255px; top: 222px; color: var(--cor); font-weight: 600; font-size: 60px; line-height: 1; letter-spacing: .2em; text-transform: uppercase; }
+  .fio { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: linear-gradient(90deg, var(--cor), color-mix(in srgb, var(--cor) 12%, transparent)); }
+  path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+<div class="luz"></div>
+<svg class="grande" viewBox="0 0 96 96">
+  <defs><linearGradient id="g" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--cor)" stop-opacity=".95"/><stop offset=".75" stop-color="var(--cor)" stop-opacity=".05"/></linearGradient></defs>
+  <g stroke="url(#g)" stroke-width="5"><path d="M18 32H72C80 32 82 38 76 42L24 72C18 76 15 69 20 65L72 35"/></g>
+</svg>
+<div class="marca">
+  <svg viewBox="14 27 70 51"><g stroke="var(--cor)" stroke-width="5"><path d="M18 32H72C80 32 82 38 76 42L24 72"/><path d="M24 72C18 76 15 69 20 65L72 35"/></g></svg>
+  <span class="zay">ZAY</span>
+</div>
+<p class="nome"></p>
+<div class="fio"></div>
+<script>
+  const q = new URLSearchParams(location.search)
+  document.body.style.setProperty('--cor', q.get('cor') || '#b99cff')
+  document.querySelector('.nome').textContent = q.get('nome') || 'Health'
+</script>

@@ -20,8 +20,10 @@ RAM baixa: o servidor é dividido com outras máquinas. Meça o uso e escolha o 
 
 Estes arquivos são a segurança do conjunto. Copie, troque só nome/prefixo/porta, e não redesenhe:
 
-- `servidor/zay/cofre.py`, `contas.py`, `identidades.py`, `correio.py`, `config.py`, `configurar.py`, `__main__.py`
+- `servidor/zay/cofre.py`, `contas.py`, `identidades.py`, `correio.py`, `cartas.py`, `config.py`, `configurar.py`, `__main__.py`
 - de `web.py`: portaria, sessão, entrar, conta, administração, site central, IA e a entrega do site
+- os e-mails: todos no modelo de `cartas.py`. Troque `NOME`, `COR`, `BAIXAR` e as frases do convite, e desenhe o banner do app
+  com `ferramentas/banner.ps1 -Nome Outro -Cor '#b99cff'` (sai em `servidor/zay/cartas_img/banner.png` e vai dentro do e-mail)
 - `implantar/`, `app/` (janela do PC e instalador), `ferramentas/dev.py` e `assinatura.ps1`
 - `web/src/conta/`, `nucleo/ponte.js`, `nucleo/sessao.js`, `interface/telas/Abas.jsx`
 - os testes de contas, acesso, administração, cofre, IA e implantação
@@ -70,7 +72,7 @@ Quem administra cria a chave em Sistema > Administração. O site central a mand
 | Pedido | Resposta |
 |---|---|
 | `GET /api/central` | `contrato`, `app`, `nome`, `endereco`, `aberto`, `pessoas`, `convites`, `servidor`, `backups`, `backup` |
-| `POST /api/central/convidar` | `{email, vale}`; `vale: false` cancela |
+| `POST /api/central/convidar` | `{email, vale, tailscale}`; `vale: false` cancela; `tailscale` é o link de acesso, opcional. Manda o e-mail do convite e responde `email`: `enviado`, `falhou` ou `desligado` |
 | `POST /api/central/suspender` | `{email, sim}`; `sim: false` devolve o acesso |
 | `POST /api/central/backup` | começa um backup |
 

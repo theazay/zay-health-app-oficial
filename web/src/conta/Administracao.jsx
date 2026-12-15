@@ -1,6 +1,6 @@
 // ADMINISTRAÇÃO: só para quem cuida do servidor (o servidor confere; esconder o botão não é a proteção).
 // Convites, contas, backup e estado. Nenhum dado de saúde passa por aqui.
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Painel } from '../interface/pecas.jsx'
 import { Icone } from '../interface/icones.jsx'
 import { numero } from '../nucleo/consultas.js'
@@ -51,32 +51,44 @@ function Backup({ i, d, s, agir }) {
 
 function Convites({ i, d, s, agir }) {
   const [email, setEmail] = useState('')
+  const [link, setLink] = useState('')
+  const [saiu, setSaiu] = useState(null)                  // { para, email: 'enviado' | 'falhou' | 'desligado' }
+  const campoLink = useRef(null)
   const enviar = async e => {
     e.preventDefault()
-    if (await agir('/api/admin/convidar', { email })) setEmail('')
+    setSaiu(null)
+    const r = await agir('/api/admin/convidar', { email, tailscale: link })
+    if (r) { setSaiu({ para: email.trim(), email: r.email }); setEmail(''); setLink('') }
   }
+  const deNovo = c => { setSaiu(null); setEmail(c.email); campoLink.current.focus() }
   return (
     <Painel i={i} titulo="Convidar" sub={d.aberto ? 'o cadastro está aberto: qualquer e-mail pode criar conta' : 'só quem está aqui consegue criar conta'}>
-      <form className="porta-form ct-form ct-convite" onSubmit={enviar}>
+      <form className="porta-form ct-form" onSubmit={enviar}>
         <label>E-mail da pessoa
           <input type="email" required autoComplete="off" value={email} onChange={e => setEmail(e.target.value)} />
         </label>
-        <button type="submit" className="bt bt-forte" disabled={s.indo || !email.trim()}>Convidar</button>
+        <label>Link de acesso da Tailscale
+          <input ref={campoLink} type="url" autoComplete="off" spellCheck="false" value={link} onChange={e => setLink(e.target.value)} placeholder="https://login.tailscale.com/..." />
+          <small className="fraco">Na Tailscale, em Machines, abra o menu desta máquina, escolha Share e copie o link. Sem ele a pessoa não alcança o servidor.</small>
+        </label>
+        <div className="acoes-linha"><button type="submit" className="bt bt-forte" disabled={s.indo || !email.trim()}>{s.indo ? 'Enviando…' : 'Convidar'}</button></div>
       </form>
+      {saiu && (saiu.email === 'enviado'
+        ? <p className="rc-ok ct-saiu" role="status"><Icone nome="ok" tamanho={16} /> E-mail enviado para {saiu.para}</p>
+        : <p className="rc-erro" role="alert">{saiu.para} já pode entrar, mas o e-mail não saiu{saiu.email === 'desligado' ? ': o envio não está configurado neste servidor' : ''}. Mande o endereço você: {d.endereco}</p>)}
       {d.convites.length > 0 && (
         <ul className="ct-lista">
           {d.convites.map(c => (
             <Linha key={c.email} titulo={c.email} sub="ainda não entrou">
-              <button type="button" className="bt" disabled={s.indo} onClick={() => agir('/api/admin/convidar', { email: c.email, vale: false })}>Cancelar</button>
+              <span className="ct-botoes">
+                <button type="button" className="bt" disabled={s.indo} onClick={() => deNovo(c)}>Mandar de novo</button>
+                <button type="button" className="bt" disabled={s.indo} onClick={() => agir('/api/admin/convidar', { email: c.email, vale: false })}>Cancelar</button>
+              </span>
             </Linha>
           ))}
         </ul>
       )}
-      <p className="sis-texto">O convite libera o e-mail, mas não avisa a pessoa. Faltam dois passos seus:</p>
-      <ol className="rc-passos">
-        <li><b>Compartilhe o servidor com ela na Tailscale</b><p>No painel da Tailscale, em Machines, abra o menu desta máquina e escolha Share.</p></li>
-        <li><b>Mande este endereço</b><div className="rc-linha"><code>{d.endereco}</code><Copiar texto={d.endereco} nome="o endereço" /></div></li>
-      </ol>
+      <p className="fraco sis-nota">A pessoa recebe os passos para entrar na rede, o endereço, o aplicativo para baixar e com qual e-mail entrar. O link da Tailscale vai no e-mail e não fica guardado aqui.</p>
     </Painel>
   )
 }
@@ -142,7 +154,7 @@ export default function TelaAdministracao() {
     const t = setInterval(() => ler().catch(() => {}), 2000)
     return () => clearInterval(t)
   }, [andando])
-  const agir = (rota, corpo) => rodar(async () => { await postar(rota, corpo); await ler(); return true })
+  const agir = (rota, corpo) => rodar(async () => { const r = await postar(rota, corpo); await ler(); return r })
   return (
     <TelaDeSistema aba="administracao">
       {s.erro && <p className="rc-erro" role="alert">{s.erro}</p>}

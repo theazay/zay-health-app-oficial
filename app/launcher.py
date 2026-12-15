@@ -23,7 +23,7 @@ if not getattr(sys, "frozen", False):
 from entrar import Login  # noqa: E402
 from moldura import Moldura, barra_escura  # noqa: E402
 
-VERSAO = "0.4.0"
+VERSAO = "0.5.0"
 APP_NOME = "Zay Health Cloud"
 MUTEX_NOME = "ZayHealthCloud"
 COR_FUNDO = "#06050c"
