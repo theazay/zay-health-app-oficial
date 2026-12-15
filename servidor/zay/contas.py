@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS aparelhos (
 CREATE TABLE IF NOT EXISTS auditoria (
     n INTEGER PRIMARY KEY AUTOINCREMENT, quando INTEGER NOT NULL, pessoa_id TEXT, evento TEXT NOT NULL, detalhe TEXT);
 CREATE TABLE IF NOT EXISTS convites (email TEXT PRIMARY KEY, vale INTEGER NOT NULL DEFAULT 1, criado_em INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS central (um INTEGER PRIMARY KEY CHECK (um = 1), token TEXT NOT NULL, criada_em INTEGER NOT NULL, usada_em INTEGER);
 CREATE TABLE IF NOT EXISTS apagadas (id TEXT PRIMARY KEY, quando INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS auditoria_pessoa ON auditoria(pessoa_id, n);
 """
@@ -422,6 +423,32 @@ class Contas:
         return d["pessoa"] if d and hmac.compare_digest(d["desafio"], desafio) else None
 
     # ---------------------------------------------------------- aparelhos ---
+
+    # o site que administra todos os apps Zay entra com uma chave só dele, que não abre dado de ninguém
+
+    def criar_central(self, pessoa_id):
+        """Uma por vez: criar outra derruba a anterior. Volta aberta só aqui; no banco fica o resumo."""
+        token = secrets.token_urlsafe(32)
+        with self._con() as con:
+            con.execute("INSERT OR REPLACE INTO central (um, token, criada_em) VALUES (1, ?, ?)", (resumo(token), agora()))
+            self.anotar("site central vinculado", pessoa_id, con=con)
+        return token
+
+    def tirar_central(self, pessoa_id):
+        with self._con() as con:
+            if con.execute("DELETE FROM central").rowcount:
+                self.anotar("site central desvinculado", pessoa_id, con=con)
+
+    def central(self):
+        with self._con() as con:
+            r = con.execute("SELECT criada_em, usada_em FROM central").fetchone()
+        return dict(r) if r else None
+
+    def e_a_central(self, token):
+        if not token:
+            return False
+        with self._con() as con:
+            return con.execute("UPDATE central SET usada_em=? WHERE token=?", (agora(), resumo(token))).rowcount == 1
 
     def criar_aparelho(self, pessoa_id, nome):
         """O token que o iPhone usa para ENVIAR. Aparece uma vez; não lê nada nem entra na conta."""

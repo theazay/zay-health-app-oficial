@@ -71,6 +71,10 @@ backup pela tela. O que a tela **não** faz, de propósito: mostrar dado de saú
 restaurar backup, mexer na chave-mestra ou nas senhas do Google e do e-mail. Apagar a conta de alguém pede login recente
 e o e-mail digitado. Quem rouba a sessão de quem administra consegue convidar e suspender, mas não ler a saúde dos outros.
 
+O **site central** entra com uma chave própria, criada e retirada na Administração com login recente. No banco fica só o
+resumo dela. Quem a roubar vê nomes, e-mails e o estado do servidor, convida, suspende e pede backup; não lê dado de
+saúde, não entra em conta nenhuma e não apaga ninguém.
+
 ## Direitos da pessoa (LGPD)
 
 | Direito | Onde |

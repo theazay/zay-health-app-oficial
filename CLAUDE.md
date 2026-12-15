@@ -1,6 +1,6 @@
 # Zay Health Cloud: regras da casa
 
-Leia `docs/arquitetura.md` e `docs/seguranca.md` antes de mudar o servidor.
+Leia `docs/arquitetura.md` e `docs/seguranca.md` antes de mudar o servidor. `docs/molde.md` diz o que os outros apps copiam daqui.
 
 ## Não negociável
 

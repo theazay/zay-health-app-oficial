@@ -108,6 +108,28 @@ function Pessoas({ i, d, s, agir, recente }) {
   )
 }
 
+function Central({ i, d, s, rodar, ler, recente }) {
+  const [chave, setChave] = useState('')
+  const mudar = corpo => rodar(async () => { setChave((await postar('/api/admin/central', corpo)).chave || ''); await ler() })
+  const c = d.central
+  return (
+    <Painel i={i} titulo="Site central" sub="um lugar só para administrar todos os seus apps Zay">
+      {chave ? (
+        <>
+          <p className="sis-texto">Cole esta chave no site central. Ela aparece só agora.</p>
+          <div className="rc-linha"><code>{chave}</code><Copiar texto={chave} nome="a chave" /></div>
+        </>
+      ) : <p className="sis-texto">{c ? `Vinculado desde ${quando(c.criada_em)}${c.usada_em ? ` · último uso ${quando(c.usada_em)}` : ' · ainda não usado'}` : 'Nenhum site central vinculado.'}</p>}
+      <div className="acoes-linha">
+        <button type="button" className="bt" disabled={s.indo || !recente} onClick={() => mudar({})}>{c ? 'Criar outra chave' : 'Criar a chave'}</button>
+        {c && <button type="button" className="bt ct-perigo" disabled={s.indo || !recente} onClick={() => mudar({ vale: false })}>Desvincular</button>}
+      </div>
+      <p className="fraco sis-nota">Com ela o site central vê estas mesmas informações, convida, suspende e pede backup. Não abre a saúde de ninguém nem apaga contas.
+        {recente ? '' : ' Para mexer aqui, saia e entre de novo.'}</p>
+    </Painel>
+  )
+}
+
 export default function TelaAdministracao() {
   const [d, setD] = useState(null)
   const [recente, setRecente] = useState(false)
@@ -135,6 +157,7 @@ export default function TelaAdministracao() {
             <Pessoas i={2} d={d} s={s} agir={agir} recente={recente} />
             <Convites i={3} d={d} s={s} agir={agir} />
           </div>
+          <Central i={4} d={d} s={s} rodar={rodar} ler={ler} recente={recente} />
         </>
       )}
     </TelaDeSistema>

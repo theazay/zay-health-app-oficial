@@ -285,3 +285,34 @@ def test_duas_telas_gravando_no_mesmo_instante(fechado):
 def test_a_marca_diz_a_versao_do_servidor(fechado):
     from zay import VERSAO as versao
     assert fechado.por_email("ana@exemplo.com").get("/api/marca").json()["versao"] == versao
+
+
+# ---------------------------------------------------------- site central ---
+
+def test_a_chave_da_central_administra_e_mais_nada(fechado):
+    ana, bia, fora = fechado.por_email(DONO), fechado.por_email(BIA), fechado.navegador()
+    assert post(bia, "/api/admin/central").status_code == 403
+    cab = {"X-Zay-Central": post(ana, "/api/admin/central").json()["chave"]}
+    r = fora.get("/api/central", headers=cab).json()
+    assert (r["contrato"], r["app"]) == (1, "health") and {p["email"] for p in r["pessoas"]} == {DONO, BIA}
+    assert cab["X-Zay-Central"] not in ana.get("/api/admin").text                                # só aparece ao criar
+    assert fora.post("/api/central/convidar", json={"email": "caio@exemplo.com"}, headers=cab).status_code == 200
+    assert fora.post("/api/central/suspender", json={"email": BIA}, headers=cab).status_code == 200
+    assert bia.get("/api/resumo").status_code == 401
+    assert fora.post("/api/central/suspender", json={"email": DONO}, headers=cab).status_code == 404
+    assert fora.post("/api/central/apagar", json={"email": BIA, "confirma": BIA}, headers=cab).status_code == 404
+    for rota in ("/api/admin", "/api/resumo", "/api/diario", "/api/conta", "/api/conta/exportar", "/api/ia"):
+        assert fora.get(rota, headers=cab).status_code == 401
+
+
+def test_chave_da_central_trocada_retirada_ou_ausente(fechado):
+    ana, fora = fechado.por_email(DONO), fechado.navegador()
+    velha = {"X-Zay-Central": post(ana, "/api/admin/central").json()["chave"]}
+    nova = {"X-Zay-Central": post(ana, "/api/admin/central").json()["chave"]}
+    assert fora.get("/api/central", headers=velha).status_code == 401
+    assert fora.get("/api/central", headers=nova).status_code == 200
+    assert post(ana, "/api/admin/central", vale=False).status_code == 200
+    assert ana.get("/api/admin").json()["central"] is None
+    assert ana.get("/api/central").status_code == 401                                             # nem a sessão de quem administra
+    codigos = [fora.post("/api/central/backup", json={}, headers=nova).status_code for _ in range(25)]
+    assert codigos[0] == 401 and codigos[-1] == 429

@@ -8,7 +8,8 @@ export const HISTORICO = [
     versao: '0.4.0', data: '15/12/2026', titulo: 'IA com a sua chave',
     itens: [
       'Sistema > IA: escolha a empresa, guarde a sua chave e ligue. Ela explica em texto o alerta do corpo e comenta o dia de alimentação e água.',
-      'A chave fica cifrada na sua conta e a tela mostra só os quatro últimos caracteres. A IA nasce desligada, e só um resumo em números sai do servidor.',
+      'Administração: uma chave para o site central, que vai cuidar de todos os apps Zay num lugar só.',
+      'A chave de IA fica cifrada na sua conta e a tela mostra só os quatro últimos caracteres. A IA nasce desligada, e só um resumo em números sai do servidor.',
     ],
   },
   {

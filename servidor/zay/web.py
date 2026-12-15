@@ -130,7 +130,7 @@ def criar(config, http=None, mandar=correio.mandar_codigo):
             r = JSONResponse({"erro": "abra pelo endereço do Zay Health"}, 421)
         elif request.method not in ("GET", "HEAD", "POST"):
             r = JSONResponse({"erro": "método não usado aqui"}, 405)
-        elif request.method == "POST" and caminho != "/hae" and not _do_site(request):
+        elif request.method == "POST" and caminho != "/hae" and not caminho.startswith("/api/central/") and not _do_site(request):
             r = JSONResponse({"erro": "pedido vindo de outro site"}, 403)
         else:
             r = await seguir(request)
@@ -562,9 +562,7 @@ def criar(config, http=None, mandar=correio.mandar_codigo):
         return [{"quando": int(a.stat().st_mtime), "mb": round(_tamanho(a) / MB), "inteiro": not a.stem.endswith("-incompleto")}
                 for a in prontos if a.exists()]
 
-    @app.get("/api/admin")
-    def administracao(request: Request):
-        _administra(request)
+    def _estado():
         disco = shutil.disk_usage(config.dados)
         return {"endereco": config.endereco, "aberto": contas.aberto, "pessoas": contas.todas(), "convites": contas.convites(),
                 "servidor": {"versao": VERSAO, "desde": no_ar_desde, "naFila": pessoas.fila.qsize(),
@@ -572,18 +570,30 @@ def criar(config, http=None, mandar=correio.mandar_codigo):
                              "livreGb": round(disco.free / 1024 ** 3, 1), "totalGb": round(disco.total / 1024 ** 3, 1)},
                 "backups": _backups(), "backup": dict(copia)}
 
+    @app.get("/api/admin")
+    def administracao(request: Request):
+        _administra(request)
+        return {**_estado(), "central": contas.central()}
+
     @app.post("/api/admin/convidar")
     async def convidar(request: Request):
         d = await _json(request)
 
         def fazer():
             _administra(request)
-            email = _email(d)
-            if contas.id_do_email(email):
-                raise Recusa(409, "essa pessoa já tem conta")
-            contas.convidar(email, d.get("vale") is not False)
-            return {"ok": True}
+            return _convidar(d)
         return await run_in_threadpool(fazer)
+
+    def _convidar(d):
+        email = _email(d)
+        if contas.id_do_email(email):
+            raise Recusa(409, "essa pessoa já tem conta")
+        contas.convidar(email, d.get("vale") is not False)
+        return {"ok": True}
+
+    def _suspender(d):
+        contas.suspender(_outra(d), d.get("sim") is not False)
+        return {"ok": True}
 
     def _outra(d):
         pid = contas.outra_pessoa(_email(d))
@@ -597,8 +607,7 @@ def criar(config, http=None, mandar=correio.mandar_codigo):
 
         def fazer():
             _administra(request)
-            contas.suspender(_outra(d), d.get("sim") is not False)
-            return {"ok": True}
+            return _suspender(d)
         return await run_in_threadpool(fazer)
 
     @app.post("/api/admin/apagar")
@@ -632,11 +641,55 @@ def criar(config, http=None, mandar=correio.mandar_codigo):
     @app.post("/api/admin/backup")
     def copiar(request: Request):
         _administra(request)
+        return _copiar()
+
+    def _copiar():
         with trava_copia:
             if not copia["andando"]:
                 copia.update(andando=True, erro="")
                 threading.Thread(target=_copiar_agora, name="backup", daemon=True).start()
         return {"ok": True}
+
+    # -------------------------------------------------------- site central ---
+    # O mesmo contrato em todos os apps Zay (docs/molde.md). Sem cookie, então sem risco de outro site se passar pela pessoa.
+    # Apagar conta não passa por aqui: continua pedindo login recente dentro do app.
+
+    @app.post("/api/admin/central")
+    async def vincular_central(request: Request):
+        d = await _json(request)
+
+        def fazer():
+            s = _administra(request, recente=True)
+            if d.get("vale") is False:
+                contas.tirar_central(s["pessoa_id"])
+                return {"ok": True}
+            return {"chave": contas.criar_central(s["pessoa_id"])}
+        return await run_in_threadpool(fazer)
+
+    def _central(request):
+        if not contas.e_a_central(request.headers.get("x-zay-central")):
+            ritmo.contar(("central", _ip(request)), 20, 600)
+            raise Recusa(401, "chave do site central recusada")
+
+    @app.get("/api/central")
+    def ver_central(request: Request):
+        _central(request)
+        return {"contrato": 1, "app": "health", "nome": "Zay Health", **_estado()}
+
+    @app.post("/api/central/{acao}")
+    async def agir_central(acao: str, request: Request):
+        d = await _json(request)
+
+        def fazer():
+            _central(request)
+            if acao == "convidar":
+                return _convidar(d)
+            if acao == "suspender":
+                return _suspender(d)
+            if acao == "backup":
+                return _copiar()
+            raise Recusa(404, "ação desconhecida")
+        return await run_in_threadpool(fazer)
 
     # ---------------------------------------------------------------- dados ---
 
