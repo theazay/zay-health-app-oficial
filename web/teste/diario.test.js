@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   metaAgua, ritmoAgua, janelaDoDia, lembretes, padroes, resumoDiarioParaIA, tipoPelaHora, totaisDe,
@@ -38,6 +39,15 @@ describe('meta de água', () => {
     const { dados, dias } = base()
     expect(metaAgua({ ...METAS, pesoKg: 80 }, dados, '2026-11-15', dias).baseMl).toBe(2800)
     expect(metaAgua({ ...METAS, aguaModo: 'fixa', aguaFixaMl: 3200 }, dados, '2026-11-15', dias).metaMl).toBe(3200)
+  })
+  it('a mesma conta que o servidor faz para o Zay Hub', () => {
+    const casos = JSON.parse(readFileSync(new URL('../../servidor/teste/amostras/meta-agua.json', import.meta.url), 'utf8'))
+    expect(casos.length).toBeGreaterThan(5)
+    for (const c of casos) {
+      const dados = juntarPesos({ dias: c.dias }, c.pesos)
+      const m = metaAgua(c.metas, dados, '2026-12-15', Object.keys(dados.dias).sort())
+      expect([m.metaMl, m.baseMl, m.extraMl], c.caso).toEqual([c.meta, c.base, c.extra])
+    }
   })
   it('sem peso nenhum parte de 2,5 L', () => {
     expect(metaAgua(METAS, { dias: { '2026-11-15': {} } }, '2026-11-15', ['2026-11-15']).baseMl).toBe(2500)

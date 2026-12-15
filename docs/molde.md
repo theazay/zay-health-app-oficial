@@ -21,7 +21,7 @@ RAM baixa: o servidor é dividido com outras máquinas. Meça o uso e escolha o 
 Estes arquivos são a segurança do conjunto. Copie, troque só nome/prefixo/porta, e não redesenhe:
 
 - `servidor/zay/cofre.py`, `contas.py`, `identidades.py`, `correio.py`, `cartas.py`, `config.py`, `configurar.py`, `__main__.py`
-- de `web.py`: portaria, sessão, entrar, conta, administração, site central, IA e a entrega do site
+- de `web.py`: portaria, sessão, entrar, conta, administração, site central, Zay Hub, IA e a entrega do site
 - os e-mails: todos no modelo de `cartas.py`. Troque `NOME`, `COR`, `BAIXAR` e as frases do convite, e desenhe o banner do app
   com `ferramentas/banner.ps1 -Nome Outro -Cor '#b99cff'` (sai em `servidor/zay/cartas_img/banner.png` e vai dentro do e-mail)
 - `implantar/`, `app/` (janela do PC e instalador), `ferramentas/dev.py` e `assinatura.ps1`

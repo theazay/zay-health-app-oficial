@@ -1,2 +1,2 @@
 """Zay Health Cloud: o servidor com contas."""
-VERSAO = "0.5.0"
+VERSAO = "0.6.0"

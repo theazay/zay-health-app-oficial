@@ -55,7 +55,7 @@ backup que dependa dela. Se a suspeita for vazamento da mestra, trocar **não ba
 
 ## IA
 
-É o único caminho por onde um dado de saúde sai do servidor, e nasce desligado.
+É um dos dois caminhos por onde um dado de saúde sai do servidor (o outro é o Zay Hub, abaixo), e nasce desligado.
 
 - Cada pessoa usa a própria chave. Ela mora no `diario.db` dela (SQLCipher, com a chave só daquela conta), vai apenas ao
   provedor escolhido e nunca volta para a tela, nem no "Baixar tudo". Quem administra o servidor com root consegue lê-la.
@@ -63,6 +63,25 @@ backup que dependa dela. Se a suspeita for vazamento da mestra, trocar **não ba
 - Vai só um resumo em números, reconstruído campo a campo em `servidor/zay/ia.py`: nome, e-mail, texto de refeição e
   medida bruta não passam nem que a tela mande. Os endereços dos provedores são fixos no código.
 - O que a empresa de IA faz com o resumo segue os termos dela, não os nossos.
+
+## Zay Hub (Discord)
+
+O Hub avisa a hora de beber água e anota o copo pelo Discord. Nasce desligado: cada pessoa cria a própria chave em
+Sistema > Conta, com login recente, e a retira quando quiser.
+
+- A chave alcança só a água daquela conta: ler o dia, lançar e desfazer um lançamento. Não abre sessão nem outra rota, e a do
+  site central não serve aqui.
+- A resposta leva o bebido, a meta, quanto falta e os lançamentos. Peso e minutos de exercício entram na conta da meta e não
+  saem, mas quem vê a meta de vários dias consegue estimá-los.
+- No banco fica só o resumo da chave. Criar e retirar ficam no histórico da conta. Conta suspensa ou apagada: ela para na hora.
+- O que passa pelo Discord segue os termos do Discord, não os nossos.
+
+| Rota, com o cabeçalho `X-Zay-Hub` | Entrada |
+|---|---|
+| `GET /api/hub` | nada: serve para testar a chave |
+| `GET /api/hub/agua` | `?dia=AAAA-MM-DD` |
+| `POST /api/hub/agua` | `{ml, dia, hora}` |
+| `POST /api/hub/agua/remover` | `{id}` |
 
 ## Quem administra
 

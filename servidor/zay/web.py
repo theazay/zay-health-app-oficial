@@ -1,7 +1,7 @@
 """As ROTAS. Regras que valem para o arquivo inteiro:
 
 - dado de saúde só sai por `_dona(request)`: o id vem da sessão, nunca da URL nem do corpo. Não existe rota
-  que receba o id de outra pessoa;
+  que receba o id de outra pessoa. A única outra porta é `_do_hub`, com chave da pessoa, e por ela só passa água;
 - quem administra (`_administra`) cuida de convites, contas e backup, e não vê dado de saúde de ninguém;
 - tudo o que grava exige Origin do próprio site E o cabeçalho X-Zay-Painel (que formulário de outro site
   não consegue pôr); o /hae usa token próprio e não aceita cookie;
@@ -27,7 +27,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import VERSAO, correio, ia, vinculo
+from . import VERSAO, correio, hub, ia, vinculo
 from .cofre import Chaveiro, ErroCofre
 from .config import ErroConfig
 from .contas import Contas, normalizar_email
@@ -36,7 +36,7 @@ from .motor import diario, marcas
 from .pessoa import Pessoas, SemEspaco, abrir_gzip
 
 COOKIE, COOKIE_FLUXO = "__Host-zh", "__Host-zh-fluxo"
-TERMO = "2026-12-15.3"                                     # mudou o texto do aceite (web/src/conta): muda aqui
+TERMO = "2026-12-15.4"                                     # mudou o texto do aceite (web/src/conta): muda aqui
 MB = 1024 * 1024
 MAX_CORPO, MAX_ENVIO, MAX_EXPORT = 1 * MB, 32 * MB, 2048 * MB    # o maior envio real visto tem 1 MB
 _RE_DESAFIO = re.compile(r"^[A-Za-z0-9_-]{43}$")
@@ -133,7 +133,7 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
             r = JSONResponse({"erro": "abra pelo endereço do Zay Health"}, 421)
         elif request.method not in ("GET", "HEAD", "POST"):
             r = JSONResponse({"erro": "método não usado aqui"}, 405)
-        elif request.method == "POST" and caminho != "/hae" and not caminho.startswith("/api/central/") and not _do_site(request):
+        elif request.method == "POST" and caminho != "/hae" and not caminho.startswith(("/api/central/", "/api/hub/")) and not _do_site(request):
             r = JSONResponse({"erro": "pedido vindo de outro site"}, 403)
         else:
             r = await seguir(request)
@@ -187,9 +187,9 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
                 raise Recusa(413, "envio grande demais")
         return bytes(dados)
 
-    async def _json(request):
+    async def _json(request, teto=MAX_CORPO):
         try:
-            d = json.loads(await _corpo(request, MAX_CORPO) or b"{}")
+            d = json.loads(await _corpo(request, teto) or b"{}")
         except ValueError:
             raise Recusa(400, "JSON inválido") from None
         if not isinstance(d, dict):
@@ -435,7 +435,7 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
         s = _sessao(request)
         pid = s["pessoa_id"]
         return {"pessoa": {k: v for k, v in contas.pessoa(pid).items() if k != "id"}, "recente": s["recente"],
-                "logins": contas.identidades(pid), "aparelhos": contas.aparelhos(pid), "acessos": contas.acessos(pid),
+                "logins": contas.identidades(pid), "aparelhos": contas.aparelhos(pid), "acessos": contas.acessos(pid), "hub": contas.hub(pid),
                 "sessoes": [dict(x, esta=x["id"] == s["id"]) for x in contas.sessoes(pid)]}
 
     @app.post("/api/conta/perfil")
@@ -530,7 +530,7 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
         textos = {"saude.json": gzip.decompress(p.retrato()), "diario.json": diario.ler(p), "marcas.json": marcas.ler(p),
                   "preferencias.json": diario.ler_ajuste(p, "preferencias", {}),
                   "conta.json": {"conta": contas.pessoa(pid), "logins": contas.identidades(pid), "aparelhos": contas.aparelhos(pid),
-                                 "sessoes": contas.sessoes(pid), "acessos": contas.acessos(pid, 100000)}}
+                                 "sessoes": contas.sessoes(pid), "hub": contas.hub(pid), "acessos": contas.acessos(pid, 100000)}}
         contas.anotar("dados exportados", pid)
         return StreamingResponse(_zip_aos_poucos(textos, p), media_type="application/zip",
                         headers={"Content-Disposition": f'attachment; filename="zay-health-{date.today():%Y-%m-%d}.zip"'})
@@ -708,6 +708,54 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
                 return _copiar()
             raise Recusa(404, "ação desconhecida")
         return await run_in_threadpool(fazer)
+
+    # ------------------------------------------------------------- Zay Hub ---
+    # Outra chave, que não administra nada: é de UMA pessoa e alcança só a água dela (zay/hub.py). Sem cookie, como a central.
+
+    @app.post("/api/conta/hub")
+    async def ligar_hub(request: Request):
+        d = await _json(request)
+
+        def fazer():
+            if d.get("vale") is False:                       # retirar não pede login recente: cortar acesso é sempre fácil
+                contas.tirar_hub(_sessao(request)["pessoa_id"])
+                return {"ok": True}
+            return {"chave": contas.criar_hub(_recente(request)["pessoa_id"])}
+        return await run_in_threadpool(fazer)
+
+    def _do_hub(request):
+        pid = contas.dono_do_hub(request.headers.get("x-zay-hub"))
+        if not pid:
+            ritmo.contar(("hub", _ip(request)), 20, 600)
+            raise Recusa(401, "chave do Hub recusada")
+        return pessoas.de(pid)
+
+    @app.get("/api/hub")
+    def ver_hub(request: Request):
+        _do_hub(request)
+        return {"contrato": 1, "app": "health", "nome": "Zay Health", "versao": VERSAO}
+
+    @app.get("/api/hub/agua")
+    def agua_do_hub(request: Request, dia: str = ""):
+        p = _do_hub(request)
+        try:
+            return hub.agua(p, dia)
+        except ValueError as e:
+            raise Recusa(400, str(e)) from None
+
+    def _pelo_hub(fazer):
+        async def rota(request: Request):
+            p = await run_in_threadpool(_do_hub, request)    # a chave antes do corpo
+            d = await _json(request, 16 * 1024)
+            try:
+                return await run_in_threadpool(fazer, p, d)
+            except hub.NaoAchei:
+                raise Recusa(404, "não achei esse lançamento de água: ele já saiu, ou foi apagado no app") from None
+            except ValueError as e:
+                raise Recusa(400, str(e)) from None
+        return rota
+    app.post("/api/hub/agua")(_pelo_hub(hub.beber))
+    app.post("/api/hub/agua/remover")(_pelo_hub(hub.remover))
 
     # ---------------------------------------------------------------- dados ---
 

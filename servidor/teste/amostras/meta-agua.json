@@ -1,0 +1,12 @@
+[
+  {"caso": "peso do app Saúde x 35", "metas": {"aguaModo": "peso", "aguaMlKg": 35, "extraTreinoMl": 500}, "dias": {"2026-12-01": {"pesoKg": 98}, "2026-12-15": {}}, "pesos": [], "meta": 3450, "base": 3450, "extra": 0},
+  {"caso": "treino soma", "metas": {"aguaModo": "peso", "aguaMlKg": 35, "extraTreinoMl": 500}, "dias": {"2026-12-15": {"pesoKg": 98, "exercicioMin": 60}}, "pesos": [], "meta": 4450, "base": 3450, "extra": 1000},
+  {"caso": "treino zerado pela pessoa", "metas": {"aguaModo": "peso", "aguaMlKg": 35, "extraTreinoMl": 0}, "dias": {"2026-12-15": {"pesoKg": 98, "exercicioMin": 60}}, "pesos": [], "meta": 3450, "base": 3450, "extra": 0},
+  {"caso": "peso à mão ganha do app Saúde no mesmo dia", "metas": {"aguaModo": "peso", "aguaMlKg": 35, "extraTreinoMl": 500}, "dias": {"2026-12-15": {"pesoKg": 98}}, "pesos": [{"dia": "2026-12-15", "kg": 80}], "meta": 2800, "base": 2800, "extra": 0},
+  {"caso": "peso à mão ganha do número fixo", "metas": {"aguaModo": "peso", "aguaMlKg": 35, "pesoKg": 90, "extraTreinoMl": 500}, "dias": {"2026-12-15": {}}, "pesos": [{"dia": "2026-12-10", "kg": 80}], "meta": 2800, "base": 2800, "extra": 0},
+  {"caso": "número fixo ganha do app Saúde", "metas": {"aguaModo": "peso", "aguaMlKg": 35, "pesoKg": 80, "extraTreinoMl": 500}, "dias": {"2026-12-15": {"pesoKg": 98}}, "pesos": [], "meta": 2800, "base": 2800, "extra": 0},
+  {"caso": "medida ignorada: vale a anterior", "metas": {"aguaModo": "peso", "aguaMlKg": 35, "extraTreinoMl": 500}, "dias": {"2026-12-10": {"pesoKg": 80}, "2026-12-15": {"pesoKg": 200}}, "pesos": [{"dia": "2026-12-15", "kg": null}], "meta": 2800, "base": 2800, "extra": 0},
+  {"caso": "peso de depois não vale", "metas": {"aguaModo": "peso", "aguaMlKg": 35, "extraTreinoMl": 500}, "dias": {"2026-12-15": {}, "2026-12-16": {"pesoKg": 98}}, "pesos": [{"dia": "2026-12-17", "kg": 80}], "meta": 2500, "base": 2500, "extra": 0},
+  {"caso": "meio arredonda para cima", "metas": {"aguaModo": "peso", "aguaMlKg": 35, "extraTreinoMl": 500}, "dias": {"2026-12-15": {"pesoKg": 75, "exercicioMin": 4.5}}, "pesos": [], "meta": 2750, "base": 2650, "extra": 100},
+  {"caso": "meta fixa ignora tudo", "metas": {"aguaModo": "fixa", "aguaFixaMl": 3200}, "dias": {"2026-12-15": {"pesoKg": 98, "exercicioMin": 60}}, "pesos": [{"dia": "2026-12-15", "kg": 80}], "meta": 3200, "base": 3200, "extra": 0}
+]

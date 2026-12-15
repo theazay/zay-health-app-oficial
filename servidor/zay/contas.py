@@ -46,6 +46,8 @@ CREATE TABLE IF NOT EXISTS auditoria (
     n INTEGER PRIMARY KEY AUTOINCREMENT, quando INTEGER NOT NULL, pessoa_id TEXT, evento TEXT NOT NULL, detalhe TEXT);
 CREATE TABLE IF NOT EXISTS convites (email TEXT PRIMARY KEY, vale INTEGER NOT NULL DEFAULT 1, criado_em INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS central (um INTEGER PRIMARY KEY CHECK (um = 1), token TEXT NOT NULL, criada_em INTEGER NOT NULL, usada_em INTEGER);
+CREATE TABLE IF NOT EXISTS hub (
+    pessoa_id TEXT PRIMARY KEY REFERENCES pessoas(id) ON DELETE CASCADE, token TEXT NOT NULL UNIQUE, criada_em INTEGER NOT NULL, usada_em INTEGER);
 CREATE TABLE IF NOT EXISTS apagadas (id TEXT PRIMARY KEY, quando INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS auditoria_pessoa ON auditoria(pessoa_id, n);
 """
@@ -454,6 +456,37 @@ class Contas:
             return False
         with self._con() as con:
             return con.execute("UPDATE central SET usada_em=? WHERE token=?", (agora(), resumo(token))).rowcount == 1
+
+    # o Zay Hub (Discord) entra com uma chave por pessoa, que alcança só a água dela (zay/hub.py)
+
+    def criar_hub(self, pessoa_id):
+        token = secrets.token_urlsafe(32)
+        with self._con() as con:
+            con.execute("INSERT OR REPLACE INTO hub (pessoa_id, token, criada_em) VALUES (?, ?, ?)", (pessoa_id, resumo(token), agora()))
+            self.anotar("Zay Hub ligado", pessoa_id, con=con)
+        return token
+
+    def tirar_hub(self, pessoa_id):
+        with self._con() as con:
+            if con.execute("DELETE FROM hub WHERE pessoa_id = ?", (pessoa_id,)).rowcount:
+                self.anotar("Zay Hub desligado", pessoa_id, con=con)
+
+    def hub(self, pessoa_id):
+        with self._con() as con:
+            r = con.execute("SELECT criada_em, usada_em FROM hub WHERE pessoa_id = ?", (pessoa_id,)).fetchone()
+        return dict(r) if r else None
+
+    def dono_do_hub(self, token):
+        """De quem é a chave, ou None: errada, retirada ou de conta suspensa."""
+        if not token or len(token) > 100:
+            return None
+        with self._con() as con:
+            r = con.execute("SELECT h.pessoa_id FROM hub h JOIN pessoas p ON p.id = h.pessoa_id"
+                            " WHERE h.token = ? AND p.estado = 'ativa' AND p.bloqueada = 0", (resumo(token),)).fetchone()
+            if not r:
+                return None
+            con.execute("UPDATE hub SET usada_em = ? WHERE pessoa_id = ?", (agora(), r["pessoa_id"]))
+            return r["pessoa_id"]
 
     def criar_aparelho(self, pessoa_id, nome):
         """O token que o iPhone usa para ENVIAR. Aparece uma vez; não lê nada nem entra na conta."""

@@ -9,7 +9,8 @@ Leia `docs/arquitetura.md` e `docs/seguranca.md` antes de mudar o servidor. `doc
 - Nada pessoal em registro: nem e-mail, nem valor, nem token. Erro é anotado só pelo tipo.
 - Segredo, chave, `config.json`, banco e `app/servidor.json` ficam fora do git. Nenhum endereço real nos arquivos.
 - Um processo só (fila e limite de tentativas moram na memória).
-- Dado de saúde só sai do servidor por `servidor/zay/ia.py`, com a IA ligada pela pessoa, e só como resumo validado campo a campo.
+- Dado de saúde só sai do servidor por dois caminhos, os dois desligados até a pessoa ligar: `servidor/zay/ia.py`, como resumo validado
+  campo a campo, e `servidor/zay/hub.py`, só a água e só em números.
 - O bruto nunca é apagado, a não ser com a conta.
 - Mudou o que o termo do cadastro diz? Mude a data em `TERMO` (`web.py`).
 - No PC é aplicativo com janela própria, não atalho de navegador. A marca na tela é "ZAY status window".

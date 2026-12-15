@@ -1,9 +1,16 @@
 // Versão do Zay Health e o HISTÓRICO (quem mostra é Sistema · Sobre).
 // Regra da família: funcionalidade nova visível = bump aqui + entrada no TOPO do histórico.
 // A versão do servidor (servidor/zay/__init__.py) anda junto: servidor/teste/test_app.py confere.
-export const ZAY_HEALTH_VERSAO = '0.5.0'
+export const ZAY_HEALTH_VERSAO = '0.6.0'
 
 export const HISTORICO = [
+  {
+    versao: '0.6.0', data: '15/12/2026', titulo: 'A água pelo Discord',
+    itens: [
+      'Sistema > Conta > Zay Hub: crie uma chave e o bot do Discord avisa a hora de beber água e anota o copo.',
+      'A chave é só sua e alcança só a água. Peso, sono e treinos não saem do servidor.',
+    ],
+  },
   {
     versao: '0.5.0', data: '15/12/2026', titulo: 'O convite chega por e-mail',
     itens: [

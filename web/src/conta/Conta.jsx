@@ -7,6 +7,7 @@ import { TelaDeSistema } from '../interface/telas/Abas.jsx'
 import { pegar, pegarArquivo, postar } from '../nucleo/ponte.js'
 import { foiEmbora, lerAviso, mudarPessoa, noAplicativo, sair, useSessao } from '../nucleo/sessao.js'
 import { useAcao } from './Entrar.jsx'
+import { Copiar } from './Iphone.jsx'
 
 const FORMATO = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }
 /** segundos desde 1970 → '15/12/2026, 14:30' no fuso de quem olha */
@@ -119,6 +120,28 @@ export function Aparelhos({ i, conta, vinculando, vincular }) {
   )
 }
 
+/** A chave que liga o bot do Discord à água desta conta. */
+function Hub({ i, c, s, rodar, ler }) {
+  const [chave, setChave] = useState('')
+  const mudar = corpo => rodar(async () => { setChave((await postar('/api/conta/hub', corpo)).chave || ''); await ler() })
+  return (
+    <Painel i={i} titulo="Zay Hub (Discord)" sub="avisa a hora de beber água e anota o copo pelo celular">
+      {chave ? (
+        <>
+          <p className="sis-texto">Cole esta chave no site central, em Hub. Ela aparece só agora.</p>
+          <div className="rc-linha"><code>{chave}</code><Copiar texto={chave} nome="a chave" /></div>
+        </>
+      ) : <p className="sis-texto">{c.hub ? `Ligado desde ${quando(c.hub.criada_em)} · ${c.hub.usada_em ? `último uso: ${quando(c.hub.usada_em)}` : 'ainda não usado'}` : 'Desligado.'}</p>}
+      <div className="acoes-linha">
+        <button type="button" className="bt" disabled={s.indo || !c.recente} onClick={() => mudar({})}>{c.hub ? 'Criar outra chave' : 'Criar a chave'}</button>
+        {c.hub && <button type="button" className="bt ct-perigo" disabled={s.indo} onClick={() => mudar({ vale: false })}>Desligar</button>}
+      </div>
+      <p className="fraco sis-nota">Com ela o Hub lê, anota e desfaz só a sua água: os copos, a meta e quanto falta. Essas mensagens passam pelo Discord. Peso, sono, treinos e o resto não saem daqui.
+        {c.recente ? '' : ' Para criar a chave, saia e entre de novo.'}</p>
+    </Painel>
+  )
+}
+
 export default function TelaConta() {
   const { logins } = useSessao()
   const { c, s, rodar, ler } = useConta()
@@ -175,6 +198,7 @@ export default function TelaConta() {
             })} />}
         </Painel>
       </div>
+      <Hub i={3} c={c} s={s} rodar={rodar} ler={ler} />
     </TelaDeSistema>
   )
 }

@@ -6,6 +6,11 @@ versão de um computador só tem a etiqueta `local-v1.5.0`.
 
 ## Versão com contas
 
+### 0.6.0 · 15/12/2026 · A água pelo Discord
+
+- Sistema > Conta > Zay Hub: crie uma chave e o bot do Discord avisa a hora de beber água e anota o copo.
+- A chave é só sua e alcança só a água. Peso, sono e treinos não saem do servidor.
+
 ### 0.5.0 · 15/12/2026 · O convite chega por e-mail
 
 - Ao convidar alguém, a pessoa recebe um e-mail com os passos: entrar na rede da Tailscale, o endereço, o aplicativo para baixar e com qual e-mail entrar.
