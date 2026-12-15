@@ -21,7 +21,7 @@ if ((Get-Content "$exe.sha256") -notmatch $hash) { throw 'o .sha256 não bate co
 
 # as novidades desta versão, do mesmo HISTORICO que o Sobre mostra
 $notas = Join-Path $env:TEMP "zay-health-$versao.md"
-node --input-type=module -e "import { HISTORICO as h } from './src/nucleo/versao.js'; const v = h.find(x => x.versao === '$versao'); if (!v) process.exit(1); const t = String.fromCharCode(96); console.log('## ' + v.titulo + '\n\n' + v.itens.map(i => '- ' + i).join('\n') + '\n\n**Como instalar:** baixe o ' + t + 'Zay-Health-Setup-$versao.exe' + t + ' e abra. Instala só para o seu usuário, sem administrador. Para atualizar, instale por cima: os dados ficam. O Windows pode avisar que o app não tem assinatura digital (Mais informações > Executar assim mesmo).\n\nSHA-256: ' + t + '$hash' + t)" | Out-File $notas -Encoding utf8
+node empacotamento\notas.mjs $versao $hash $notas
 if ($LASTEXITCODE) { throw "a versão $versao não está no HISTORICO" }
 $commit = git rev-parse HEAD
 gh release create "v$versao" $exe "$exe.sha256" --title "Zay Health $versao" --notes-file $notas --target $commit --latest
