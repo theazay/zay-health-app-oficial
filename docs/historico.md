@@ -6,6 +6,10 @@ versão de um computador só tem a etiqueta `local-v1.5.0`.
 
 ## Versão com contas
 
+### 0.6.1 · 15/12/2026 · Configurações em ordem
+
+- Em Sistema, o iPhone vem primeiro e separado; depois, o que é do sistema: Conta, Segurança, Aparência, IA, Administração e Sobre.
+
 ### 0.6.0 · 15/12/2026 · A água pelo Discord
 
 - Sistema > Conta > Zay Hub: crie uma chave e o bot do Discord avisa a hora de beber água e anota o copo.

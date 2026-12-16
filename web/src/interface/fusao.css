@@ -449,12 +449,15 @@
 /* Sistema em abas: numa linha só; no celular, três por linha, sem nada escondido para o lado */
 .p-fusao .sis-abas { display: flex; gap: 4px; border-bottom: 1px solid var(--fio-2); }
 .p-fusao .sis-abas button { min-height: 44px; padding: 0 18px; margin-bottom: -1px; border-bottom: 2px solid transparent; font: 600 15.5px/1 var(--voz); letter-spacing: 0.04em; color: var(--tinta-2); white-space: nowrap; }
+.p-fusao .sis-abas button.com-fio { margin-right: 25px; position: relative; }
+.p-fusao .sis-abas button.com-fio::after { content: ''; position: absolute; right: -15px; top: 13px; bottom: 13px; width: 1px; background: var(--fio-2); }
 .p-fusao .sis-abas button:hover { color: var(--claro); }
 .p-fusao .sis-abas button.on { color: var(--luz-forte); border-bottom-color: var(--acento); }
 @media (max-width: 640px) {
   .p-fusao .sis-abas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; border-bottom: 0; }
-  .p-fusao .sis-abas button:nth-child(7) { grid-column: 1 / -1; }     /* Administração, só de quem administra */
   .p-fusao .sis-abas button { margin: 0; padding: 0 4px; text-align: center; border: 1px solid var(--fio); border-radius: 8px; font-size: 14.5px; letter-spacing: 0.02em; }
+  .p-fusao .sis-abas button.com-fio { grid-column: 1 / -1; margin: 0; }     /* o iPhone na linha dele; o sistema, nas duas de baixo */
+  .p-fusao .sis-abas button.com-fio::after { content: none; }
   .p-fusao .sis-abas button.on { border-color: var(--acento); background: var(--laje-3); }
 }
 .p-fusao .sis-nota { margin: 16px 0 0; font-size: 12.5px; line-height: 1.5; max-width: 80ch; }

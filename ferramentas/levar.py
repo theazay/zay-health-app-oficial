@@ -20,10 +20,12 @@ import os
 import sqlite3
 import sys
 import time
+from functools import partial
 from pathlib import Path
 from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
+from certificados import contexto  # noqa: E402
 from entrar import Login  # noqa: E402
 
 
@@ -35,7 +37,7 @@ class Servidor:
         if not (u.scheme == "https" or (u.scheme == "http" and u.hostname == "localhost")):
             sys.exit("o endereço precisa ser https://")
         self.endereco, self._cookies = f"{u.scheme}://{u.netloc}", {}
-        classe = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
+        classe = partial(http.client.HTTPSConnection, context=contexto()) if u.scheme == "https" else http.client.HTTPConnection
         self._con = classe(u.hostname, u.port, timeout=600)     # uma conexão só: são mil envios
 
     def pedir(self, rota, corpo=None, cabecalhos=None, tamanho=None):

@@ -20,10 +20,11 @@ from pathlib import Path
 if not getattr(sys, "frozen", False):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from certificados import contexto  # noqa: E402
 from entrar import Login  # noqa: E402
 from moldura import Moldura, barra_escura  # noqa: E402
 
-VERSAO = "0.6.0"
+VERSAO = "0.6.1"
 APP_NOME = "Zay Health Cloud"
 MUTEX_NOME = "ZayHealthCloud"
 COR_FUNDO = "#06050c"
@@ -52,7 +53,7 @@ def responde(endereco):
     """É mesmo um Zay Health com conta que está lá?"""
     try:
         req = urllib.request.Request(endereco + "/api/sessao", headers={"User-Agent": UA})
-        with urllib.request.urlopen(req, timeout=8) as r:   # noqa: S310 — só https ou localhost (normalizar)
+        with urllib.request.urlopen(req, timeout=8, context=contexto()) as r:   # noqa: S310 — só https ou localhost (normalizar)
             d = json.loads(r.read(65536))
             return isinstance(d, dict) and "logins" in d
     except (OSError, ValueError, urllib.error.URLError) as e:

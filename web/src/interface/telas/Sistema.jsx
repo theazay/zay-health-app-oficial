@@ -105,7 +105,7 @@ export function TelaIphone() {
   const nenhum = !!conta.c && !conta.c.aparelhos.length
   useEffect(() => { if (nenhum) setVinculando(true) }, [nenhum])      // fica aberto depois: a chave só aparece uma vez
   return (
-    <TelaDeSistema aba="sistema">
+    <TelaDeSistema aba="iphone">
       <div className="duas">
         <Recepcao i={0} />
         <Aparelhos i={1} conta={conta} vinculando={vinculando} vincular={() => setVinculando(true)} />
