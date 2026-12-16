@@ -1,9 +1,15 @@
 // Versão do Zay Health e o HISTÓRICO (quem mostra é Sistema · Sobre).
 // Regra da família: funcionalidade nova visível = bump aqui + entrada no TOPO do histórico.
 // A versão do servidor (servidor/zay/__init__.py) anda junto: servidor/teste/test_app.py confere.
-export const ZAY_HEALTH_VERSAO = '0.6.1'
+export const ZAY_HEALTH_VERSAO = '0.6.2'
 
 export const HISTORICO = [
+  {
+    versao: '0.6.2', data: '16/12/2026', titulo: 'Campos alinhados',
+    itens: [
+      'Nas metas da Água e dos Anéis, os campos da mesma linha ficam na mesma altura, no computador e no celular.',
+    ],
+  },
   {
     versao: '0.6.1', data: '15/12/2026', titulo: 'Configurações em ordem',
     itens: [

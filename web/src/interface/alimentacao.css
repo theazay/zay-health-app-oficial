@@ -37,7 +37,8 @@
 
 /* metas */
 .p-fusao .ali-metas { display: flex; flex-direction: column; gap: 12px; padding: 12px; margin-bottom: 16px; border-radius: 10px; background: var(--laje-2); border: 1px solid var(--fio); }
-.p-fusao .ali-metas-campos, .p-fusao .ali-novo-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+/* os campos da mesma fila encostam embaixo: o rótulo que quebra em duas linhas não empurra só o campo dele */
+.p-fusao .ali-metas-campos, .p-fusao .ali-novo-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); align-items: end; gap: 12px 10px; }
 .p-fusao .ali-metas label, .p-fusao .ali-novo label, .p-fusao .ali-desc, .p-fusao .ali-campo { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--tinta-2); }
 .p-fusao .ali-metas label small { color: var(--tinta-3); }
 .p-fusao .ali-novo label.larga { grid-column: span 2; }
@@ -146,7 +147,7 @@
 .p-fusao .ps-lista b { color: var(--claro); font-weight: 500; }
 .p-fusao .ps-lista small { color: var(--tinta-3); }
 .p-fusao .ps-lista .ignorado b { color: var(--tinta-3); text-decoration: line-through; }
-.p-fusao .ps-acoes { display: flex; gap: 14px; }
+.p-fusao .ps-acoes { display: flex; gap: 14px; white-space: nowrap; }
 @media (max-width: 760px) {
   .p-fusao .ps-grade { grid-template-columns: minmax(0, 1fr); }
   .p-fusao .ps-form input { height: 40px; font-size: 16px; }

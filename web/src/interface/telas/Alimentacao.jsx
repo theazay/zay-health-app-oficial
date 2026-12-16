@@ -191,7 +191,7 @@ function FormMetas({ fechar }) {
     if (r) fechar()
   }
   const campo = (k, rot, dica) => (
-    <label>{rot}{dica && <small> {dica}</small>}
+    <label><span>{rot}{dica && <small> {dica}</small>}</span>
       <input inputMode="decimal" value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value.replace(/[^\d,.]/g, '').slice(0, 6) })} />
     </label>
   )

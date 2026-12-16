@@ -6,6 +6,10 @@ versão de um computador só tem a etiqueta `local-v1.5.0`.
 
 ## Versão com contas
 
+### 0.6.2 · 16/12/2026 · Campos alinhados
+
+- Nas metas da Água e dos Anéis, os campos da mesma linha ficam na mesma altura, no computador e no celular.
+
 ### 0.6.1 · 15/12/2026 · Configurações em ordem
 
 - Em Sistema, o iPhone vem primeiro e separado; depois, o que é do sistema: Conta, Segurança, Aparência, IA, Administração e Sobre.

@@ -112,7 +112,7 @@ function FormMetasAneis({ atual, fechar }) {
     if (r) fechar()
   }
   const campo = (k, rot, dica) => (
-    <label>{rot}<small> {dica}</small>
+    <label><span>{rot}<small> {dica}</small></span>
       <input inputMode="numeric" value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value.replace(/\D/g, '').slice(0, 4) })} />
     </label>
   )
