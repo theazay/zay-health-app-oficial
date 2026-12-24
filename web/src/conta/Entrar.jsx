@@ -185,6 +185,7 @@ export function Cadastro() {
             <li><b>O que guardamos:</b> as medidas que o seu iPhone enviar (coração, sono, treinos, atividade, peso), o que você anotar de comida e água, e este cadastro.</li>
             <li><b>Para quê:</b> só para mostrar a você os seus números. Nada vai para propaganda, e para outra empresa só vai o que você ligar: a IA ou o Zay Hub.</li>
             <li><b>IA:</b> nasce desligada. Se você ligar e guardar a sua própria chave, um resumo em números do dia vai à empresa de IA que você escolher, e só quando você pedir. Dá para desligar quando quiser.</li>
+            <li><b>Agentes:</b> são tarefas que você cria. Só trabalham sozinhos se você ligar isso, à parte: aí, no horário de cada um, o resumo em números das consultas dele vai à mesma empresa de IA, mesmo com o app fechado. O que você escreve na conversa ou num agente (a mensagem, a descrição e o pedido dele) também vai a essa empresa, com a sua chave: não escreva ali o que não quer que ela leia. O que eles respondem fica aqui dentro.</li>
             <li><b>Zay Hub:</b> nasce desligado. Se você criar a chave, a sua água do dia, só em números, passa pelo Discord para avisar e anotar. Nenhuma outra medida vai.</li>
             <li><b>Onde:</b> em um servidor particular, cifrados com uma chave só da sua conta.</li>
             <li><b>Quem pode ver:</b> você. Quem administra o servidor guarda a chave-mestra e, tecnicamente, conseguiria abrir: entre só se confia nessa pessoa. Na tela dela aparecem só o seu nome, o e-mail e a data da conta.</li>

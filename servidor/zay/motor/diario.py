@@ -106,6 +106,11 @@ def _conectar(pessoa):
     return con
 
 
+def abrir(pessoa):
+    """A conexão aberta, para o motor dos agentes guardar as tabelas dele (agentes*) no mesmo banco cifrado."""
+    return _conectar(pessoa)
+
+
 def _agora():
     return datetime.now().isoformat(timespec="seconds")
 

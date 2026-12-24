@@ -27,7 +27,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import VERSAO, correio, hub, ia, vinculo
+from . import VERSAO, agentes, agentes_app, correio, hub, ia, vinculo
 from .cofre import Chaveiro, ErroCofre
 from .config import ErroConfig
 from .contas import Contas, normalizar_email
@@ -36,7 +36,7 @@ from .motor import diario, marcas
 from .pessoa import Pessoas, SemEspaco, abrir_gzip
 
 COOKIE, COOKIE_FLUXO = "__Host-zh", "__Host-zh-fluxo"
-TERMO = "2026-12-15.4"                                     # mudou o texto do aceite (web/src/conta): muda aqui
+TERMO = "2026-12-24.2"                                     # mudou o texto do aceite (web/src/conta): muda aqui
 MB = 1024 * 1024
 MAX_CORPO, MAX_ENVIO, MAX_EXPORT = 1 * MB, 32 * MB, 2048 * MB    # o maior envio real visto tem 1 MB
 _RE_DESAFIO = re.compile(r"^[A-Za-z0-9_-]{43}$")
@@ -124,6 +124,16 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
     app.state.contas, app.state.pessoas = contas, pessoas
     host = config.endereco.split("://", 1)[1]
 
+    # Os agentes (zay/agentes.py, igual em todos os apps Zay): moram no diario.db de cada pessoa, que é cifrado, e falam com a IA
+    # só por zay/ia.py. O que eles leem é o que zay/agentes_app.py deixa: resumo em números. A agenda liga em `servir`, nunca aqui.
+    def _ia_do_agente(p, system, usuario):
+        if not agentes_app.sistema_permitido(system, agentes.REGRAS.format(app=agentes_app.NOME)):
+            raise ia.ErroIA("aqui, o que você escreve não vai para a IA")
+        return ia.agente(http_ia, p, system, usuario)
+    motor = app.state.agentes = agentes.Motor(agentes_app, agentes.Ambiente(
+        banco=diario.abrir, ia=ia.estado, completar=_ia_do_agente, ativa=contas.ativa, pessoa=pessoas.de, ids=contas.ids,
+        anotar=lambda p, evento: contas.anotar(evento, p.id), erros_ia=(ia.ErroIA,)))
+
     # ------------------------------------------------------------ a portaria ---
 
     @app.middleware("http")
@@ -131,9 +141,9 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
         caminho = request.url.path
         if (request.headers.get("host") or "").lower() != host:
             r = JSONResponse({"erro": "abra pelo endereço do Zay Health"}, 421)
-        elif request.method not in ("GET", "HEAD", "POST"):
+        elif request.method not in ("GET", "HEAD", "POST", "PUT", "DELETE") or (request.method in ("PUT", "DELETE") and not caminho.startswith("/api/agentes/")):
             r = JSONResponse({"erro": "método não usado aqui"}, 405)
-        elif request.method == "POST" and caminho != "/hae" and not caminho.startswith(("/api/central/", "/api/hub/")) and not _do_site(request):
+        elif request.method not in ("GET", "HEAD") and caminho != "/hae" and not caminho.startswith(("/api/central/", "/api/hub/")) and not _do_site(request):
             r = JSONResponse({"erro": "pedido vindo de outro site"}, 403)
         else:
             r = await seguir(request)
@@ -528,7 +538,7 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
         s = _recente(request)
         p, pid = pessoas.de(s["pessoa_id"]), s["pessoa_id"]
         textos = {"saude.json": gzip.decompress(p.retrato()), "diario.json": diario.ler(p), "marcas.json": marcas.ler(p),
-                  "preferencias.json": diario.ler_ajuste(p, "preferencias", {}),
+                  "preferencias.json": diario.ler_ajuste(p, "preferencias", {}), "agentes.json": motor.exportar(p),
                   "conta.json": {"conta": contas.pessoa(pid), "logins": contas.identidades(pid), "aparelhos": contas.aparelhos(pid),
                                  "sessoes": contas.sessoes(pid), "hub": contas.hub(pid), "acessos": contas.acessos(pid, 100000)}}
         contas.anotar("dados exportados", pid)
@@ -544,6 +554,7 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
             if str(d.get("email") or "").strip().lower() != s["email"]:
                 raise Recusa(400, "digite o seu e-mail para confirmar")
             contas.apagar(s["pessoa_id"])
+            motor.esquecer(s["pessoa_id"])
             pessoas.esquecer(s["pessoa_id"])
             r = JSONResponse({"ok": True})
             _tirar_cookie(r, COOKIE)
@@ -638,6 +649,7 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
                 raise Recusa(400, "digite o e-mail da pessoa para confirmar")
             pid = _outra(d)
             contas.apagar(pid, sem_volta=True)
+            motor.esquecer(pid)
             pessoas.esquecer(pid)
             return {"ok": True}
         return await run_in_threadpool(fazer)
@@ -834,6 +846,26 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
             raise Recusa(409, str(e)) from None
         except ValueError as e:
             raise Recusa(400, str(e)) from None
+
+    # -------------------------------------------------------------- agentes ---
+    # As rotas são as do contrato comum, montadas pelo motor, e todas partem de `_dona`. Do Health NÃO sai resultado de agente
+    # para o Hub: `do_hub` não é passado, então /api/hub/agentes não existe. Todo corpo passa antes por `agentes_app.porta`.
+
+    @app.get("/api/agentes/porta")
+    def porta_dos_agentes(request: Request):
+        _dona(request)
+        return {"textoLivre": agentes_app.TEXTO_DA_PESSOA_NA_IA}
+
+    async def _json_dos_agentes(request):
+        d = await _json(request)
+        try:
+            return agentes_app.porta(request.method, request.url.path, d)
+        except agentes_app.Fechado as e:
+            raise Recusa(409, str(e), motivo="texto-fechado") from None
+
+    def _limitar(p, nome, teto, segundos):
+        ritmo.contar((nome, p.id), teto, segundos)
+    agentes.montar_rotas(app, motor, dona=_dona, ler_json=_json_dos_agentes, recusa=Recusa, limitar=_limitar, conversa=True)
 
     @app.post("/api/importar")
     async def importar(request: Request):

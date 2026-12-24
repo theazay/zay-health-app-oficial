@@ -24,7 +24,7 @@ from certificados import contexto  # noqa: E402
 from entrar import Login  # noqa: E402
 from moldura import Moldura, barra_escura  # noqa: E402
 
-VERSAO = "0.6.2"
+VERSAO = "0.7.0"
 APP_NOME = "Zay Health Cloud"
 MUTEX_NOME = "ZayHealthCloud"
 COR_FUNDO = "#06050c"

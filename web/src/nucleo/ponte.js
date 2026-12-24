@@ -89,6 +89,11 @@ export async function postar(rota, corpo) {
   return resposta(await fetch(rota, { method: 'POST', headers: { ...cab(), 'Content-Type': 'application/json' }, body: JSON.stringify(corpo || {}) }))
 }
 
+/** PUT e DELETE: só os agentes usam (o servidor recusa os dois no resto do app). */
+export async function mandar(metodo, rota, corpo) {
+  return resposta(await fetch(rota, { method: metodo, headers: { ...cab(), 'Content-Type': 'application/json' }, ...(corpo ? { body: JSON.stringify(corpo) } : {}) }))
+}
+
 async function buscarRetrato() {
   const base = await pegar('/api/retrato')
   marcaAtual = base.marca || null

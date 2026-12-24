@@ -6,6 +6,14 @@ versão de um computador só tem a etiqueta `local-v1.5.0`.
 
 ## Versão com contas
 
+### 0.7.0 · 24/12/2026 · Agentes e conversa
+
+- Agentes: tarefas que você cria e que olham os seus números no horário combinado (resumo da semana, água abaixo da meta, treino contra recuperação, meta da semana) e deixam um recado.
+- Conversa: um ícone no topo abre o painel onde chegam os recados e onde você pergunta sobre sono, treinos, água, recuperação, peso e movimento. Ela só lê: não grava nem apaga nada.
+- Você cria um agente por um modelo pronto, do zero ou pedindo na conversa. Ele nasce pausado, e "Testar agora" mostra como responde.
+- Em Sistema > IA: a chave "Agentes podem trabalhar sozinhos", que nasce desligada, e os limites de agentes, de execuções por dia e de tokens por mês.
+- À IA que você escolheu vão o que você escreve na conversa ou num agente e, do app, só resumos em números. O termo do cadastro mudou para dizer isso. O recado fica no app: não vai para o Discord.
+
 ### 0.6.2 · 16/12/2026 · Campos alinhados
 
 - Nas metas da Água e dos Anéis, os campos da mesma linha ficam na mesma altura, no computador e no celular.

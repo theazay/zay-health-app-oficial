@@ -5,6 +5,9 @@ import { aneisDe, diaCurto, numero } from '../../nucleo/consultas.js'
 import { Ic, Janela, useStatus } from './pecas.jsx'
 import { Aneis } from './graficos.jsx'
 import { diaAno, eventosAgrupados, haQuanto } from './dados.js'
+import { acoesDosAgentes, useAgentes } from '../../nucleo/agentes-loja.js'
+import { recadosImportantes } from '../../nucleo/agentes.js'
+import { Icone } from '../icones.jsx'
 
 const IC_EVENTO = { coracao: 'pulso', som: 'som', mente: 'mente', outro: 'sinal' }
 
@@ -55,10 +58,28 @@ export function Avisos() {
   const { dados, dia, setDia } = app
   const grupos = useMemo(() => eventosAgrupados(dados, dia), [dados, dia])
   const lista = grupos.slice(0, 4)
+  // os recados importantes dos agentes que a pessoa ainda não viu: abrem a conversa
+  const agentes = useAgentes()
+  const recados = agentes.estado ? recadosImportantes(agentes.estado.conversa).slice(-2).reverse() : []
   return (
     <Janela nome="Avisos do Sistema" sub={grupos.length ? `${grupos.length} ${grupos.length === 1 ? 'registro' : 'registros'} até este dia` : null} className="st-avisos" ordem={3}
       acao={<button type="button" className="st-link" onClick={() => abrir('coracao')}>todos <Ic nome="dir" tam={13} /></button>}>
-      {!lista.length ? <p className="st-nota">Nenhum aviso do relógio até este dia.</p> : (
+      {recados.length > 0 && (
+        <ul className="st-avisos-lista st-avisos-agentes" aria-label="Recados dos seus agentes">
+          {recados.map(m => (
+            <li key={m.id}>
+              <button type="button" onClick={() => acoesDosAgentes.abrir('conversa')} aria-label={`${m.nome}: abrir a conversa`}>
+                <Icone nome={m.icone} tamanho={16} />
+                <span className="st-aviso-txt">
+                  <span className="st-aviso-nome">{m.titulo || m.nome}{m.titulo && m.titulo !== m.nome ? <b> · {m.nome}</b> : null}</span>
+                  <span className="st-aviso-det">{m.texto}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!lista.length ? (recados.length ? null : <p className="st-nota">Nenhum aviso do relógio até este dia.</p>) : (
         <ul className="st-avisos-lista">
           {lista.map(g => (
             <li key={g.chave} className={g.categoria === 'coracao' && g.secao !== 'ecg' ? 'luz-pena' : ''}>

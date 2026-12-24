@@ -43,7 +43,9 @@ def servir(c):
     from .web import criar
     # a nossa linha de erro (web.py) não leva a mensagem; a do uvicorn levaria, com a pilha inteira
     logging.getLogger("uvicorn.error").addFilter(lambda r: not r.exc_info)
-    uvicorn.run(criar(c), host="127.0.0.1", port=c.porta, proxy_headers=True, forwarded_allow_ips="127.0.0.1",
+    app = criar(c)
+    app.state.agentes.iniciar()                          # a agenda dos agentes: só aqui, onde o servidor sobe de verdade
+    uvicorn.run(app, host="127.0.0.1", port=c.porta, proxy_headers=True, forwarded_allow_ips="127.0.0.1",
                 access_log=False, server_header=False, log_level="warning")
 
 

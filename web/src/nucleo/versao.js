@@ -1,9 +1,19 @@
 // Versão do Zay Health e o HISTÓRICO (quem mostra é Sistema · Sobre).
 // Regra da família: funcionalidade nova visível = bump aqui + entrada no TOPO do histórico.
 // A versão do servidor (servidor/zay/__init__.py) anda junto: servidor/teste/test_app.py confere.
-export const ZAY_HEALTH_VERSAO = '0.6.2'
+export const ZAY_HEALTH_VERSAO = '0.7.0'
 
 export const HISTORICO = [
+  {
+    versao: '0.7.0', data: '24/12/2026', titulo: 'Agentes e conversa',
+    itens: [
+      'Agentes: tarefas que você cria e que olham os seus números no horário combinado (resumo da semana, água abaixo da meta, treino contra recuperação, meta da semana) e deixam um recado.',
+      'Conversa: um ícone no topo abre o painel onde chegam os recados e onde você pergunta sobre sono, treinos, água, recuperação, peso e movimento. Ela só lê: não grava nem apaga nada.',
+      'Você cria um agente por um modelo pronto, do zero ou pedindo na conversa. Ele nasce pausado, e "Testar agora" mostra como responde.',
+      'Em Sistema > IA: a chave "Agentes podem trabalhar sozinhos", que nasce desligada, e os limites de agentes, de execuções por dia e de tokens por mês.',
+      'À IA que você escolheu vão o que você escreve na conversa ou num agente e, do app, só resumos em números. O termo do cadastro mudou para dizer isso. O recado fica no app: não vai para o Discord.',
+    ],
+  },
   {
     versao: '0.6.2', data: '16/12/2026', titulo: 'Campos alinhados',
     itens: [

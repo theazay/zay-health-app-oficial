@@ -202,6 +202,12 @@ class Contas:
                             (pessoa_id,)).fetchone()
             return dict(r) if r else None
 
+    def ativa(self, pessoa_id):
+        """True (os agentes podem trabalhar por ela), False (suspensa ou sem cadastro) ou None (não existe mais)."""
+        with self._con() as con:
+            r = con.execute("SELECT estado, bloqueada FROM pessoas WHERE id = ?", (pessoa_id,)).fetchone()
+        return None if r is None else r["estado"] == "ativa" and not r["bloqueada"]
+
     def ids(self):
         with self._con() as con:
             return [r["id"] for r in con.execute("SELECT id FROM pessoas ORDER BY criada_em")]

@@ -6,6 +6,8 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react'
 import { resumoParaIA } from '../../nucleo/consultas.js'
 import { pegar, postar } from '../../nucleo/ponte.js'
+import { acoesDosAgentes, lerAgentes, useAgentes } from '../../nucleo/agentes-loja.js'
+import { tokensEmTexto } from '../../nucleo/agentes.js'
 import { useSessao } from '../../nucleo/sessao.js'
 import { useCentral } from '../contexto.js'
 import { Icone } from '../icones.jsx'
@@ -138,6 +140,60 @@ function Provedor({ i, e, indo, agir, testar, teste }) {
   )
 }
 
+/** Os agentes em Sistema > IA: o interruptor "trabalhar sozinhos" (nasce desligado) e os tetos de gasto. */
+function AgentesNaIA({ i, e }) {
+  const { estado } = useAgentes()
+  const [erro, setErro] = useState('')
+  const [indo, setIndo] = useState(false)
+  const [tetos, setTetos] = useState(null)
+  const aj = estado && estado.ajustes
+  useEffect(() => { if (aj) setTetos(aj.tetos) }, [aj && JSON.stringify(aj.tetos)])
+  if (!aj || !tetos) return null
+  const lim = aj.limites
+  const ajustar = async m => {
+    setErro(''); setIndo(true)
+    try { await acoesDosAgentes.ajustar(m) } catch (err) { setErro(String(err.message || err)) } finally { setIndo(false) }
+  }
+  const campos = [
+    ['agentes', 'Quantos agentes posso ter', 1, lim.agentes, 1],
+    ['porDia', 'Execuções por dia, no máximo', 1, lim.porDia, 1],
+    ['tokensMes', 'Tokens por mês, no máximo', lim.tokensMesMin, lim.tokensMesMax, 10000],
+  ]
+  const mudou = campos.some(([k]) => tetos[k] !== aj.tetos[k])
+  const valido = campos.every(([k, , min, max]) => Number.isInteger(tetos[k]) && tetos[k] >= min && tetos[k] <= max)
+  const pronta = e.ligada && e.configurada
+  return (
+    <Painel i={i} titulo="Agentes" sub="tarefas que você cria na conversa: olham os seus números no horário combinado e deixam um recado"
+      acao={<button type="button" className="bt" onClick={() => acoesDosAgentes.abrir('agentes')}>Ver os agentes</button>}>
+      {erro && <p className="rc-erro" role="alert">{erro}</p>}
+      <div className="sis-ia-ligar">
+        <button type="button" role="switch" aria-checked={aj.sozinhos} aria-label="Agentes podem trabalhar sozinhos" disabled={indo || (!aj.sozinhos && !pronta)}
+          className={`sis-chave ${aj.sozinhos ? 'on' : ''}`} onClick={() => ajustar({ sozinhos: !aj.sozinhos })}><i aria-hidden="true" /></button>
+        <div>
+          <b>{aj.sozinhos ? 'Podem trabalhar sozinhos' : 'Só trabalham quando você pede'}</b>
+          <p>{pronta || aj.sozinhos
+            ? 'Ligado, cada agente roda no horário dele, mesmo com o app fechado, e manda à empresa de IA escolhida acima o pedido que você escreveu nele e o resumo em números das consultas que você marcou. Desligado, só o "Testar agora" chama a IA.'
+            : 'Para ligar, a IA precisa estar ligada e com chave. Sem ela, só os agentes com condição avisam, com um texto fixo do app.'}</p>
+          <p>O que você escreve na conversa ou num agente também vai a essa empresa. Nunca vão o seu nome, o seu e-mail, o que você escreveu que comeu, nem as medidas completas. O recado fica dentro do app: não vai para o Discord.</p>
+        </div>
+      </div>
+      <form className="porta-form ct-form sis-ag-tetos" onSubmit={ev => { ev.preventDefault(); if (valido) ajustar({ tetos }) }}>
+        {campos.map(([k, rotulo, min, max, passo]) => (
+          <label key={k}>{rotulo}
+            <input type="number" inputMode="numeric" min={min} max={max} step={passo} value={Number.isFinite(tetos[k]) ? tetos[k] : ''}
+              onChange={ev => setTetos({ ...tetos, [k]: ev.target.value === '' ? null : Number(ev.target.value) })} />
+            <small className="fraco">de {min.toLocaleString('pt-BR')} a {max.toLocaleString('pt-BR')}</small>
+          </label>
+        ))}
+        <div className="acoes-linha">
+          <button type="submit" className="bt" disabled={indo || !mudou || !valido}>Guardar os limites</button>
+          <span className="fraco">Hoje: <b className="num">{estado.uso.hoje}</b> de {aj.tetos.porDia} execuções · neste mês: <b className="num">{tokensEmTexto(estado.uso.tokensMes)}</b> de {tokensEmTexto(aj.tetos.tokensMes)} tokens</span>
+        </div>
+      </form>
+    </Painel>
+  )
+}
+
 export default function TelaIA() {
   const { pessoa } = useSessao()
   const e = useEstadoIA()
@@ -148,13 +204,13 @@ export default function TelaIA() {
     setErro(''); setTeste(false); setIndo(true)
     try { await f(); return true } catch (err) { setErro(String(err.message || err)); return false } finally { setIndo(false) }
   }
-  const agir = (acao, corpo) => rodar(async () => guardar(pessoa.etiqueta, await postar(`/api/ia/${acao}`, corpo)))
+  const agir = (acao, corpo) => rodar(async () => { guardar(pessoa.etiqueta, await postar(`/api/ia/${acao}`, corpo)); lerAgentes() })
   const testar = () => rodar(async () => { await postar('/api/ia/testar', {}); setTeste(true) })
   return (
     <TelaDeSistema aba="ia">
       {(erro || (e && e.erro)) && <p className="rc-erro" role="alert">{erro || e.erro}</p>}
       {!e && <p className="fraco">Lendo…</p>}
-      {e && !e.erro && <><Ligar i={0} e={e} indo={indo} agir={agir} /><Provedor i={1} e={e} indo={indo} agir={agir} testar={testar} teste={teste} /></>}
+      {e && !e.erro && <><Ligar i={0} e={e} indo={indo} agir={agir} /><Provedor i={1} e={e} indo={indo} agir={agir} testar={testar} teste={teste} /><AgentesNaIA i={2} e={e} /></>}
     </TelaDeSistema>
   )
 }

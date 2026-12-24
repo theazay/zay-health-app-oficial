@@ -13,6 +13,8 @@ import '@fontsource/inter-tight/latin-600.css'
 import '@fontsource/jetbrains-mono/latin-400.css'
 import '@fontsource/jetbrains-mono/latin-500.css'
 import { usePonte } from '../nucleo/ponte.js'
+import { acoesDosAgentes, useAgentes, useAgentesEmDia } from '../nucleo/agentes-loja.js'
+import PainelConversa, { BotaoConversa } from './conversa/PainelConversa.jsx'
 import { diaLongo, somarDias, diaDaSemana, NIVEIS, duracaoH, numero, pesoAte } from '../nucleo/consultas.js'
 import Marca from './marca.jsx'
 import { Icone } from './icones.jsx'
@@ -119,6 +121,12 @@ export default function Interface({ rota = '' }) {
   const fecharGaveta = useCallback(() => setGaveta(false), [])
   useEffect(() => { setGaveta(false) }, [area])
   const ctx = useMemo(() => ({ app, area, ir, trocarTema, abrirGaveta }), [app, area, ir, trocarTema, abrirGaveta])
+  // o painel de conversa e agentes: mora na raiz, por cima de tudo, e abre pelo ícone do topo (a barra de baixo do celular não muda)
+  const agentes = useAgentes()
+  useAgentesEmDia()
+  const acoesDoPainel = useMemo(() => ({ ...acoesDosAgentes,
+    abrirTela: tela => { acoesDosAgentes.fechar(); ir(TELAS[tela] ? tela : 'central') },
+    irParaIA: () => { acoesDosAgentes.fechar(); ir('ia') } }), [ir])
   const p = useMemo(() => prontidao(app.dados, app.noites, dia), [app, dia])
   const stCtx = useMemo(() => ({ app, p, abrir: ir, ontem: somarDias(dia, -1) }), [app, p, ir, dia])
   const Tela = TELAS[area]
@@ -146,6 +154,7 @@ export default function Interface({ rota = '' }) {
             </div>
           </div>
           {gaveta && <Gaveta p={p} fechar={fecharGaveta} />}
+          {agentes.painel && agentes.estado && <PainelConversa estado={agentes.estado} acoes={acoesDoPainel} fechar={acoesDosAgentes.fechar} abaInicial={agentes.painel.aba} />}
         </div>
       </MovCtx.Provider>
       </StCtx.Provider>
@@ -215,6 +224,7 @@ function Trilho({ area, ir, p }) {
 function Topo({ tema }) {
   const { app, area, ir } = React.useContext(CentralCtx)
   const { dia, hoje, setDia, dias } = app
+  const agentes = useAgentes()
   // o tema mora em Sistema · Aparência (regra da família: nada de trocar tema pelo topo)
   const [aberto, setAberto] = useState(null) // 'cal' | null
   const fechar = useCallback(() => setAberto(null), [])
@@ -237,6 +247,7 @@ function Topo({ tema }) {
       </div>
       <div className="topo-acoes">
         {dia !== hoje && <button type="button" className="bt" onClick={() => setDia(hoje)}>Hoje</button>}
+        {agentes.estado && <BotaoConversa naoLidos={agentes.estado.naoLidos} aberto={!!agentes.painel} aoAbrir={() => acoesDosAgentes.abrir('conversa')} />}
         <div className="ancora">
           <button type="button" className={`bt-ic ${aberto === 'cal' ? 'on' : ''}`} aria-label="Escolher outro dia"
             aria-expanded={aberto === 'cal'} onClick={() => setAberto(aberto === 'cal' ? null : 'cal')}>

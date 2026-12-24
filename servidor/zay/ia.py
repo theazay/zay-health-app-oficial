@@ -3,8 +3,12 @@
 - DESLIGADA por padrão. Ter chave não liga: ligar é uma escolha à parte, anotada no histórico da conta.
 - A chave mora no diario.db da pessoa, que é cifrado com a chave só dela (cofre.py). Sai do servidor apenas no pedido ao
   provedor que ela escolheu; a tela recebe só os 4 últimos caracteres, e o "Baixar tudo" não a leva.
-- Vai só um RESUMO em números, reconstruído aqui campo a campo: nada de nome, texto livre nem medida bruta. O navegador
-  não escreve o pedido. A resposta é texto para ler; nada dela entra no banco.
+- Vai só um RESUMO em números, reconstruído aqui campo a campo: nada de nome, texto livre nem medida bruta. Nos botões de explicar, o
+  navegador não escreve o pedido. A resposta é texto para ler; nada dela entra no banco.
+- Os agentes (agentes.py) também saem por aqui, em `agente`. Dos DADOS do app vai só o resultado das consultas de
+  agentes_app.py, que é resumo em números conferido campo a campo lá. Vai também o que a pessoa ESCREVE ao agente (a
+  mensagem na conversa, com as últimas como contexto, a descrição de um rascunho e o pedido do agente): é texto dela, e o
+  termo avisa. Vale a mesma escolha da pessoa, conferida na hora de cada pedido.
 - Os endereços são fixos: provedor com endereço livre deixaria uma conta usar o servidor para bater em outras máquinas.
 """
 import json
@@ -260,14 +264,29 @@ def _post(http, url, corpo, cabecalhos):
 
 
 def _completar(http, provedor, modelo, chave, system, usuario):
+    return _pedir(http, provedor, modelo, chave, system, usuario)[0]
+
+
+def _inteiro(v):
+    return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 10 ** 9 else 0
+
+
+MAX_TOKENS_AGENTE = 2048                  # o recado do agente precisa chegar inteiro: cortado, é erro
+
+
+def _pedir(http, provedor, modelo, chave, system, usuario, inteira=False):
+    """→ (texto, tokens de entrada, tokens de saída), os dois últimos como o provedor informou (0 se não informou).
+    Com `inteira`, resposta que o provedor cortou no teto vira erro em vez de texto pela metade."""
     _, formato, base, _, _ = PERFIS[provedor]
     if formato == "anthropic":
-        r = _post(http, base + "/v1/messages", {"model": modelo, "max_tokens": MAX_TOKENS, "system": system,
+        r = _post(http, base + "/v1/messages", {"model": modelo, "max_tokens": MAX_TOKENS_AGENTE if inteira else MAX_TOKENS, "system": system,
                                                 "messages": [{"role": "user", "content": usuario}]},
                   {"x-api-key": chave, "anthropic-version": "2023-06-01"})
         if r.get("stop_reason") == "refusal":
             raise ErroIA("a IA preferiu não responder")
-        partes = r.get("content")
+        cortada = r.get("stop_reason") == "max_tokens"
+        partes, uso = r.get("content"), r.get("usage") if isinstance(r.get("usage"), dict) else {}
+        entrada, saida = _inteiro(uso.get("input_tokens")), _inteiro(uso.get("output_tokens"))
     else:
         corpo = {"model": modelo, "max_tokens": MAX_TOKENS_OPENAI, "temperature": 0.3,
                  "messages": [{"role": "system", "content": system}, {"role": "user", "content": usuario}]}
@@ -275,13 +294,26 @@ def _completar(http, provedor, modelo, chave, system, usuario):
             corpo["thinking"] = {"type": "disabled"}
         r = _post(http, base + "/chat/completions", corpo, {"Authorization": f"Bearer {chave}"})
         escolhas = r.get("choices") or [{}]
-        partes = (escolhas[0].get("message") or {}).get("content")
+        cortada = escolhas[0].get("finish_reason") == "length"
+        partes, uso = (escolhas[0].get("message") or {}).get("content"), r.get("usage") if isinstance(r.get("usage"), dict) else {}
+        entrada, saida = _inteiro(uso.get("prompt_tokens")), _inteiro(uso.get("completion_tokens"))
     if isinstance(partes, list):
         partes = "".join(str(b.get("text") or "") for b in partes if isinstance(b, dict))
     texto = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", str(partes or "")).strip()
     if not texto:
         raise ErroIA("a IA devolveu uma resposta vazia")
-    return texto if len(texto) <= MAX_TEXTO else texto[:MAX_TEXTO].rsplit(" ", 1)[0] + "…"
+    if inteira and (cortada or len(texto) > MAX_TEXTO):
+        raise ErroIA("a resposta da IA veio cortada")
+    return (texto if len(texto) <= MAX_TEXTO else texto[:MAX_TEXTO].rsplit(" ", 1)[0] + "…"), entrada, saida
+
+
+def agente(http, p, system, usuario):
+    """Um pedido do motor dos agentes. A escolha da pessoa é conferida AQUI, na hora: desligou, não sai mais nada."""
+    if not _ler(p)["ligada"]:
+        raise ErroIA("a IA está desligada: ligue em Sistema > IA")
+    texto, entrada, saida = _pedir(http, *_com_chave(p), system, usuario, inteira=True)
+    # provedor que não conta os tokens: estimativa por tamanho, para o teto do mês não ficar de enfeite
+    return {"texto": texto, "entrada": entrada or (len(system) + len(usuario)) // 3, "saida": saida or len(texto) // 3}
 
 
 def _com_chave(p):

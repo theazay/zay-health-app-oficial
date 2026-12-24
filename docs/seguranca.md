@@ -60,9 +60,40 @@ backup que dependa dela. Se a suspeita for vazamento da mestra, trocar **não ba
 - Cada pessoa usa a própria chave. Ela mora no `diario.db` dela (SQLCipher, com a chave só daquela conta), vai apenas ao
   provedor escolhido e nunca volta para a tela, nem no "Baixar tudo". Quem administra o servidor com root consegue lê-la.
 - Ligar e desligar fica no histórico da conta. Ter chave guardada não liga nada.
-- Vai só um resumo em números, reconstruído campo a campo em `servidor/zay/ia.py`: nome, e-mail, texto de refeição e
-  medida bruta não passam nem que a tela mande. Os endereços dos provedores são fixos no código.
+- Dos dados do app vai só um resumo em números, reconstruído campo a campo em `servidor/zay/ia.py`: nome, e-mail, texto de
+  refeição e medida bruta não passam nem que a tela mande. O que a pessoa escreve a um agente também vai (ver Agentes). Os endereços dos provedores são fixos no código.
 - O que a empresa de IA faz com o resumo segue os termos dela, não os nossos.
+
+### Agentes
+
+Um agente é uma tarefa que a pessoa cria no painel de conversa: no horário combinado ele olha os números dela e deixa um
+recado. O motor (`servidor/zay/agentes.py`) é igual em todos os apps Zay; o que ele enxerga no Health é só o que
+`servidor/zay/agentes_app.py` deixa.
+
+- **Não abrem um terceiro caminho de saída.** Falam com a IA pelo mesmo `ia.py`, com a chave e a escolha da própria pessoa,
+  conferida na hora de cada pedido: IA desligada, nada sai.
+- **O que muda: um resumo pode sair sem a pessoa estar olhando.** Por isso há um segundo interruptor, em Sistema > IA,
+  "Agentes podem trabalhar sozinhos", que nasce desligado. Sem ele, só o botão "Testar agora" chama a IA. Agente novo nasce
+  pausado, e há teto de agentes, de execuções por dia e de tokens por mês. O termo do cadastro diz isto.
+- **Vai só resumo em números.** Cada consulta (sono, treinos, água, recuperação, peso, atividade) devolve uma forma fechada,
+  conferida campo a campo: médias, contagens e totais. Não passam nome, e-mail, medida bruta, nome de treino, rota nem o
+  texto do diário. Isto vale para os DADOS do app; o que a pessoa escreve é outro assunto (ver abaixo).
+- **O recado fica no app.** `/api/hub/agentes` não existe aqui e `agentes_app.py` declara `DISCORD = False`: o motor recusa
+  agente com `discord` e não entrega nada. Do Health, pelo Hub, só sai a água. Um teste garante.
+- **Número inventado não aparece.** O texto da IA é conferido contra os resultados; número que não veio deles, ou resposta
+  cortada, vira falha e não recado. O agente não dá diagnóstico nem sugere remédio ou dose, e em sinal preocupante orienta
+  procurar um profissional.
+- **O que a pessoa escreve ao agente vai à IA dela.** A mensagem na conversa (com as últimas como contexto, e nelas os
+  recados e os nomes dos agentes), a descrição de um rascunho e o pedido próprio de um agente vão ao provedor que ela
+  escolheu, com a chave dela. É texto livre: ali ela pode contar algo de saúde. O termo avisa, e a tela diz ao lado de cada
+  campo de escrever. Fica no `diario.db` cifrado, vai no "Baixar tudo" e não entra em registro nem no histórico da conta.
+  A conversa só lê: não grava no diário nem muda agente.
+- **A chave disso é `TEXTO_DA_PESSOA_NA_IA`, em `agentes_app.py`.** Em `False`, duas trancas: na entrada, as rotas de
+  conversa e de rascunho respondem 409 e o pedido de um agente é trocado pelo do modelo pronto (ou nenhum, e aí ele precisa
+  de uma condição); na saída, só o pedido de execução de agente passa para o `ia.py`. Mudar o valor muda o termo e a data.
+- **Isolamento e conta.** Agentes, recados e uso moram no `diario.db` cifrado de cada pessoa; toda rota parte da sessão.
+  Vão no "Baixar tudo" (`agentes.json`) e somem com a conta. Conta suspensa não trabalha.
+- `PUT` e `DELETE` existem só em `/api/agentes/`, e a origem do pedido é conferida em todo método que muda algo.
 
 ## Zay Hub (Discord)
 
@@ -99,7 +130,7 @@ saúde, não entra em conta nenhuma e não apaga ninguém.
 | Direito | Onde |
 |---|---|
 | Consentir | Cadastro, com a versão do termo e a data registradas |
-| Ver e levar os dados | Conta > Seus dados > exportar. Vai tudo: resumo, diário, marcas, preferências, conta e cada envio original |
+| Ver e levar os dados | Conta > Seus dados > exportar. Vai tudo: resumo, diário, marcas, preferências, agentes e recados, conta e cada envio original |
 | Corrigir | Nome, nascimento, sexo, altura e peso em Perfil; o diário, na própria tela. E-mail em Sistema > Conta |
 | Apagar | Conta > apagar (ou "Não concordo", no cadastro). Some do servidor na hora; ver abaixo os backups |
 

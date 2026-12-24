@@ -107,6 +107,22 @@ const DESENHOS = {
     </>
   ),
   ok: <path d="M4.4 10.4l3.6 3.4 7.6-7.6" />,
+  // o painel de conversa (interface/conversa)
+  conversa: (
+    <>
+      <path d="M3 5.400a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6.200a2 2 0 0 1-2 2H9.400L5.600 16.800v-3.200H5a2 2 0 0 1-2-2z" />
+      <path d="M7 7.300h6M7 9.900h3.600" />
+    </>
+  ),
+  enviar: <path d="M10 16V4.400M5.400 8.800L10 4.200l4.600 4.600" />,
+  // dos agentes (servidor/zay/agentes_app.py, ICONES)
+  gota: <path d="M10 2.8c2.6 3.2 4.8 5.9 4.8 8.7a4.8 4.8 0 0 1-9.6 0c0-2.800 2.200-5.500 4.800-8.700z" />,
+  balanca: (
+    <>
+      <rect x="3" y="3" width="14" height="14" rx="3" />
+      <path d="M6.6 8.200a4.800 4.800 0 0 1 6.800 0M10 8.6l1.300-1.900" />
+    </>
+  ),
 }
 
 export function Icone({ nome, tamanho = 18, className = '' }) {
