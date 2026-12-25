@@ -807,10 +807,10 @@ class Motor:
             return "teto-tokens"
         return None
 
-    _FRASES = {"ia-desligada": "a IA está desligada: ligue em Sistema > IA",
-               "sem-chave": "falta a chave da IA: configure em Sistema > IA",
-               "sozinhos-desligado": "os agentes não estão liberados para trabalhar sozinhos: ligue em Sistema > IA",
-               "teto-tokens": "o teto de tokens do mês acabou: aumente em Sistema > IA ou espere o mês virar",
+    _FRASES = {"ia-desligada": "a IA está desligada: ligue em Ajustes > IA",
+               "sem-chave": "falta a chave da IA: configure em Ajustes > IA",
+               "sozinhos-desligado": "os agentes não estão liberados para trabalhar sozinhos: ligue em Ajustes > IA",
+               "teto-tokens": "o teto de tokens do mês acabou: aumente em Ajustes > IA ou espere o mês virar",
                "teto-dia": "o teto de execuções de hoje acabou"}
 
     def testar(self, p, agente_id):
@@ -1266,7 +1266,7 @@ def montar_rotas(app, motor, *, dona, ler_json, recusa, do_hub=None, limitar=Non
                         app que não tem conversa própria. O app que tem deixa False e passa `Ambiente.entregar`.
 
     Além das rotas do contrato, POST /api/agentes/ajustes grava o interruptor "trabalhar sozinhos", o fuso e os tetos (a tela
-    mostra isso em Sistema > IA). A portaria do app precisa deixar passar PUT e DELETE, com a mesma conferência de origem do POST.
+    mostra isso em Ajustes > IA). A portaria do app precisa deixar passar PUT e DELETE, com a mesma conferência de origem do POST.
     """
     async def responder(fazer):
         try:

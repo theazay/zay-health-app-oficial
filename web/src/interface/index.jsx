@@ -1,349 +1,361 @@
-// A INTERFACE do Zay Health (1.0, 15/11/2026): a proposta "fusão" do laboratório de UI
-// (worktree ../zay-health-ui-lab, lab/briefs/rodada-3-fusao.md), agora ligada ao receptor pela
-// ponte (../nucleo/ponte.js). Base: a "central" (veredito + 7 porquês + 6 áreas, faixa de dias),
-// da "status" o trilho, Missões, Avisos, Treinos, Tendências e o Log do Sistema; do "diario" o
-// bloco da noite. Todo o CSS mora sob .p-fusao.
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import '@fontsource/rajdhani/latin-500.css'
-import '@fontsource/rajdhani/latin-600.css'
-import '@fontsource/rajdhani/latin-700.css'
-import '@fontsource/inter-tight/latin-400.css'
-import '@fontsource/inter-tight/latin-500.css'
-import '@fontsource/inter-tight/latin-600.css'
-import '@fontsource/jetbrains-mono/latin-400.css'
-import '@fontsource/jetbrains-mono/latin-500.css'
-import { usePonte } from '../nucleo/ponte.js'
-import { acoesDosAgentes, useAgentes, useAgentesEmDia } from '../nucleo/agentes-loja.js'
-import PainelConversa, { BotaoConversa } from './conversa/PainelConversa.jsx'
-import { diaLongo, somarDias, diaDaSemana, NIVEIS, duracaoH, numero, pesoAte } from '../nucleo/consultas.js'
+// A INTERFACE DO ZAY HEALTH: onze perguntas com a resposta já escrita em letra grande; tocar numa delas mostra o porquê.
+// Aqui mora só a casca: o tamanho da tela, o tema, o dia, a lista de perguntas, a resposta aberta e as teclas.
+// O que cada pergunta diz e mostra é da área dela (areas/). Os dados vêm da loja (loja.js), que os lê do servidor.
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useAgentes, useAgentesEmDia } from '../nucleo/agentes-loja.js'
+import { useToqueNoAviso } from '../nucleo/toque-aviso.js'
+import './estilo/base.css'
+import './estilo/controles.css'
+import './estilo/janelas.css'
+import './estilo/graficos.css'
+import './estilo/pecas.css'
+import { ABAS_AJUSTES, BOTOES, PARTES } from './areas/index.js'
+import Perguntar, { BotaoConversa } from './areas/conversa/perguntar.jsx'
+import Barreira from './barreira.jsx'
+import { B, Info } from './controles.jsx'
+import { useEixosLegiveis } from './eixos.js'
+import Icone from './icones.jsx'
+import { Janelas, Recado, VersaoVelha } from './janelas.jsx'
+import { cabecalho, colado, ultimo } from './leituras/base.js'
+import { TEMAS, acoes, estado, useLoja } from './loja.js'
 import Marca from './marca.jsx'
-import { Icone } from './icones.jsx'
-import { useFora, useLargura } from './pecas.jsx'
-import { CentralCtx, temaValido, TEMAS } from './contexto.js'
-import { BotoesDaJanela, propsDeArrasto, pintarBorda } from './moldura/Moldura.jsx'
-import { prontidao, SEMANA_CURTA, mesLongo } from './dados.js'
-import { MovCtx, useReduzido, useDeslizeDoDia, useIndicador } from './movimento.js'
-import TelaCentral from './telas/Central.jsx'
-import TelaSono from './telas/Sono.jsx'
-import TelaCoracao from './telas/Coracao.jsx'
-import TelaHabitos from './telas/Habitos.jsx'
-import { Treinos as TelaTreinos } from './st/Treinos.jsx'
-import { Tendencias as TelaTendencias } from './st/Tendencias.jsx'
-import { Ctx as StCtx, Ic } from './st/pecas.jsx'
-import TelaIA from './telas/AlertaIA.jsx'
-import { TelaAparencia, TelaIphone, TelaSobre } from './telas/Sistema.jsx'
-import TelaAlimentacao, { hojeLocal, useDiario } from './telas/Alimentacao.jsx'
-import { useSessao } from '../nucleo/sessao.js'
-import TelaConta, { TelaSeguranca } from '../conta/Conta.jsx'
-import TelaPerfil from '../conta/Perfil.jsx'
-import TelaAdministracao from '../conta/Administracao.jsx'
-import TelaIdade, { useIdade } from './telas/Idade.jsx'
-import { Gaveta } from './telas/Explicacao.jsx'
-import './tema.css'
-import './casca.css'
-import './telas.css'
-import './movimento.css'
-import './st/status.css'
-import './fusao.css'
-import './alimentacao.css'
-import './receptor.css'
-import './celular.css'
+import { BotoesDaJanela, pintarBorda, propsDeArrasto } from './moldura/Moldura.jsx'
+import { useUmGesto } from './movimento.js'
+import { responder } from './respostas.js'
+import { ABAS } from './rotas.js'
+import { Tela, classesDa, cx, useMedidas, useMesmaParte, useTela } from './tela.js'
+import { telaDeToque } from './toque.js'
+import './estilo/casca.css'
 
-const TELAS = {
-  central: TelaCentral, sono: TelaSono, coracao: TelaCoracao, habitos: TelaHabitos,
-  treinos: TelaTreinos, tendencias: TelaTendencias, alimentacao: TelaAlimentacao, 
-  sistema: TelaIphone, iphone: TelaIphone, receptor: TelaIphone, conta: TelaConta, seguranca: TelaSeguranca, ia: TelaIA, aparencia: TelaAparencia, sobre: TelaSobre,
-  perfil: TelaPerfil, administracao: TelaAdministracao, idade: TelaIdade,
+/* ------------------------------------------------ o dia */
+/** Setas do dia. A que não tem para onde ir só se diz desligada (`andar` não faz nada): desligada de verdade, largaria o foco na página. */
+function DiaNav({ completo }) {
+  const e = useLoja()
+  const c = cabecalho(e)
+  return (
+    <div className={cx('dn', completo && 'completo')}>
+      <button type="button" aria-label="Dia anterior" aria-disabled={!acoes.temVizinho(-1) || undefined} onClick={() => acoes.andar(-1)}><Icone n="esq" /></button>
+      <button type="button" className="dn-d" aria-label={`${c.titulo}, ${c.quando}. Escolher o dia`} title={c.atrasado || undefined} onClick={() => acoes.abrir('calendario')}>
+        <span>{completo ? c.titulo : c.curto}</span>
+        {completo && <small>{c.ehHoje && c.quando !== 'hoje' ? `${c.quando}, o mais recente` : c.quando}</small>}
+      </button>
+      <button type="button" aria-label="Próximo dia" aria-disabled={!acoes.temVizinho(1) || undefined} onClick={() => acoes.andar(1)}><Icone n="dir" /></button>
+    </div>
+  )
+}
+const Hoje = () => { const e = useLoja(); return ultimo(e) ? null : <B className="ir-hoje" onClick={() => acoes.irHoje()}>Hoje</B> }
+
+/* ------------------------------------------------ quem anda pelo teclado ou pelo leitor de tela não se perde quando a tela troca */
+/** Foco posto por nós. Na tela de toque ele vai sem anel: quem precisa dele ali é o leitor de tela. Com o teclado, anel e à vista. */
+function focar(alvo) {
+  if (!alvo) return
+  alvo.focus(telaDeToque() ? { preventScroll: true, focusVisible: false } : { preventScroll: true })
+  if (alvo.matches(':focus-visible')) alvo.scrollIntoView({ block: 'nearest' })
+}
+/** Outra pergunta ou outro dia: volta ao alto, onde está a resposta. Quem abriu o dia pelo teclado, num gráfico, segue nele. */
+function aoAlto(subir) {
+  const a = document.activeElement
+  if (a && a.matches('.prova :focus-visible')) a.scrollIntoView({ block: 'nearest' })
+  else subir()
+}
+/** O botão que abre outro dia pode sumir com a troca (o aviso do dia aberto não é botão; o Hoje some no de hoje): quem estava nele segue de `alvo`. */
+function useFocoQueSumiu(raiz, alvo, dia) {
+  const com = useRef(null)
+  useLayoutEffect(() => {
+    if (com.current && !com.current.isConnected && document.activeElement === document.body) focar(raiz.current.querySelector(alvo))
+  }, [dia])
+  return { onFocus: ev => { com.current = ev.target }, onBlur: () => { com.current = null } }
+}
+/**
+ * A tela troca inteira, e o foco iria com a que saiu: ele vai para o título da que abriu e, na volta, para a linha de onde a pessoa saiu.
+ * No computador a lista não sai da tela: quem anda por ela fica nela; quem trocou de dentro da resposta segue do título.
+ */
+function useFocoNaTroca(raiz, e) {
+  const antes = useRef(null)
+  useLayoutEffect(() => {
+    const veio = antes.current
+    antes.current = { tela: e.tela, linha: e.tela === 'pergunta' ? e.q : e.tela === 'perfil' ? 'perfil' : 'iphone' }
+    if (!veio || raiz.current.querySelector('aside :focus')) return          // a página acabou de abrir: ninguém pediu nada
+    const linha = e.tela === 'inicio' && raiz.current.querySelector(`[data-linha=${veio.linha}]`)
+    if (linha) focar(linha)
+    else if (e.tela !== 'ajustes' || veio.tela !== 'ajustes') focar(raiz.current.querySelector('h1'))   // entre assuntos, a fita deles continua ali
+  }, [e.rota])
 }
 
-const DO_SISTEMA = ['iphone', 'receptor', 'conta', 'seguranca', 'aparencia', 'ia', 'administracao', 'sobre']      // as abas de Sistema (telas/Abas.jsx)
+/* ------------------------------------------------ uma resposta aberta */
+function Secoes({ partes, por = '', dia }) {
+  return partes.map(p => (
+    <section key={p.id} className={cx(p.toda && 'toda', `pp-${p.id}`)} data-parte={p.id}>
+      <header>
+        <h2>{p.nome}{p.info && <Info campo={p.info} nome={p.nome} />}</h2>
+        {p.nota && (typeof p.nota === 'string' ? <small>{colado(p.nota)}</small> : p.nota)}
+      </header>
+      {p.frase && !por.startsWith(p.frase) && <p className="z-p">{colado(p.frase)}</p>}
+      <Barreira chave={dia}>{p.corpo}</Barreira>
+    </section>
+  ))
+}
+/** As seções de uma pergunta. Montar a lista já pode falhar; por isso fica dentro da Barreira de quem chama. */
+function Prova({ id, por }) {
+  const e = useLoja()
+  const t = useTela()
+  const partes = PARTES[id] ? PARTES[id](e, t).filter(Boolean) : []
+  return <div className="prova"><Secoes partes={partes} por={por} dia={e.dia} /></div>
+}
+function Resposta({ q, R, voltar }) {
+  const e = useLoja()
+  const ref = useRef(null)
+  const prox = R[(R.indexOf(q) + 1) % R.length]
+  const Botoes = BOTOES[q.id]
+  const foco = useFocoQueSumiu(ref, 'h1', e.dia)
+  useLayoutEffect(() => { if (!voltar) aoAlto(() => { ref.current.scrollTop = 0 }) }, [q.id, e.dia])
+  return (
+    <article className={cx('resp rola', `st-${q.tom}`)} ref={ref} data-tela={q.id} {...foco}>
+      {voltar && (
+        <div className="fx-t">
+          <button type="button" className="fx-v" aria-label="Voltar para as perguntas" onClick={voltar}><Icone n="esq" t={24} /></button>
+          <BotaoConversa />
+          <Hoje />
+          <DiaNav />
+        </div>
+      )}
+      <header className="faixa">
+        <h1 tabIndex={-1}><small>{q.p}</small><strong className={q.r.length > (voltar ? 9 : 11) ? 'longa' : ''}>{q.r}</strong></h1>
+        <p>{colado(q.por)}</p>
+        {q.fatos.length > 0 && <dl>{q.fatos.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{colado(b)}</dd></div>)}</dl>}
+        {Botoes && <Barreira key={q.id} chave={e.dia} quebrou={() => null}><Botoes q={q} /></Barreira>}
+        {q.rodape && <p className="fx-r">{colado(q.rodape)}</p>}
+      </header>
+      <Barreira key={q.id} chave={e.dia}><Prova id={q.id} por={q.por} /></Barreira>
+      <button type="button" className="prox" onClick={() => acoes.ir(prox.id)}><small>Próxima pergunta</small><b>{prox.p}</b><Icone n="dir" t={22} /></button>
+    </article>
+  )
+}
 
-export default function Interface({ rota = '' }) {
-  const app = usePonte()
-  const area = TELAS[String(rota).split('/')[0]] ? String(rota).split('/')[0] : 'central'
-  const tema = temaValido(app.pref.fusaoTema)
-  // a borda da janela do app (Windows 11) acende na luz do tema, como nos irmãos com tema
-  useEffect(() => {
-    const luz = (TEMAS.find(t => t.id === tema) || TEMAS[0]).cor
-    pintarBorda(luz)
-    // a barra de rolagem da página mora no <html>, fora do .p-fusao: a luz do tema vai para lá
-    document.documentElement.style.setProperty('--zh-luz', luz)
-  }, [tema])
-  const ir = useCallback(id => {
-    window.location.hash = id === 'central' ? '#/' : `#/${id}`
-  }, [])
-  useEffect(() => { window.scrollTo(0, 0) }, [area])
+/* ------------------------------------------------ Sobre mim e Ajustes, sem fingir que são perguntas */
+function Outra() {
+  const e = useLoja()
+  const t = useTela()
+  const ref = useRef(null)
+  const eu = e.tela === 'perfil'
+  const abas = ABAS.filter(a => !a.so || e.pessoa[a.so])
+  const aba = abas.some(a => a.id === e.aba) ? e.aba : abas[0].id
+  const Assunto = ABAS_AJUSTES[aba]
+  useLayoutEffect(() => { if (!t.estreita) ref.current.scrollTop = 0 }, [aba, eu])
+  // no telefone os assuntos são uma fita que corre de lado: o que está aberto fica à vista
+  useLayoutEffect(() => { const a = ref.current.querySelector('.ot-a [aria-current]'); if (a) a.scrollIntoView({ block: 'nearest', inline: 'center' }) }, [aba, eu])
+  return (
+    <article className="resp rola outra" ref={ref} data-tela={eu ? 'perfil' : aba}>
+      <header className="ot-t">
+        <h1 tabIndex={-1}>{eu ? 'Sobre mim' : 'Ajustes'}</h1>
+        {t.estreita && <BotaoConversa />}
+        <button type="button" className="z-fechar" aria-label="Fechar" onClick={() => acoes.ir('')}><Icone n="fechar" t={22} /></button>
+      </header>
+      {!eu && (
+        <nav className="ot-a" aria-label="Assuntos">
+          {abas.map(a => <button key={a.id} type="button" aria-current={a.id === aba ? 'page' : undefined} onClick={() => acoes.ir(a.id)}>{a.nome}</button>)}
+        </nav>
+      )}
+      <Barreira key={eu ? 'eu' : aba}>
+        {eu ? <Prova id="perfil" /> : Assunto ? <div className={`z-sis z-sis-${aba}`}><Assunto /></div> : null}
+      </Barreira>
+    </article>
+  )
+}
 
-  // ← → trocam o dia (fora de campos e com nada aberto)
-  const { dias, dia, setDia } = app
-  useEffect(() => {
-    const tecla = e => {
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
-      if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return
-      const i = dias.indexOf(dia)
-      if (e.key === 'ArrowLeft' && i > 0) { setDia(dias[i - 1]); e.preventDefault() }
-      if (e.key === 'ArrowRight' && i >= 0 && i < dias.length - 1) { setDia(dias[i + 1]); e.preventDefault() }
-    }
-    window.addEventListener('keydown', tecla)
-    return () => window.removeEventListener('keydown', tecla)
-  }, [dias, dia, setDia])
-
-  // abertura: a tela acabou de entrar (≤ 1,25 s) — só aí os blocos chegam em sequência e os
-  // gráficos se desenham; depois, troca de dia só desliza (nada se redesenha em loop)
-  const entrada = useRef({ area: null, t: 0 })
-  const agora = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
-  if (entrada.current.area !== area) entrada.current = { area, t: agora() }
-  const [, refazer] = useState(0)
-  useEffect(() => {
-    const t = setTimeout(() => refazer(x => x + 1), 1300)
-    return () => clearTimeout(t)
-  }, [area])
-  const reduzido = useReduzido()
-  const abertura = !reduzido && agora() - entrada.current.t < 1250
-  const mov = useMemo(() => ({ abertura, reduzido }), [abertura, reduzido])
-
-  // trocar de tema: as cores atravessam ~400 ms (classe temporária na raiz)
+/* ------------------------------------------------ no computador: a lista ao lado, a resposta aberta */
+const LUGARES = [['perfil', 'Sobre mim'], ['iphone', 'Ajustes']]
+const estouEm = (e, id) => (id === 'perfil' ? e.tela === 'perfil' : e.tela === 'ajustes')
+function PC({ R }) {
+  const e = useLoja()
+  const t = useTela()
   const raiz = useRef(null)
-  const trocarTema = useCallback(id => {
-    const el = raiz.current
-    if (el) {
-      el.classList.add('fu-trocando-tema')
-      clearTimeout(el.__ceTema)
-      el.__ceTema = setTimeout(() => el.classList.remove('fu-trocando-tema'), 480)
-    }
-    app.setPref({ fusaoTema: id })
-  }, [app])
-
-  const deslize = useDeslizeDoDia(dia)
-  // a gaveta "Como a nota é feita" mora na raiz: fica por cima de tudo e não empurra a tela
-  const [gaveta, setGaveta] = useState(false)
-  const abrirGaveta = useCallback(() => setGaveta(true), [])
-  const fecharGaveta = useCallback(() => setGaveta(false), [])
-  useEffect(() => { setGaveta(false) }, [area])
-  const ctx = useMemo(() => ({ app, area, ir, trocarTema, abrirGaveta }), [app, area, ir, trocarTema, abrirGaveta])
-  // o painel de conversa e agentes: mora na raiz, por cima de tudo, e abre pelo ícone do topo (a barra de baixo do celular não muda)
-  const agentes = useAgentes()
-  useAgentesEmDia()
-  const acoesDoPainel = useMemo(() => ({ ...acoesDosAgentes,
-    abrirTela: tela => { acoesDosAgentes.fechar(); ir(TELAS[tela] ? tela : 'central') },
-    irParaIA: () => { acoesDosAgentes.fechar(); ir('ia') } }), [ir])
-  const p = useMemo(() => prontidao(app.dados, app.noites, dia), [app, dia])
-  const stCtx = useMemo(() => ({ app, p, abrir: ir, ontem: somarDias(dia, -1) }), [app, p, ir, dia])
-  const Tela = TELAS[area]
-  return (
-    <CentralCtx.Provider value={ctx}>
-      <StCtx.Provider value={stCtx}>
-      <MovCtx.Provider value={mov}>
-        <div className="p-fusao" data-tema={tema} ref={raiz}>
-          <BotoesDaJanela />
-          <div className="casca">
-            <Trilho area={area} ir={ir} p={p} />
-            <div className="palco">
-              <Topo tema={tema} />
-              {app.velha && (
-                <div className="fu-velha" role="status">
-                  <span>O Zay Health foi atualizado. Recarregue para usar a versão nova.</span>
-                  <button type="button" className="bt" onClick={() => window.location.reload()}>Recarregar</button>
-                </div>
-              )}
-              <main className={`miolo fu-painel ${abertura ? 'abertura' : ''}`} key={area}>
-                <div className="fu-dia" ref={deslize}>
-                  <Tela />
-                </div>
-              </main>
-            </div>
-          </div>
-          {gaveta && <Gaveta p={p} fechar={fecharGaveta} />}
-          {agentes.painel && agentes.estado && <PainelConversa estado={agentes.estado} acoes={acoesDoPainel} fechar={acoesDosAgentes.fechar} abaInicial={agentes.painel.aba} />}
-        </div>
-      </MovCtx.Provider>
-      </StCtx.Provider>
-    </CentralCtx.Provider>
-  )
-}
-
-/* O trilho da status: cada área com o seu resumo vivo do dia ("87 · Pronto", "7h26"...). */
-const JANELAS = [
-  { id: 'central', nome: 'Central do dia', ic: 'status' },
-  { id: 'sono', nome: 'Sono', ic: 'sono' },
-  { id: 'coracao', nome: 'Coração', ic: 'coracao' },
-  { id: 'treinos', nome: 'Treinos', ic: 'treinos' },
-  { id: 'habitos', nome: 'Hábitos', ic: 'habitos' },
-  { id: 'alimentacao', nome: 'Alimentação', ic: 'prato' },
-  { id: 'idade', nome: 'Idade biológica', ic: 'idade' },
-  { id: 'tendencias', nome: 'Tendências', ic: 'tendencias' },
-]
-function Trilho({ area, ir, p }) {
-  const { app } = React.useContext(CentralCtx)
-  const { dados, noites, dia } = app
-  const n = noites[dia]
-  const d = dados.dias[dia] || {}
-  const di = useDiario()
-  const bio = useIdade(app)
-  const { pessoa } = useSessao()
-  const peso = pesoAte(dados, hojeLocal())
-  const resumo = {
-    central: p.nota !== null ? `${p.nota} · ${NIVEIS[p.nivel].rotulo}` : 'sem nota',
-    sono: n ? (n.soNaCama ? `${duracaoH(n.naCamaH)} na cama` : duracaoH(n.dormidoH)) : 'sem noite',
-    coracao: Number.isFinite(d.fcRepouso) ? `${d.fcRepouso} bpm em repouso` : Number.isFinite(d.fcMed) ? `${numero(d.fcMed)} bpm média` : 'sem medida',
-    treinos: `${(dados.treinos || []).filter(t => t.inicio.slice(0, 10) <= dia).length} registrados`,
-    habitos: Number.isFinite(d.passos) ? `${numero(d.passos)} passos` : 'sem medida',
-    alimentacao: `água ${numero(di.agua.ml / 1000, 1)} de ${numero(di.meta.metaMl / 1000, 1)} L`,
-    tendencias: 'semanas e meses',
-    idade: bio.estado === 'pronto' ? `${numero(bio.bio)} anos, estimativa` : bio.estado === 'sem-perfil' ? 'falta o seu perfil' : 'faltam dados',
-    sistema: 'iPhone, conta, tema e IA',
-    perfil: peso ? `${numero(peso.kg, 1)} kg · ${pessoa.nome}` : pessoa.nome,
+  const lado = useRef(null)
+  const lista = useRef(null)
+  const q = R.find(r => r.id === e.q) || R[0]
+  const fora = e.tela === 'perfil' || e.tela === 'ajustes'
+  useFocoNaTroca(raiz, e)
+  const foco = useFocoQueSumiu(lado, '.dn-d', e.dia)
+  // em janela baixa a lista não cabe inteira: a pergunta aberta fica sempre à vista, também quando o lugar da lista muda
+  useLayoutEffect(() => {
+    const ver = () => { const a = lista.current && lista.current.querySelector('[aria-current]'); if (a) a.scrollIntoView({ block: 'nearest' }) }
+    ver()
+    const o = new ResizeObserver(ver)
+    o.observe(lista.current)
+    return () => o.disconnect()
+  }, [e.q, fora])
+  const tecla = ev => {
+    const d = { ArrowDown: 1, ArrowUp: -1 }[ev.key]
+    if (!d) return
+    ev.preventDefault()
+    const bts = [...lista.current.querySelectorAll('li > button')]
+    const k = bts.indexOf(document.activeElement)
+    const alvo = Math.max(0, Math.min(R.length - 1, (k < 0 ? R.indexOf(q) : k) + d))
+    acoes.ir(R[alvo].id === 'hoje' ? '' : R[alvo].id)
+    bts[alvo].focus()
   }
-  const item = (j, k) => (
-    <button key={j.id} type="button" style={{ '--i': k }}
-      className={`st-trilho-item ${j.id === 'perfil' ? 'so-larga' : ''} ${area === j.id || (j.id === 'sistema' && DO_SISTEMA.includes(area)) ? 'ativo' : ''} ${j.id === 'central' ? 'principal' : ''}`}
-      onClick={() => ir(j.id)} aria-current={area === j.id ? 'page' : undefined}>
-      <Ic nome={j.ic} tam={18} />
-      <span className="st-trilho-txt">
-        <span className="st-trilho-nome">{j.nome}</span>
-        <span className="st-trilho-res" key={resumo[j.id]}>{resumo[j.id]}</span>
-      </span>
-    </button>
-  )
+  // a prova é desenhada na largura do meio: a lista já ocupa o resto
+  const meio = useMemo(() => ({ ...t, media: true }), [t])
   return (
-    <nav className="trilho fu-trilho" aria-label="Áreas">
-      <div className="lockup" {...propsDeArrasto}>
-        <Marca tamanho={30} className="lockup-marca" />
-        <span className="lockup-zay">ZAY</span>
-        <small className="lockup-sub">status window</small>
-      </div>
-      <div className="trilho-grupo">{JANELAS.map(item)}</div>
-      <div className="trilho-pe">
-        {item({ id: 'perfil', nome: 'Perfil', ic: 'pessoa' }, JANELAS.length)}
-        {item({ id: 'sistema', nome: 'Sistema', ic: 'sistema' }, JANELAS.length + 1)}
-      </div>
-    </nav>
-  )
-}
-
-function Topo({ tema }) {
-  const { app, area, ir } = React.useContext(CentralCtx)
-  const { dia, hoje, setDia, dias } = app
-  const agentes = useAgentes()
-  // o tema mora em Sistema · Aparência (regra da família: nada de trocar tema pelo topo)
-  const [aberto, setAberto] = useState(null) // 'cal' | null
-  const fechar = useCallback(() => setAberto(null), [])
-  const i = dias.indexOf(dia)
-  const ano = dia.slice(0, 4)
-  return (
-    <header className="topo" {...propsDeArrasto}>
-      <div className="topo-dia">
-        <h1 className="topo-titulo">{diaLongo(dia)}{ano !== hoje.slice(0, 4) ? <span className="topo-ano"> {ano}</span> : null}</h1>
-        <p className="topo-sub">{dia === hoje ? 'hoje · o dia mais recente que chegou' : `${Math.round((new Date(`${hoje}T12:00:00Z`) - new Date(`${dia}T12:00:00Z`)) / 864e5)} dias atrás`}</p>
-      </div>
-      <div className="topo-faixa">
-        <button type="button" className="bt-ic" aria-label="Dia anterior" disabled={i <= 0} onClick={() => setDia(dias[i - 1])}>
-          <Icone nome="seta-esq" />
-        </button>
-        <FaixaDias />
-        <button type="button" className="bt-ic" aria-label="Dia seguinte" disabled={i < 0 || i >= dias.length - 1} onClick={() => setDia(dias[i + 1])}>
-          <Icone nome="seta-dir" />
-        </button>
-      </div>
-      <div className="topo-acoes">
-        {dia !== hoje && <button type="button" className="bt" onClick={() => setDia(hoje)}>Hoje</button>}
-        {agentes.estado && <BotaoConversa naoLidos={agentes.estado.naoLidos} aberto={!!agentes.painel} aoAbrir={() => acoesDosAgentes.abrir('conversa')} />}
-        <div className="ancora">
-          <button type="button" className={`bt-ic ${aberto === 'cal' ? 'on' : ''}`} aria-label="Escolher outro dia"
-            aria-expanded={aberto === 'cal'} onClick={() => setAberto(aberto === 'cal' ? null : 'cal')}>
-            <Icone nome="calendario" />
-          </button>
-          {aberto === 'cal' && <Calendario fechar={fechar} />}
-        </div>
-        {/* no celular a barra de baixo já tem nove: o perfil abre por aqui */}
-        <button type="button" className={`bt-ic so-celular ${area === 'perfil' ? 'on' : ''}`} aria-label="Perfil" onClick={() => ir('perfil')}><Icone nome="pessoa" /></button>
-      </div>
-    </header>
-  )
-}
-
-/** A faixa de dias recentes, cada um com a cor do nível de prontidão. Cabe o que a largura deixa. */
-function FaixaDias() {
-  const { app } = React.useContext(CentralCtx)
-  const { dia, hoje, setDia, dados, noites } = app
-  const [ref, largura] = useLargura(700)
-  const qtd = Math.max(7, Math.min(42, Math.floor(largura / 27)))
-  // a janela termina em hoje enquanto o dia couber nela; senão acompanha o dia
-  const limite = somarDias(hoje, -(qtd - 1))
-  const fim = dia >= limite ? hoje : (somarDias(dia, Math.floor(qtd / 3)) > hoje ? hoje : somarDias(dia, Math.floor(qtd / 3)))
-  const lista = []
-  for (let k = qtd - 1; k >= 0; k--) lista.push(somarDias(fim, -k))
-  const [caixa, marca] = useIndicador('.faixa-dia.on', [dia, qtd, largura])
-  const juntar = el => { ref.current = el; caixa.current = el }
-  return (
-    <div className="faixa" ref={juntar} role="listbox" aria-label="Dias recentes">
-      <span className="faixa-luz" ref={marca} aria-hidden="true" />
-      {lista.map(d => {
-        const tem = !!dados.dias[d]
-        const p = tem ? prontidao(dados, noites, d) : null
-        const nv = p ? p.nivel : 'semDados'
-        const n = Number(d.slice(8))
-        return (
-          <button key={d} type="button" role="option" aria-selected={d === dia} disabled={!tem}
-            aria-label={`${diaLongo(d)}: ${NIVEIS[nv].rotulo}${p && p.nota !== null ? `, nota ${p.nota}` : ''}`}
-            className={`faixa-dia nv-${nv} ${d === dia ? 'on' : ''} ${n === 1 ? 'inicio-mes' : ''}`}
-            onClick={() => setDia(d)}>
-            <span className="faixa-sem">{SEMANA_CURTA[diaDaSemana(d)]}</span>
-            <span className="faixa-barra" />
-            <span className="faixa-num">{n}</span>
-          </button>
-        )
-      })}
+    <div className="mesa-q" ref={raiz}>
+      <aside ref={lado} {...foco}>
+        <header {...propsDeArrasto}><div className="mk"><Marca tamanho={30} /><span><b>ZAY</b> status window</span></div></header>
+        <div className="as-d"><DiaNav completo /><Hoje /></div>
+        <ul ref={lista} onKeyDown={tecla} className="rola" aria-label="Perguntas">
+          {R.map(r => (
+            <li key={r.id} className={`st-${r.tom}`}>
+              <button type="button" aria-current={!fora && r === q ? 'page' : undefined} onClick={() => acoes.ir(r.id === 'hoje' ? '' : r.id)}><span>{r.p}</span><b>{r.r}</b></button>
+            </li>
+          ))}
+        </ul>
+        <Perguntar />
+        <nav className="conta" aria-label="Conta">
+          <button type="button" onClick={() => acoes.abrir('registrar')}><Icone n="mais" t={19} />Registrar</button>
+          {LUGARES.map(([id, nome]) => <button key={id} type="button" aria-current={estouEm(e, id) ? 'page' : undefined} onClick={() => acoes.ir(id)}>{nome}</button>)}
+        </nav>
+      </aside>
+      <main>
+        <div className="alca" aria-hidden="true" {...propsDeArrasto} />
+        <Tela.Provider value={meio}>{fora ? <Outra /> : <Resposta q={q} R={R} />}</Tela.Provider>
+      </main>
     </div>
   )
 }
 
-function Calendario({ fechar }) {
-  const { app } = React.useContext(CentralCtx)
-  const { dia, hoje, setDia, dados, noites, dias } = app
-  const ref = useFora(true, fechar)
-  const [mes, setMes] = useState(dia.slice(0, 7))
-  const primeiroMes = dias[0].slice(0, 7)
-  const ultimoMes = hoje.slice(0, 7)
-  const [a, m] = mes.split('-').map(Number)
-  const andar = k => {
-    const d = new Date(Date.UTC(a, m - 1 + k, 1))
-    const novo = d.toISOString().slice(0, 7)
-    if (novo >= primeiroMes && novo <= ultimoMes) setMes(novo)
-  }
-  const d1 = `${mes}-01`
-  const vazio = diaDaSemana(d1)
-  const total = new Date(Date.UTC(a, m, 0)).getUTCDate()
-  const celulas = []
-  for (let k = 0; k < vazio; k++) celulas.push(null)
-  for (let k = 1; k <= total; k++) celulas.push(`${mes}-${String(k).padStart(2, '0')}`)
+/* ------------------------------------------------ no telefone: a lista é a tela; a resposta abre por cima dela. Quem rola é a página. */
+let posicao = 0                                              // onde a lista estava quando uma pergunta abriu
+function Lista({ R }) {
+  const { dia } = useLoja()
+  const [h, ...resto] = R
+  const raiz = useRef(null)
+  const foco = useFocoQueSumiu(raiz, '.dn-d', dia)
+  useLayoutEffect(() => {
+    window.scrollTo(0, posicao)
+    const f = () => { if (!document.documentElement.classList.contains('zh-janela-aberta')) posicao = window.scrollY }
+    window.addEventListener('scroll', f, { passive: true })
+    return () => window.removeEventListener('scroll', f)
+  }, [])
   return (
-    <div className="pop fu-pop pop-cal" ref={ref} role="dialog" aria-label="Escolher dia">
-      <div className="cal-topo">
-        <button type="button" className="bt-ic" aria-label="Mês anterior" disabled={mes <= primeiroMes} onClick={() => andar(-1)}><Icone nome="seta-esq" /></button>
-        <span className="cal-mes">{mesLongo(m - 1)} {a}</span>
-        <button type="button" className="bt-ic" aria-label="Mês seguinte" disabled={mes >= ultimoMes} onClick={() => andar(1)}><Icone nome="seta-dir" /></button>
+    <div className="fo-q" data-tela="inicio" ref={raiz} {...foco}>
+      <div className="fo-l">
+        <h1 className="so-leitor">Perguntas</h1>
+        <header className="fo-t" {...propsDeArrasto}><Marca tamanho={28} /><Hoje /><DiaNav completo /></header>
+        <button type="button" data-linha={h.id} className={cx('bl-h', `st-${h.tom}`)} onClick={() => acoes.ir(h.id)}>
+          <span>{h.p}</span>
+          <strong className={h.r.length > 8 ? 'longa' : ''}>{h.r}</strong>
+          <p>{colado(h.por)}</p>
+          {h.capa && <dl>{h.capa.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{colado(b)}</dd></div>)}</dl>}
+          {h.rodape && <small>{colado(h.rodape)}</small>}
+        </button>
+        <ul className="bl">
+          {resto.map(r => (
+            <li key={r.id} className={`st-${r.tom}`}>
+              <button type="button" data-linha={r.id} onClick={() => acoes.ir(r.id)}><span>{r.p}</span><b>{r.r}</b></button>
+              {r.rapido && <button type="button" className="bl-r" aria-label={r.rapido.nome} onClick={r.rapido.fazer}>{r.rapido.rotulo}</button>}
+            </li>
+          ))}
+        </ul>
+        <nav className="fo-c" aria-label="Conta">
+          {LUGARES.map(([id, nome]) => <button key={id} type="button" data-linha={id} onClick={() => acoes.ir(id)}>{nome}<Icone n="dir" t={18} /></button>)}
+        </nav>
       </div>
-      <div className="cal-grade">
-        {SEMANA_CURTA.map((s, k) => <span key={`s${k}`} className="cal-sem">{s}</span>)}
-        {celulas.map((d, k) => {
-          if (!d) return <span key={`v${k}`} />
-          const tem = !!dados.dias[d] && d <= hoje
-          const nv = tem ? prontidao(dados, noites, d).nivel : 'semDados'
-          return (
-            <button key={d} type="button" disabled={!tem} className={`cal-dia nv-${nv} ${d === dia ? 'on' : ''}`}
-              aria-label={`${diaLongo(d)}: ${NIVEIS[nv].rotulo}`}
-              onClick={() => { setDia(d); fechar() }}>
-              {Number(d.slice(8))}
-            </button>
-          )
-        })}
-      </div>
-      <div className="cal-legenda">
-        {['pronto', 'normal', 'leve', 'semDados'].map(nv => (
-          <span key={nv} className={`nv-${nv}`}><i />{NIVEIS[nv].rotulo}</span>
-        ))}
-      </div>
+      <footer className="fo-p">
+        <Perguntar />
+        <button type="button" className="fo-r" aria-label="Registrar" onClick={() => acoes.abrir('registrar')}><Icone n="mais" t={26} /></button>
+      </footer>
+    </div>
+  )
+}
+function Fone({ R }) {
+  const e = useLoja()
+  const raiz = useRef(null)
+  useLayoutEffect(() => { if (e.rota) aoAlto(() => window.scrollTo(0, 0)) }, [e.rota, e.dia])
+  useFocoNaTroca(raiz, e)
+  // `role`, e não <main>: o CSS de `main` é o do computador, onde a resposta é uma caixa ao lado da lista
+  return (
+    <div ref={raiz} role="main">
+      {e.tela === 'inicio' ? <Lista R={R} />
+        : e.tela === 'pergunta' ? <Resposta q={R.find(r => r.id === e.q) || R[0]} R={R} voltar={() => acoes.ir('')} />
+          : <Outra />}
+    </div>
+  )
+}
+
+/* ------------------------------------------------ a raiz */
+/** A folha encolheu por cima do campo que a pessoa acabou de tocar: ele volta à vista. */
+function campoAVista() {
+  const a = document.activeElement
+  if (a && a.matches('.z-jan-j input, .z-jan-j textarea')) a.scrollIntoView({ block: 'nearest' })
+}
+/** O teclado do iPhone cobre a página sem encolhê-la: quem fica no pé da tela (o campo de perguntar, as janelas) precisa saber a altura dele. */
+function useTeclado() {
+  useEffect(() => {
+    const vv = window.visualViewport
+    const raiz = document.documentElement
+    if (!vv) return undefined
+    const medir = ev => {
+      const coberto = Math.round(window.innerHeight - vv.height - vv.offsetTop)
+      const aberto = window.innerHeight - vv.height > 120 && vv.scale < 1.05
+      raiz.classList.toggle('zh-teclado', aberto)
+      raiz.style.setProperty('--teclado', aberto ? `${Math.max(0, coberto)}px` : '0px')
+      raiz.style.setProperty('--topo-visivel', aberto ? `${Math.round(vv.offsetTop)}px` : '0px')
+      // Só quando a altura muda, para não brigar com quem rola a folha. Dois quadros depois: antes disso ela ainda tem a altura velha
+      if (aberto && ev && ev.type === 'resize') requestAnimationFrame(() => requestAnimationFrame(campoAVista))
+    }
+    medir()
+    vv.addEventListener('resize', medir)
+    vv.addEventListener('scroll', medir)
+    return () => { vv.removeEventListener('resize', medir); vv.removeEventListener('scroll', medir); raiz.classList.remove('zh-teclado') }
+  }, [])
+}
+const CAMPO = 'input, textarea, [contenteditable], [role="listbox"], [role="combobox"]'
+/** Setas trocam o dia; Esc volta para o começo. Com janela aberta ou campo em edição, as teclas são deles. */
+function useTeclas() {
+  useEffect(() => {
+    const f = ev => {
+      if (ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return
+      if (estado().janela || (ev.target.closest && ev.target.closest(CAMPO))) return
+      if (ev.key === 'ArrowLeft') acoes.andar(-1)
+      else if (ev.key === 'ArrowRight') acoes.andar(1)
+      else if (ev.key === 'Escape' && estado().rota) acoes.ir('')
+    }
+    document.addEventListener('keydown', f)
+    return () => document.removeEventListener('keydown', f)
+  }, [])
+}
+
+/** `rota`: o endereço de agora (#/…), que a casca do app observa; é por ele que o toque num aviso do aparelho chega. */
+export default function Interface({ rota }) {
+  const e = useLoja()
+  const t = useMedidas()
+  const raiz = useRef(null)
+  const tema = e.tema || TEMAS[0]
+  useAgentes()
+  useAgentesEmDia()
+  useToqueNoAviso(rota)                  // depois de useAgentes, que fecha o painel quando a conta muda
+  useEixosLegiveis(raiz)
+  useMesmaParte(raiz, e.rota, t.estreita)
+  const umGesto = useUmGesto(e.rota)
+  useTeclado()
+  useTeclas()
+  useEffect(() => {
+    const antes = window.history.scrollRestoration
+    window.history.scrollRestoration = 'manual'
+    return () => { window.history.scrollRestoration = antes }
+  }, [])
+  useEffect(() => { pintarBorda(tema.acento); document.documentElement.style.setProperty('--zh-luz', tema.acento) }, [tema])
+  const R = responder(e)
+  return (
+    <div ref={raiz} className={cx('p-perguntas', classesDa(t))} data-tema={tema.id} onClickCapture={umGesto}
+      style={{ '--acento': tema.acento, '--cor2': tema.cor2, '--z': t.z, zoom: t.z === 1 ? undefined : t.z }}>
+      <BotoesDaJanela />
+      <Tela.Provider value={t}>
+        {t.estreita && <div className="capa-topo" aria-hidden="true" {...propsDeArrasto} />}
+        {t.estreita ? <Fone R={R} /> : <PC R={R} />}
+        <Janelas />
+        <Recado />
+        <VersaoVelha />
+      </Tela.Provider>
     </div>
   )
 }

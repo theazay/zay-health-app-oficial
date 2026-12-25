@@ -45,6 +45,7 @@ def servir(c):
     logging.getLogger("uvicorn.error").addFilter(lambda r: not r.exc_info)
     app = criar(c)
     app.state.agentes.iniciar()                          # a agenda dos agentes: só aqui, onde o servidor sobe de verdade
+    app.state.avisos.iniciar()                           # e a dos avisos no aparelho
     uvicorn.run(app, host="127.0.0.1", port=c.porta, proxy_headers=True, forwarded_allow_ips="127.0.0.1",
                 access_log=False, server_header=False, log_level="warning")
 

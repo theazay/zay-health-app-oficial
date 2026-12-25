@@ -1,0 +1,39 @@
+/* HÁBITOS: os anéis com a sua lista, os avisos de som e a janela das metas. */
+.p-perguntas .b-aneis { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 30px; }
+.p-perguntas .b-aneis ul { flex: 1 1 210px; display: grid; }
+.p-perguntas .b-aneis li {
+  display: flex; align-items: center; gap: 12px; min-height: 56px; border-bottom: 1px solid var(--fio);
+}
+.p-perguntas .b-aneis li:last-child { border: 0; }
+.p-perguntas .b-aneis li > i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; flex: none; }
+.p-perguntas .b-aneis li > span { display: grid; color: var(--tinta); }
+.p-perguntas .b-aneis li > span > span { display: flex; align-items: center; white-space: nowrap; }
+.p-perguntas .b-aneis li small { color: var(--tinta-3); }
+.p-perguntas .b-aneis li b { margin-left: auto; color: var(--tinta); font-weight: 600; font-size: 18px; text-align: right; }
+.p-perguntas .b-aneis li em { font-size: 13.5px; color: var(--tinta-3); font-weight: 400; }
+/* no telefone, ao lado dos anéis: "632 de 620 kcal" numa linha só */
+.p-perguntas.estreita .b-aneis { column-gap: 18px; }
+.p-perguntas.estreita .b-aneis li { column-gap: 8px; }
+.p-perguntas.estreita .b-aneis li b { white-space: nowrap; }
+.p-perguntas .b-aneis footer { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.p-perguntas .b-aneis footer p { flex: 1 1 200px; }
+
+/* datas em linha: nome à esquerda, quando à direita. A que abre o dia é um botão da linha inteira */
+.p-perguntas .hab-lista li:not(:has(button)), .p-perguntas .hab-lista button {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 48px; padding: 7px 0;
+}
+.p-perguntas .hab-lista li { border-bottom: 1px solid var(--fio); }
+.p-perguntas .hab-lista li:last-child { border-bottom: 0; }
+.p-perguntas .hab-lista span { display: grid; min-width: 0; line-height: 1.4; }
+.p-perguntas .hab-lista b { font-weight: 550; }
+.p-perguntas .hab-lista small { color: var(--tinta-3); }
+.p-perguntas .hab-lista li > small, .p-perguntas .hab-lista button > small { flex: none; max-width: 45%; text-align: right; }
+.p-perguntas .hab-lista .aberto b { color: var(--acento); }
+.p-perguntas .hab-todas { justify-self: start; margin-left: -10px; }
+
+.p-perguntas .hab-metas-c { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.p-perguntas.mini .hab-metas-c { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+
+@media (hover: hover) {
+  .p-perguntas .hab-lista button:hover b { color: var(--acento); }
+}

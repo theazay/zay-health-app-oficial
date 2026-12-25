@@ -27,7 +27,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import VERSAO, agentes, agentes_app, correio, hub, ia, vinculo
+from . import VERSAO, agentes, agentes_app, avisos, avisos_app, correio, hub, ia, vinculo
 from .cofre import Chaveiro, ErroCofre
 from .config import ErroConfig
 from .contas import Contas, normalizar_email
@@ -36,7 +36,7 @@ from .motor import diario, marcas
 from .pessoa import Pessoas, SemEspaco, abrir_gzip
 
 COOKIE, COOKIE_FLUXO = "__Host-zh", "__Host-zh-fluxo"
-TERMO = "2026-12-24.2"                                     # mudou o texto do aceite (web/src/conta): muda aqui
+TERMO = "2026-12-25.1"                                     # mudou o texto do aceite (web/src/interface/areas/entrada/termo.jsx): muda aqui
 MB = 1024 * 1024
 MAX_CORPO, MAX_ENVIO, MAX_EXPORT = 1 * MB, 32 * MB, 2048 * MB    # o maior envio real visto tem 1 MB
 _RE_DESAFIO = re.compile(r"^[A-Za-z0-9_-]{43}$")
@@ -44,7 +44,11 @@ _RE_ESTADO = re.compile(r"^[A-Za-z0-9_-]{16,100}$")
 _RE_ASSET = re.compile(r"^[A-Za-z0-9._-]+\.(js|css|woff2?|svg|png|ico|webmanifest)$")
 _CABECALHOS_UTEIS = ("automation-name", "automation-id", "automation-aggregation", "automation-period", "session-id")
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self';"
-       " connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+       " connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+# A versão instalada no iPhone (docs/iphone.md): o que mora na raiz do site, com nome fixo. Nada disto leva dado de pessoa.
+# O sw.js só guarda a casca pública e nunca toca em /api/, /hae nem /entrar/ (web/teste/sw.test.js).
+NA_RAIZ = {"sw.js": "text/javascript", "manifest.webmanifest": "application/manifest+json",
+           "icone-192.png": "image/png", "icone-512.png": "image/png", "icone-512-mascara.png": "image/png"}
 
 
 _RE_TAILSCALE = re.compile(r"https://([a-z0-9-]+\.)?tailscale\.com/[A-Za-z0-9_./?=&%-]{1,300}")
@@ -133,6 +137,12 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
     motor = app.state.agentes = agentes.Motor(agentes_app, agentes.Ambiente(
         banco=diario.abrir, ia=ia.estado, completar=_ia_do_agente, ativa=contas.ativa, pessoa=pessoas.de, ids=contas.ids,
         anotar=lambda p, evento: contas.anotar(evento, p.id), erros_ia=(ia.ErroIA,)))
+    # Os avisos no aparelho (zay/avisos.py, igual em todos os apps Zay): aparelho, preferências e histórico moram no diario.db da
+    # pessoa, que é cifrado; a chave que assina mora no banco de contas. Nada sai até a pessoa ligar um aparelho, e o que sai é só
+    # a frase fixa de zay/avisos_app.py: nenhum número, medida ou nome. A agenda liga em `servir`, nunca aqui.
+    avisar = app.state.avisos = avisos.Motor(avisos_app, avisos.Ambiente(
+        banco=diario.abrir, segredo=contas.guardado, ativa=contas.ativa, pessoa=pessoas.de, ids=contas.ids,
+        sessoes=contas.sessoes_vivas, servicos={"agentes": motor}))
 
     # ------------------------------------------------------------ a portaria ---
 
@@ -155,7 +165,9 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
         r.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         if not config.local:
             r.headers["Strict-Transport-Security"] = "max-age=31536000"
-        if not caminho.startswith("/assets/"):
+        if caminho[1:] in NA_RAIZ:
+            r.headers["Cache-Control"] = "no-cache"       # o navegador confere a cada abertura se o sw.js mudou
+        elif not caminho.startswith("/assets/"):
             r.headers["Cache-Control"] = "no-store"
         return r
 
@@ -237,7 +249,7 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
             raise Recusa(400, str(e)) from None
 
     def _cadastro(d):
-        """(nome, perfil) conferidos: os mesmos no primeiro uso e em Meu perfil."""
+        """(nome, perfil) conferidos: os mesmos no primeiro uso e em Sobre mim."""
         nome = re.sub(r"[\x00-\x1f\x7f]", "", str(d.get("nome") or "")).strip()
         if not 1 <= len(nome) <= 60:
             raise Recusa(400, "preencha o seu nome, em até 60 letras")
@@ -539,6 +551,7 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
         p, pid = pessoas.de(s["pessoa_id"]), s["pessoa_id"]
         textos = {"saude.json": gzip.decompress(p.retrato()), "diario.json": diario.ler(p), "marcas.json": marcas.ler(p),
                   "preferencias.json": diario.ler_ajuste(p, "preferencias", {}), "agentes.json": motor.exportar(p),
+                  "avisos.json": avisar.exportar(p),
                   "conta.json": {"conta": contas.pessoa(pid), "logins": contas.identidades(pid), "aparelhos": contas.aparelhos(pid),
                                  "sessoes": contas.sessoes(pid), "hub": contas.hub(pid), "acessos": contas.acessos(pid, 100000)}}
         contas.anotar("dados exportados", pid)
@@ -555,6 +568,7 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
                 raise Recusa(400, "digite o seu e-mail para confirmar")
             contas.apagar(s["pessoa_id"])
             motor.esquecer(s["pessoa_id"])
+            avisar.esquecer(s["pessoa_id"])
             pessoas.esquecer(s["pessoa_id"])
             r = JSONResponse({"ok": True})
             _tirar_cookie(r, COOKIE)
@@ -650,6 +664,7 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
             pid = _outra(d)
             contas.apagar(pid, sem_volta=True)
             motor.esquecer(pid)
+            avisar.esquecer(pid)
             pessoas.esquecer(pid)
             return {"ok": True}
         return await run_in_threadpool(fazer)
@@ -867,6 +882,15 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
         ritmo.contar((nome, p.id), teto, segundos)
     agentes.montar_rotas(app, motor, dona=_dona, ler_json=_json_dos_agentes, recusa=Recusa, limitar=_limitar, conversa=True)
 
+    # --------------------------------------------------------------- avisos ---
+    # As rotas são as do motor comum (docs/iphone.md). A pessoa, a sessão que liga o aparelho e o nome dele saem da sessão
+    # conferida, nunca do pedido: uma conta não alcança o aparelho da outra.
+
+    def _quem(request):
+        s = _sessao(request)
+        return pessoas.de(s["pessoa_id"]), s["id"], _onde(request)
+    avisos.montar_rotas(app, avisar, quem=_quem, ler_json=_json, recusa=Recusa, limitar=_limitar)
+
     @app.post("/api/importar")
     async def importar(request: Request):
         """O export.zip do app Saúde. Vai do corpo direto para o disco, já cifrado."""
@@ -931,6 +955,17 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
         if not _RE_ASSET.match(nome) or not arq.is_file():
             raise Recusa(404, "não encontrado")
         return FileResponse(arq, headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+    def _da_raiz(nome, tipo):
+        def entregar():
+            arq = config.site / nome
+            if not arq.is_file():
+                raise Recusa(404, "não encontrado")
+            return FileResponse(arq, media_type=tipo)
+        return entregar
+
+    for nome, tipo in NA_RAIZ.items():
+        app.get("/" + nome)(_da_raiz(nome, tipo))
 
     @app.get("/")
     def pagina():

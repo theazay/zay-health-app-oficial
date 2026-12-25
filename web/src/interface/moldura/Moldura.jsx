@@ -11,9 +11,7 @@
  * legenda — Snap, sacudir e o duplo clique que maximiza (decidido no Python,
  * pelo tempo de duplo clique do sistema). A faixa de 4 px no alto é a borda
  * de cima: ela é página, então pede `janela_redimensionar`. Fechar só
- * esconde — o app segue na bandeja, e Encerrar é lá.
- *
- * Como montar: LEIA-ME.md, nesta pasta. */
+ * esconde — o app segue na bandeja, e Encerrar é lá. */
 import { useSyncExternalStore } from 'react'
 import './moldura.css'
 
@@ -101,11 +99,6 @@ function aoDescerNoTopo(e) {
  *  do app não faz nada (o manipulador sai na primeira linha). */
 export const propsDeArrasto = { 'data-arrasta': '', onMouseDown: aoDescerNoTopo }
 
-/** O mesmo, como componente: `<AreaDeArrasto as="header" className="topo">`. */
-export function AreaDeArrasto({ as: Marca = 'div', children, ...resto }) {
-  return <Marca {...resto} {...propsDeArrasto}>{children}</Marca>
-}
-
 /* ---- a borda de cima (4 px que pedem o redimensionar nativo) ---- */
 const borda = lado => e => {
   if (e.button !== 0) return
@@ -143,7 +136,7 @@ function Glifo({ n }) {
 
 /** Minimizar, maximizar/restaurar e fechar, fixos no canto superior direito,
  *  mais a borda de cima. Devolve null fora da janela do app. Monte UMA vez,
- *  dentro da raiz `.p-fusao`. */
+ *  dentro da raiz `.p-perguntas`. */
 export function BotoesDaJanela() {
   const { ativa, maximizada } = useMoldura()
   if (!ativa) return null

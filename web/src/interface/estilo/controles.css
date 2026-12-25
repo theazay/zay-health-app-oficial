@@ -1,0 +1,208 @@
+/* CONTROLES (controles.jsx, campo-data.jsx): botões, escolhas, campos, calendário. */
+.p-perguntas .z-seg::-webkit-scrollbar { display: none; }
+.p-perguntas .z-b {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--alto); padding: 0 14px;
+  border-radius: var(--raio-b); font-weight: 550; font-size: 14.5px; white-space: nowrap;
+  transition: background .15s, color .15s, transform .12s;
+}
+.p-perguntas .z-b:active { transform: scale(.97); }
+.p-perguntas .z-b:is(:disabled, [aria-disabled=true]) { opacity: .4; pointer-events: none; }
+.p-perguntas .z-b-linha { box-shadow: inset 0 0 0 1px var(--fio-2); color: var(--tinta); }
+.p-perguntas .z-b-cheio { background: var(--acento); color: var(--sobre-acento); font-weight: 650; }
+.p-perguntas .z-b-texto { color: var(--tinta-2); padding: 0 10px; }
+.p-perguntas .z-b-perigo { background: var(--perigo); color: #1a0508; font-weight: 650; }
+.p-perguntas .z-b-so { width: var(--alto); padding: 0; flex: none; }
+.p-perguntas .z-info {
+  display: inline-grid; place-items: center; width: 32px; height: 32px; margin: -6px 0; border-radius: 50%;
+  color: var(--tinta-3) !important; flex: none; position: relative; vertical-align: middle;
+}
+.p-perguntas .z-info::after { content: ''; position: absolute; inset: -6px; }
+.p-perguntas .z-seg {
+  display: inline-flex; max-width: 100%; gap: 2px; padding: 3px; border-radius: calc(var(--raio-b) + 3px);
+  background: var(--fio); overflow-x: auto; scrollbar-width: none; justify-self: start; position: relative;
+}
+.p-perguntas .z-seg button {
+  min-height: calc(var(--alto) - 6px); padding: 0 13px; border-radius: var(--raio-b); color: var(--tinta-2);
+  font-size: 14px; font-weight: 550; white-space: nowrap; flex: none; transition: background .15s, color .15s;
+}
+.p-perguntas .z-seg button:focus-visible { outline-offset: 1px; }   /* a faixa rola de lado e corta o que passa dos 3 px dela */
+.p-perguntas .z-seg [aria-selected=true] {
+  background: var(--sup-3); color: var(--tinta); box-shadow: 0 0 0 1px var(--fio-2);
+}
+/* o que não cabe: a ponta que esconde opção se desfaz (controles.jsx marca o lado); com mouse, que não corre de lado, desce de linha */
+.p-perguntas .z-seg:is([data-antes], [data-depois]) {
+  --antes: 0px; --depois: 0px; --desfaz: linear-gradient(90deg, transparent, #000 var(--antes), #000 calc(100% - var(--depois)), transparent);
+  -webkit-mask-image: var(--desfaz); mask-image: var(--desfaz);
+}
+.p-perguntas .z-seg[data-antes] { --antes: 60px; }
+.p-perguntas .z-seg[data-depois] { --depois: 60px; }
+.p-perguntas .z-seg em {
+  margin-left: 7px; padding: 1px 6px; border-radius: 9px; background: var(--fio-2); font-size: 12px;
+}
+.p-perguntas .z-chave {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 48px;
+  padding: 8px 0;
+}
+.p-perguntas .z-chave span { display: grid; }
+.p-perguntas .z-chave b { font-weight: 550; }
+.p-perguntas .z-chave small { color: var(--tinta-3); }
+.p-perguntas .z-chave i {
+  position: relative; width: 46px; height: 27px; border-radius: 14px; background: var(--fio-2); flex: none;
+  transition: background .18s;
+}
+.p-perguntas .z-chave i::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 21px; height: 21px; border-radius: 50%;
+  background: var(--tinta); transition: transform .18s cubic-bezier(.23,1,.32,1);
+}
+.p-perguntas .z-chave[aria-checked=true] i { background: var(--acento); }
+.p-perguntas .z-chave[aria-checked=true] i::after { transform: translateX(19px); background: var(--sobre-acento); }
+.p-perguntas .z-chave.so { width: auto; min-width: 46px; }
+.p-perguntas .z-form { display: grid; gap: 18px; min-width: 0; }
+.p-perguntas .z-campo { display: grid; gap: 7px; min-width: 0; align-content: start; }
+.p-perguntas .z-campo > :is(label, .z-rot) { font-size: 14px; font-weight: 550; color: var(--tinta-2); }
+.p-perguntas .z-campo > small { color: var(--tinta-3); }
+.p-perguntas .z-campo.erro > small { color: var(--ruim); }
+.p-perguntas .z-dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.p-perguntas.estreita .z-dupla { grid-template-columns: 1fr; gap: 18px; }
+.p-perguntas .z-quatro { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.p-perguntas.estreita .z-quatro { grid-template-columns: 1fr 1fr; }
+.p-perguntas .z-form > footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.p-perguntas .z-form h3 { font: 650 15px/1.5 var(--fonte); margin-bottom: 10px; }
+.p-perguntas .z-texto-c {
+  display: flex; align-items: center; min-width: 0; border-radius: var(--raio-b);
+  background: color-mix(in srgb, var(--fundo) 70%, #000); box-shadow: inset 0 0 0 1px var(--fio-2);
+}
+.p-perguntas .z-texto-c:focus-within, .p-perguntas .z-form > .z-campo > .z-texto:focus {
+  box-shadow: inset 0 0 0 2px var(--acento);
+}
+.p-perguntas .z-texto-c em { padding-right: 12px; color: var(--tinta-3); }
+.p-perguntas .z-texto {
+  width: 100%; min-width: 0; min-height: var(--alto); padding: 8px 12px; border: 0; border-radius: var(--raio-b);
+  background: transparent; outline: none; font-size: 16px;
+}
+.p-perguntas textarea.z-texto, .p-perguntas .z-campo > .z-texto {
+  background: color-mix(in srgb, var(--fundo) 70%, #000); box-shadow: inset 0 0 0 1px var(--fio-2); resize: vertical; scrollbar-width: none;
+}
+.p-perguntas .z-texto::placeholder { color: var(--tinta-3); opacity: .8; }
+.p-perguntas .z-codigo { font: 600 26px/1 var(--fonte-num); letter-spacing: .3em; }
+.p-perguntas .z-passo {
+  display: inline-flex; align-items: center; justify-self: start; border-radius: var(--raio-b);
+  box-shadow: inset 0 0 0 1px var(--fio-2);
+}
+.p-perguntas .z-passo button {
+  width: var(--alto); height: var(--alto); display: grid; place-items: center; color: var(--tinta-2);
+}
+.p-perguntas .z-passo button[aria-disabled=true] { opacity: .3; cursor: default; }
+.p-perguntas .z-escolha { position: relative; }
+.p-perguntas .z-escolha > button {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: var(--alto);
+  padding: 0 12px; border-radius: var(--raio-b); background: color-mix(in srgb, var(--fundo) 70%, #000);
+  box-shadow: inset 0 0 0 1px var(--fio-2);
+}
+.p-perguntas .z-escolha ul {
+  position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; min-width: 100%; max-height: 320px; overflow-y: auto; scrollbar-width: none;
+  padding: 5px; border-radius: calc(var(--raio-b) + 4px); background: var(--sup-3); box-shadow: 0 0 0 1px var(--fio-2), 0 18px 40px #000a;
+}
+.p-perguntas .z-escolha li {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 0 10px;
+  border-radius: var(--raio-b); cursor: pointer;
+}
+.p-perguntas .z-escolha li.foco { background: var(--fio); }
+.p-perguntas .z-mes header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.p-perguntas .z-mes-sem, .p-perguntas .z-mes-g { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.p-perguntas .z-mes-sem span { text-align: center; font-size: 12px; color: var(--tinta-3); padding: 4px 0; }
+.p-perguntas .z-mes-g button {
+  position: relative; min-height: 38px; border-radius: var(--raio-b); text-align: center;
+  font: 550 14.5px/1 var(--fonte-num); font-variant-numeric: tabular-nums;
+}
+.p-perguntas .z-mes-g button:disabled { opacity: .25; }
+.p-perguntas .z-mes-g .hoje { box-shadow: inset 0 0 0 1px var(--tinta-3); }
+.p-perguntas .z-mes-g .sel { background: var(--acento); color: var(--sobre-acento); }
+.p-perguntas .com-nivel .z-mes-g button {
+  min-height: 54px; display: grid; align-content: center; gap: 5px;
+  background: color-mix(in srgb, var(--nivel) 17%, transparent);
+}
+.p-perguntas .com-nivel .z-mes-g .sel {
+  box-shadow: 0 0 0 2px var(--tinta); background: color-mix(in srgb, var(--nivel) 40%, transparent); color: var(--tinta);
+}
+.p-perguntas .com-nivel em { font-size: 12.5px; color: var(--tinta-2); min-height: 12px; }
+.p-perguntas .com-nivel .sel em { color: var(--tinta); }
+.p-perguntas .z-fichas { display: flex; flex-wrap: wrap; gap: 6px; }
+.p-perguntas .z-fichas button {
+  min-height: calc(var(--alto) - 2px); padding: 0 13px; border-radius: var(--raio-b);
+  box-shadow: inset 0 0 0 1px var(--fio-2); color: var(--tinta-2); font-size: 14.5px;
+}
+.p-perguntas .z-fichas [aria-checked=true] {
+  background: var(--acento); color: var(--sobre-acento); font-weight: 600; box-shadow: none;
+}
+.p-perguntas .z-lista { display: grid; max-width: 1000px; }   /* em 4K a data não fica a um monitor do nome */
+.p-perguntas .z-lista li {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 7px 0;
+  border-bottom: 1px solid var(--fio);
+}
+.p-perguntas .z-lista li:last-child { border-bottom: 0; }
+.p-perguntas .z-lista li > span:where(:not(.z-confirma)) { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.p-perguntas .z-lista li b { font-weight: 550; }
+.p-perguntas .z-lista small { color: var(--tinta-3); }
+.p-perguntas .z-lista em { color: var(--tinta-3); font-size: 14px; }
+.p-perguntas .z-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.p-perguntas .z-confirma { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+.p-perguntas .z-lista li > .z-b { flex: none; }
+/* numa linha de lista, a pergunta desce e ocupa a largura: ao lado do nome ela o espremeria */
+.p-perguntas .z-lista li:has(> .z-confirma) { flex-wrap: wrap; }
+.p-perguntas .z-lista li > .z-confirma { flex: 1 1 100%; justify-content: flex-end; }
+.p-perguntas .z-lista li > .z-confirma > span { margin-right: auto; }
+/* o que o servidor recusou, dentro do formulário */
+.p-perguntas .z-erro { color: var(--ruim); overflow-wrap: anywhere; scroll-margin-block: 24px; }
+/* recado calmo dentro de uma folha: na entrada e em Ajustes */
+.p-perguntas .z-nota-aviso {
+  display: grid; gap: 10px; justify-items: start; padding: 12px 16px; border-radius: var(--raio); background: var(--sup-3); overflow-wrap: anywhere;
+}
+.p-perguntas .z-junto { display: flex; flex-wrap: wrap; gap: 8px; }
+.p-perguntas .z-junto > .z-texto-c { flex: 1 1 180px; }
+.p-perguntas .z-vazio { display: grid; justify-items: start; gap: 8px; padding: 20px 0; }
+.p-perguntas .z-vazio b { font-size: 17px; }
+.p-perguntas .z-vazio p { color: var(--tinta-2); max-width: 52ch; }
+.p-perguntas .z-fechar {
+  width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--raio-b); color: var(--tinta-2);
+  flex: none;
+}
+.p-perguntas .z-chave:is(:disabled, [aria-disabled=true]) { opacity: .45; cursor: default; }
+
+/* o campo de data (campo-data.jsx): digitar é o caminho curto; o calendário começa pelo ano */
+.p-perguntas .dt-linha { position: relative; }
+.p-perguntas .dt-abrir { width: var(--alto); min-width: 44px; height: var(--alto); display: grid; place-items: center; color: var(--tinta-2); flex: none; }
+.p-perguntas .dt-pop {
+  position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: 304px; padding: 12px; border-radius: calc(var(--raio-b) + 4px);
+  background: var(--sup-3); box-shadow: 0 0 0 1px var(--fio-2), 0 18px 40px #000a; scroll-margin-bottom: calc(var(--sab) + 8px);
+}
+/* a janela curta (peso, com poucas pesagens) cresce enquanto ele está aberto: seis semanas cabem, sem cortar os últimos dias */
+.p-perguntas .z-jan-c:has(.dt-pop) { min-height: min(400px, calc(100dvh / var(--z, 1) - 160px)); }
+.p-perguntas .dt-topo { display: flex; align-items: center; justify-content: space-between; min-height: 40px; margin-bottom: 6px; }
+.p-perguntas .dt-topo > button { min-width: 40px; min-height: 40px; display: grid; place-items: center; border-radius: var(--raio-b); }
+.p-perguntas .dt-topo > button:disabled { opacity: .3; }
+.p-perguntas .dt-topo .dt-titulo { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; font-weight: 600; }
+.p-perguntas .dt-topo b { padding-left: 6px; font-weight: 600; }
+.p-perguntas .dt-grade { display: grid; gap: 3px; }
+.p-perguntas .dt-anos { grid-template-columns: repeat(4, 1fr); max-height: 236px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.p-perguntas .dt-meses { grid-template-columns: repeat(3, 1fr); }
+.p-perguntas .dt-dias { grid-template-columns: repeat(7, 1fr); }
+.p-perguntas .dt-sem span { text-align: center; font-size: 12px; color: var(--tinta-3); padding: 2px 0; }
+.p-perguntas .dt-op { min-height: 38px; border-radius: 9px; text-align: center; font: 550 14.5px/1 var(--fonte-num); font-variant-numeric: tabular-nums; }
+.p-perguntas .dt-op.on { background: var(--acento); color: var(--sobre-acento); }
+.p-perguntas .dt-op:disabled { opacity: .28; }
+
+@media (hover: hover) {
+  .p-perguntas .dt-op:hover:not(:disabled):not(.on), .p-perguntas .dt-topo > button:hover:not(:disabled) { background: var(--fio); }
+  .p-perguntas .z-b-linha:hover { background: var(--fio); }
+  .p-perguntas .z-b-cheio:hover { background: color-mix(in srgb, var(--acento) 86%, #fff); }
+  .p-perguntas .z-b-texto:hover, .p-perguntas .z-info:hover, .p-perguntas .z-fechar:hover {
+    color: var(--tinta) !important; background: var(--fio);
+  }
+  .p-perguntas .z-seg { flex-wrap: wrap; }
+  .p-perguntas .z-seg button:hover { color: var(--tinta); }
+  .p-perguntas .z-mes-g button:hover:not(:disabled) { box-shadow: inset 0 0 0 1.5px var(--tinta-2); }
+  .p-perguntas .z-escolha > button:hover, .p-perguntas .z-fichas button:hover {
+    box-shadow: inset 0 0 0 1px var(--tinta-3);
+  }
+}

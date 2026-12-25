@@ -2,6 +2,7 @@
 // avisar antes de mandar e para escrever "quando" e "próxima vez" em português.
 // As formas são as do motor comum (servidor/zay/agentes.py): consultas [{ id, params }], condicao { id, params } | null,
 // dias da semana 0 = domingo ... 6 = sábado (como o getDay()).
+import { asHoras } from '../motor/formatar.js'
 
 export const MAX_INSTRUCAO = 1000
 export const MAX_CONSULTAS = 6
@@ -20,7 +21,7 @@ const lista = xs => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')
 /** { tipo, dias, dia, hora } → "Toda quinta às 19:00" */
 export function quandoEmTexto(q) {
   if (!q || q.tipo === 'manual') return 'Só quando você pedir'
-  const hora = `às ${q.hora}`
+  const hora = asHoras(q.hora)
   if (q.tipo === 'diario') return `Todo dia ${hora}`
   if (q.tipo === 'mensal') return `Todo dia ${q.dia} do mês ${hora}`
   const dias = naOrdem(q.dias)
@@ -139,7 +140,7 @@ export function conferir(r, catalogo, { textoLivre = true } = {}) {
 /** Só o que o servidor guarda de `quando`: sem os campos dos outros tipos. */
 export function quandoLimpo(q) {
   if (q.tipo === 'manual') return { tipo: 'manual' }
-  if (q.tipo === 'semanal') return { tipo: 'semanal', dias: [...q.dias].sort((a, b) => a - b), hora: q.hora }
+  if (q.tipo === 'semanal') return { tipo: 'semanal', dias: [...new Set(q.dias)].sort((a, b) => a - b), hora: q.hora }
   if (q.tipo === 'mensal') return { tipo: 'mensal', dia: q.dia, hora: q.hora }
   return { tipo: 'diario', hora: q.hora }
 }
@@ -184,7 +185,7 @@ export function mensagensDe(mensagens, quantasNovas = 0) {
     if (m.papel === 'agente') return { id: m.id, de: 'agente', agente: m.agente, nome: m.nome, icone: m.icone, fim: m.quando, titulo: m.titulo || '', texto: m.texto,
       telas: m.telas || [], situacao: m.situacao, importante: m.importante === true, lida: !novas.has(m.id) }
     if (m.papel === 'rascunho') return { id: m.id, de: 'sistema', texto: m.texto || 'Montei um rascunho com o que você pediu.', rascunho: m.rascunho, avisos: m.avisos || [] }
-    return { id: m.id, de: m.papel === 'pessoa' ? 'pessoa' : 'sistema', texto: m.texto, telas: m.telas || [] }
+    return { id: m.id, de: m.papel === 'pessoa' ? 'pessoa' : 'sistema', texto: m.texto, telas: m.telas || [], ...(m.consultas ? { consultas: m.consultas } : {}) }
   })
 }
 

@@ -1,0 +1,55 @@
+/* SONO: a fita da noite, as fases contra o normal, as 60 noites e as 14 últimas por fase. */
+
+/* as cores de fase que só o sono usa (as quatro de sempre moram em estilo/graficos.css) */
+.p-perguntas .f-semfase { fill: var(--f-core); background: var(--f-core); }
+.p-perguntas .f-vazio { fill: var(--fio); background: var(--fio-2); }
+.p-perguntas .f-cama { fill: transparent; stroke: var(--tinta-3); stroke-dasharray: 3 3; }
+.p-perguntas i.f-cama, .p-perguntas .b-regular .q-cama { background: none; box-shadow: inset 0 0 0 1.5px var(--tinta-3); }
+
+/* a fita: o trecho que se lê fica aceso, os outros recuam */
+.p-perguntas .g-fita rect { transition: opacity .15s; }
+.p-perguntas .g-fita .apagado { opacity: .45; }
+
+/* fases: nome, barra com o traço do normal, duração, parte da noite. No telefone, e onde sobra pouco ao lado do normal, a barra tem a
+   linha de baixo só para ela: ao lado dos números ela sumiria */
+.p-perguntas .pp-fases { container-type: inline-size; }
+.p-perguntas .b-fases { display: grid; gap: 14px; }
+.p-perguntas .b-fases li { display: grid; grid-template-columns: 104px 1fr 62px 108px; align-items: center; gap: 12px; }
+.p-perguntas .b-fases span { display: flex; align-items: center; gap: 9px; }
+.p-perguntas .b-fases span i { width: 11px; height: 11px; border-radius: 3px; flex: none; }
+.p-perguntas .b-fases u { position: relative; display: block; height: 14px; }
+.p-perguntas .b-fases u i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; }
+.p-perguntas .b-fases u s {
+  position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--tinta);
+}
+.p-perguntas .b-fases b { font-weight: 600; text-align: right; }
+.p-perguntas .b-fases small { color: var(--tinta-3); line-height: 1.35; }
+.p-perguntas.estreita .b-fases { gap: 20px; }
+.p-perguntas.estreita .b-fases li { grid-template-columns: 1fr 62px 104px; gap: 8px 12px; }
+.p-perguntas.estreita .b-fases u { grid-column: 1 / -1; grid-row: 2; }
+@container (max-width: 400px) {
+  .p-perguntas .b-fases { gap: 20px; }
+  .p-perguntas .b-fases li { grid-template-columns: 1fr 62px 104px; gap: 8px 12px; }
+  .p-perguntas .b-fases u { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* o seu normal: nome de um lado, número e nota do outro */
+.p-perguntas .b-normais { margin-top: -12px; }
+.p-perguntas .b-normais li > .b-normais-n { display: flex; align-items: center; gap: 6px; flex: none; }
+.p-perguntas .b-normais li > .b-normais-v { justify-items: end; text-align: right; }
+.p-perguntas .b-normais-v b { font-weight: 600; font-size: 18px; }
+
+/* 60 noites: a semana um tom acima, a noite só do iPhone vazada, a que não veio um ponto no pé */
+.p-perguntas .g-noites .semana { fill: color-mix(in srgb, var(--g-1) 74%, var(--g-fundo)); }
+.p-perguntas .g-noites .cama { fill: transparent; stroke: var(--g-1); stroke-width: 1.2; }
+.p-perguntas .g-noites .sel, .p-perguntas .g-noites .foco { fill: var(--g-1); }
+.p-perguntas .g-falta { fill: var(--tinta-3); }
+
+/* as 14 últimas: a aberta e a que se lê acesas, as outras recuadas */
+.p-perguntas .g-pilhas .noite rect { opacity: .68; transition: opacity .15s; }
+.p-perguntas .g-pilhas .sel rect, .p-perguntas .g-pilhas .foco rect { opacity: 1; }
+
+.p-perguntas .b-regular { display: grid; }
+.p-perguntas .b-regular [class^=f-]:not(rect), .p-perguntas .b-regular [class^=q-] { width: 10px; height: 10px; border-radius: 3px; }
+.p-perguntas .b-regular .q-semana { background: color-mix(in srgb, var(--acento) 74%, var(--fundo)); }
+.p-perguntas .b-regular .q-faixa { width: 18px; background: color-mix(in srgb, var(--acento) 24%, transparent); }

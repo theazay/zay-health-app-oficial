@@ -105,14 +105,14 @@ Ele só lê a pasta local. Pode parar e rodar de novo. Leva envios, exports, di�
 
 ## 6. Ligar o iPhone
 
-Com a Tailscale ligada no iPhone, abra o endereço no Safari, entre e vá em **Sistema > iPhone**. Enquanto
+Com a Tailscale ligada no iPhone, abra o endereço no Safari, entre e vá em **Ajustes > iPhone**. Enquanto
 compara os dois, mantenha também as automações do app local: uma não atrapalha a outra.
 
 ## 7. Convidar alguém
 
 1. Na Tailscale, em **Machines**, menu da `zay-health`, **Share**, **Copy invite link**. Compartilhe **só esta máquina**,
    não convide a pessoa para a sua rede: assim ela não enxerga o Proxmox nem os seus computadores.
-2. No app, em **Sistema > Administração**, convide o e-mail dela e cole o link. Suspender e apagar contas também é lá.
+2. No app, em **Ajustes > Administração**, convide o e-mail dela e cole o link. Suspender e apagar contas também é lá.
 
 Ela recebe um e-mail com tudo: a Tailscale, o link de acesso, o endereço, o aplicativo do Windows e com qual e-mail entrar.
 O link vale 30 dias sem uso e não fica guardado no servidor: para mandar de novo, gere outro.
@@ -128,7 +128,7 @@ sorteia. Faça antes de convidar gente: todo endereço salvo muda.
 1. Rede: em **DNS**, **Rename tailnet**, e escolha uma das opções.
 2. Máquina: em **Machines**, menu da `zay-health`, **Edit machine name**.
 3. Rode `.\implantar\enviar.ps1` de novo. O servidor reconhece o endereço novo e mostra `No ar: https://...`.
-4. Entre outra vez e, em **Sistema > iPhone**, refaça o vínculo: as automações apontam para o endereço antigo. No
+4. Entre outra vez e, em **Ajustes > iPhone**, refaça o vínculo: as automações apontam para o endereço antigo. No
    aplicativo do Windows, digite o novo.
 
 ## Dia a dia
@@ -139,7 +139,7 @@ No shell do Proxmox, com o número do container no lugar de `<id>`:
 |---|---|
 | Ver se está tudo bem | `pct exec <id> -- zay-health estado` |
 | Ver os registros | `pct exec <id> -- zay-health registros` |
-| Fazer um backup agora | `pct exec <id> -- zay-health backup`, ou em Sistema > Administração |
+| Fazer um backup agora | `pct exec <id> -- zay-health backup`, ou em Ajustes > Administração |
 | Conferir a integridade | `pct exec <id> -- zay-health conferir` |
 | Trocar a chave-mestra | `pct exec <id> -- zay-health trocar-chave` (e repita o passo 4) |
 | Mudar os logins (Google, e-mail) | `pct exec <id> -- zay-health configurar` |

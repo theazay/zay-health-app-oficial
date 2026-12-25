@@ -2,14 +2,15 @@
 // Cada entrada: o que é (uma ou duas frases), como ler, e uma régua com faixas
 // e valores de exemplo. Duas origens de faixa:
 //   geral   — referência comum para adultos (fontes de saúde pública / sociedades médicas);
-//   pessoal — feita do SEU normal (mediana ± desvio dos 28 dias antes do dia), para medidas
+//   pessoal — feita do SEU normal (a faixa que a tela desenha: ver `corte` em leituras/medidas.js), para medidas
 //             que variam tanto de pessoa para pessoa que uma régua geral enganaria (HRV, temperatura).
 // Nada aqui é diagnóstico: a régua orienta, o médico decide.
 //
 // tom: 'bom' (luz do tema) · 'ok' (neutro) · 'atencao' (morno) · 'alto' (vermelho de estado)
+// inclui: o próprio limite ainda é desta faixa ("até 70 dB é seguro"); sem isso, já é da seguinte ("95% a 100% é o normal")
 // Valores na unidade CRUA do dado (eficiência é fração: 0.85 = 85%).
 
-const z = (ate, nome, tom) => ({ ate, nome, tom })
+const z = (ate, nome, tom, inclui = false) => ({ ate, nome, tom, inclui })
 
 /** Faixas a partir do seu normal: abaixo / normal / acima. */
 function pessoal(base, { abaixo, acima, k = 1, nomes = ['abaixo do seu normal', 'seu normal', 'acima do seu normal'] }) {
@@ -39,7 +40,7 @@ export const GUIA = {
     ler: ['Mais baixa costuma indicar coração mais condicionado.', 'Subir 5 bpm ou mais sobre o seu normal por alguns dias: cansaço, pouco sono, álcool, calor ou começo de doença.', 'Acima de 100 bpm em repouso, se repetir, vale conversar com um médico.'],
     exemplo: 'Ex.: 58 bpm é ótimo; 72 bpm é comum; 90 bpm é alto para repouso.',
     dominio: [40, 110],
-    zonas: [z(60, 'ótimo', 'bom'), z(70, 'bom', 'bom'), z(80, 'comum', 'ok'), z(100, 'alto', 'atencao'), z(Infinity, 'muito alto', 'alto')],
+    zonas: [z(60, 'ótimo', 'bom'), z(70, 'bom', 'bom'), z(80, 'comum', 'ok'), z(100, 'alto', 'atencao', true), z(Infinity, 'muito alto', 'alto')],
   },
   fcCaminhada: {
     oque: 'A média de batimentos enquanto você caminha. Como o esforço é parecido todo dia, ela mostra o condicionamento: quanto mais em forma, mais baixa.',
@@ -52,7 +53,7 @@ export const GUIA = {
     oque: 'A batida mais baixa do dia, quase sempre durante o sono. Fica abaixo da FC em repouso.',
     ler: ['Entre 40 e 60 bpm dormindo é comum em adultos.', 'Subindo várias noites seguidas: o corpo não descansou direito.'],
     dominio: [35, 90],
-    zonas: [z(40, 'muito baixa', 'atencao'), z(60, 'comum dormindo', 'bom'), z(70, 'alta', 'ok'), z(Infinity, 'bem alta', 'atencao')],
+    zonas: [z(40, 'muito baixa', 'atencao'), z(60, 'comum dormindo', 'bom', true), z(70, 'alta', 'ok'), z(Infinity, 'bem alta', 'atencao')],
   },
   fcMed: {
     oque: 'A média de todas as batidas do dia, parado e em movimento. Sobe nos dias de treino e de correria; serve mais para comparar dias do que como meta.',
@@ -60,14 +61,14 @@ export const GUIA = {
   },
   fcMax: {
     oque: 'A batida mais alta do dia. Em treino forte chega perto do seu máximo (referência grosseira: 220 menos a idade).',
-    ler: ['Picos altos em treino são esperados.', 'Picos altos parado, sem motivo, aparecem também como alerta de FC alta no Log do Sistema.'],
+    ler: ['Picos altos em treino são esperados.', 'Picos altos parado, sem motivo, aparecem também como alerta de FC alta em Avisos do relógio.'],
   },
   respiracao: {
     oque: 'Quantas vezes por minuto você respira dormindo. É bem estável de uma noite para outra, por isso uma subida chama atenção.',
     ler: ['Em adultos, 12 a 20 respirações por minuto em repouso é o comum.', 'Subir 1 a 2 rpm sobre o seu normal por algumas noites costuma acompanhar febre, infecção ou noite ruim.'],
     exemplo: 'Ex.: 15 rpm é tranquilo; 22 rpm dormindo é alto.',
     dominio: [8, 28],
-    zonas: [z(12, 'baixa', 'atencao'), z(20, 'comum', 'bom'), z(24, 'alta', 'atencao'), z(Infinity, 'muito alta', 'alto')],
+    zonas: [z(12, 'baixa', 'atencao'), z(20, 'comum', 'bom', true), z(24, 'alta', 'atencao'), z(Infinity, 'muito alta', 'alto')],
   },
   spo2: {
     oque: 'Oxigênio no sangue: quanto da hemoglobina está levando oxigênio. O relógio mede pelo pulso, quase sempre à noite; é uma estimativa, não um oxímetro de hospital.',
@@ -78,26 +79,32 @@ export const GUIA = {
   },
   tempPulso: {
     oque: 'A temperatura da pele do pulso durante o sono. O número em si varia de pessoa para pessoa; o que conta é o quanto ela se afasta do SEU normal.',
-    ler: ['Até 0,3 °C para cima ou para baixo é variação comum.', 'Mais de 0,5 °C acima do normal: febre começando, álcool, quarto quente ou ciclo hormonal.', 'Bem abaixo do normal costuma ser quarto frio ou braço para fora da coberta.'],
-    exemplo: 'Ex.: normal 35,4 °C → 35,6 °C é comum; 36,1 °C chama atenção.',
-    pessoal: base => (base ? {
-      dominio: [base.mediana - 1, base.mediana + 1.2],
-      zonas: [z(base.mediana - 0.5, 'mais fria', 'atencao'), z(base.mediana + 0.3, 'seu normal', 'bom'), z(base.mediana + 0.6, 'mais quente', 'atencao'), z(Infinity, 'bem mais quente', 'alto')],
-    } : null),
+    ler: ['Pequenas diferenças de uma noite para outra são comuns: a faixa do seu normal é o quanto a sua costuma variar.', 'Mais de 0,5 °C acima do normal: febre começando, álcool, quarto quente ou ciclo hormonal.', 'Bem abaixo do normal costuma ser quarto frio ou braço para fora da coberta.'],
+    exemplo: 'Ex.: se o seu normal é 35,4 °C, 35,5 °C é comum; 36,1 °C chama atenção.',
+    // a faixa do meio é a mesma da tela; "bem mais quente" começa sempre depois dela, também em quem varia muito
+    pessoal: base => {
+      if (!base) return null
+      const { mediana: m, desvio: d } = base
+      const quente = Math.max(0.6, d + 0.3)
+      return {
+        dominio: [m - Math.max(1, d + 0.5), m + quente + 0.6],
+        zonas: [z(m - d, 'mais fria', 'atencao'), z(m + d, 'seu normal', 'bom'), z(m + quente, 'mais quente', 'atencao'), z(Infinity, 'bem mais quente', 'alto')],
+      }
+    },
   },
   disturbiosResp: {
     oque: 'Quantas vezes por hora de sono a respiração foi interrompida ou ficou rasa, pelo que o relógio percebe no movimento do pulso. É a mesma ideia do índice usado em exames de sono.',
     ler: ['Abaixo de 5 por hora é o comum.', 'Entre 5 e 15 por hora, com frequência, merece atenção.', 'Acima de 15 por hora de forma repetida: vale conversar com um médico sobre apneia do sono.'],
     exemplo: 'Ex.: 2/h é tranquilo; 12/h todas as noites é motivo para investigar.',
     dominio: [0, 30],
-    zonas: [z(5, 'comum', 'bom'), z(15, 'atenção', 'atencao'), z(Infinity, 'alto', 'alto')],
+    zonas: [z(5, 'comum', 'bom'), z(15, 'atenção', 'atencao', true), z(Infinity, 'alto', 'alto')],
   },
   dormidoH: {
     oque: 'Quanto tempo você dormiu de fato (sem contar o tempo acordado na cama).',
     ler: ['Adultos precisam de 7 a 9 horas.', 'Menos de 6 horas com frequência pesa na HRV, no humor e na fome.'],
     exemplo: 'Ex.: 7h30 é bom; 5h40 é pouco.',
     dominio: [3, 11],
-    zonas: [z(6, 'pouco', 'atencao'), z(7, 'curto', 'ok'), z(9, 'bom', 'bom'), z(Infinity, 'longo', 'ok')],
+    zonas: [z(6, 'pouco', 'atencao'), z(7, 'curto', 'ok'), z(9, 'bom', 'bom', true), z(Infinity, 'longo', 'ok')],
   },
   reparadorH: {
     oque: 'Soma do sono profundo (o que recupera o corpo) com o REM (o dos sonhos, que ajuda memória e humor). As fases são estimadas pelo relógio.',
@@ -119,6 +126,11 @@ export const GUIA = {
     dominio: [0, 15],
     zonas: [z(3, 'contínua', 'bom'), z(6, 'comum', 'ok'), z(Infinity, 'picada', 'atencao')],
   },
+  regularidade: {
+    nome: 'Regularidade',
+    oque: 'O quanto o seu horário de dormir e de acordar se repete, de 0 a 100, contado nas últimas 28 noites.',
+    ler: ['100 é dormir e acordar sempre na mesma hora; cada meia hora de vaivém derruba o índice.', 'Regularidade pesa na saúde tanto quanto a duração: ela mantém o relógio biológico no lugar.'],
+  },
   deitou: {
     oque: 'A hora em que você pegou no sono.',
     ler: ['Mais importante que a hora em si é a regularidade: dormir sempre perto do mesmo horário (±30 min) ajuda o relógio biológico.'],
@@ -135,16 +147,16 @@ export const GUIA = {
     zonas: [z(5000, 'sedentário', 'atencao'), z(7500, 'pouco', 'ok'), z(10000, 'ativo', 'bom'), z(Infinity, 'muito ativo', 'bom')],
   },
   exercicioMin: {
-    oque: 'Minutos em ritmo de pelo menos uma caminhada rápida — o anel verde do relógio.',
+    oque: 'Minutos em ritmo de pelo menos uma caminhada rápida: é o anel verde do relógio.',
     ler: ['A OMS recomenda 150 a 300 minutos por semana de atividade moderada (uns 20 a 45 por dia).', 'A meta padrão do anel é 30 minutos por dia.'],
     dominio: [0, 90],
-    zonas: [z(10, 'pouco', 'atencao'), z(30, 'alguma coisa', 'ok'), z(Infinity, 'meta batida', 'bom')],
+    zonas: [z(10, 'pouco', 'atencao'), z(30, 'alguma coisa', 'ok'), z(Infinity, 'bom', 'bom')],
   },
   emPeHoras: {
-    oque: 'Em quantas horas do dia você ficou em pé e se mexeu por pelo menos 1 minuto — o anel azul.',
+    oque: 'Em quantas horas do dia você ficou em pé e se mexeu por pelo menos 1 minuto: é o anel azul.',
     ler: ['A meta do relógio é 12 horas: levantar um pouco a cada hora quebra o tempo sentado.'],
     dominio: [0, 16],
-    zonas: [z(6, 'pouco', 'atencao'), z(12, 'ok', 'ok'), z(Infinity, 'meta batida', 'bom')],
+    zonas: [z(6, 'pouco', 'atencao'), z(12, 'ok', 'ok'), z(Infinity, 'bom', 'bom')],
   },
   energiaAtiva: {
     oque: 'Calorias gastas com movimento (além do que o corpo gasta parado). É o anel vermelho do relógio; a meta é a que você definiu nele.',
@@ -152,15 +164,15 @@ export const GUIA = {
   },
   energiaBasal: {
     oque: 'Calorias que o corpo gasta só para funcionar (respirar, manter a temperatura), estimadas pelo relógio a partir de idade, peso e altura.',
-    ler: ['Muda pouco de um dia para outro; não é algo para "melhorar".'],
+    ler: ['Muda pouco de um dia para outro; não é algo para “melhorar”.'],
   },
   esforco: {
     oque: 'Esforço físico médio do dia em MET (1 MET = você sentado em repouso).',
     ler: ['Até 1,5: parado.', '3 a 6: atividade moderada (caminhada rápida).', 'Acima de 6: vigoroso (corrida).'],
   },
   vo2max: {
-    oque: 'VO₂ máx é o máximo de oxigênio que o corpo consegue usar no esforço — o melhor número único de condicionamento cardiorrespiratório. O relógio estima em caminhadas e corridas ao ar livre.',
-    ler: ['Varia com idade e sexo; as faixas abaixo são uma média grosseira para adultos.', 'Sobe com treino aeróbico regular — é uma das medidas que mais respondem a exercício.'],
+    oque: 'VO₂ máx é o máximo de oxigênio que o corpo consegue usar no esforço: o melhor número único de condicionamento cardiorrespiratório. O relógio estima em caminhadas e corridas ao ar livre.',
+    ler: ['Varia com idade e sexo; as faixas são uma média grosseira para adultos.', 'Sobe com treino aeróbico regular: é uma das medidas que mais respondem a exercício.'],
     exemplo: 'Ex.: 28 é baixo; 38 é médio; 48 é bom.',
     dominio: [15, 60],
     zonas: [z(30, 'baixo', 'atencao'), z(40, 'médio', 'ok'), z(50, 'bom', 'bom'), z(Infinity, 'excelente', 'bom')],
@@ -176,13 +188,13 @@ export const GUIA = {
     ler: ['Até 70 dB de média é seguro para o ouvido.', 'Acima de 80 dB por muitas horas na semana pode prejudicar a audição com o tempo.'],
     exemplo: 'Ex.: conversa ≈ 60 dB; trânsito pesado ≈ 85 dB; show ≈ 100 dB.',
     dominio: [30, 100],
-    zonas: [z(70, 'seguro', 'bom'), z(80, 'atenção', 'atencao'), z(Infinity, 'alto', 'alto')],
+    zonas: [z(70, 'seguro', 'bom', true), z(80, 'atenção', 'atencao', true), z(Infinity, 'alto', 'alto')],
   },
   fones: {
     oque: 'O volume que chegou aos seus ouvidos pelos fones (AirPods e compatíveis).',
     ler: ['Até 80 dB, em média, é seguro.', 'Acima disso por muito tempo na semana cansa e pode prejudicar a audição.'],
     dominio: [40, 100],
-    zonas: [z(80, 'seguro', 'bom'), z(90, 'alto', 'atencao'), z(Infinity, 'muito alto', 'alto')],
+    zonas: [z(80, 'seguro', 'bom', true), z(90, 'alto', 'atencao'), z(Infinity, 'muito alto', 'alto')],
   },
   luzDiaMin: {
     oque: 'Minutos de luz do dia que o relógio percebeu (pelo sensor de luz). Luz natural de manhã ajusta o relógio biológico.',
@@ -200,11 +212,11 @@ export const GUIA = {
     oque: 'Que parte de cada passo você passa com os dois pés no chão. Quanto mais firme e confiante a caminhada, menor.',
     ler: ['Entre 20% e 40% é o comum em adultos.', 'Subindo com o tempo: marcha mais cautelosa.'],
     dominio: [15, 50],
-    zonas: [z(40, 'comum', 'bom'), z(Infinity, 'alto', 'atencao')],
+    zonas: [z(40, 'comum', 'bom', true), z(Infinity, 'alto', 'atencao')],
   },
   assimetria: {
     oque: 'O quanto um passo difere do outro (tempo do lado esquerdo contra o direito).',
-    ler: ['Perto de 0% é o esperado.', 'Alta por vários dias: pode ser dor, lesão ou sapato — vale observar.'],
+    ler: ['Perto de 0% é o esperado.', 'Alta por vários dias: pode ser dor, lesão ou sapato. Vale observar.'],
     dominio: [0, 30],
     zonas: [z(10, 'comum', 'bom'), z(Infinity, 'alta', 'atencao')],
   },
@@ -215,7 +227,7 @@ export const GUIA = {
   distanciaKm: { oque: 'Distância andada e corrida no dia.', ler: ['Serve para comparar dias; acompanha os passos.'] },
   andares: { oque: 'Lances de escada (ou ladeira) subidos, cada um ≈ 3 metros de altura.', ler: ['Subir escada é um bom exercício curto: 10 andares por dia já contam.'] },
   emPeMin: { oque: 'Minutos em pé ao longo do dia.', ler: ['Quebrar o tempo sentado ajuda a circulação; compare com os seus dias.'] },
-  pesoKg: { oque: 'Peso do app Saúde (balança ou à mão) ou registrado por você no Perfil.', ler: ['Uma medida avulsa não diz muito; a tendência ao longo de semanas, sim.'] },
+  pesoKg: { oque: 'Peso do app Saúde (balança ou à mão) ou registrado por você.', ler: ['Uma medida avulsa não diz muito; a tendência ao longo de semanas, sim.'] },
 }
 
 /** A régua a usar para esta medida (geral ou feita do seu normal), ou null. */
@@ -229,8 +241,9 @@ export function reguaDe(campo, base) {
   return g.zonas ? { dominio: g.dominio, zonas: g.zonas, pessoal: false } : null
 }
 
-/** Em que faixa cai o valor (para escrever "hoje: 41 ms — seu normal"). */
-export function zonaDe(regua, v) {
+/** Em que faixa cai o valor (para escrever "hoje: 41 ms — seu normal"). `conta`: a da medida, que compara os números como a tela
+ *  os escreve: 94,6% aparece como 95%, e 95% já é "normal". */
+export function zonaDe(regua, v, conta = (a, b) => a - b) {
   if (!regua || !Number.isFinite(v)) return null
-  return regua.zonas.find(zz => v < zz.ate) || regua.zonas[regua.zonas.length - 1]
+  return regua.zonas.find(zz => { const d = conta(v, zz.ate); return d < 0 || (zz.inclui && d === 0) }) || regua.zonas[regua.zonas.length - 1]
 }

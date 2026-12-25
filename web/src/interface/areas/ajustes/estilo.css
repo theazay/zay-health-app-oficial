@@ -1,0 +1,92 @@
+/* AJUSTES: conta, segurança, aparência, administração e sobre. A cara comum das abas (blocos, listas) está em
+   estilo/pecas.css. */
+.p-perguntas .aj-coluna { display: grid; gap: 38px; min-width: 0; align-content: start; }
+.p-perguntas .aj-quebra { overflow-wrap: anywhere; }
+
+/* a pergunta de "tem certeza?" ocupa a linha inteira, embaixo do nome, em vez de espremê-lo */
+.p-perguntas .z-sis .z-lista li:has(.z-confirma) { flex-wrap: wrap; padding-bottom: 12px; }
+.p-perguntas .z-sis .z-lista .z-confirma { display: flex; justify-content: flex-end; width: 100%; }
+.p-perguntas .z-sis .z-confirma > span:first-child { flex: 1 1 150px; color: var(--tinta-2); }
+/* no telefone a frase fica com a linha dela, e os dois botões ficam juntos embaixo */
+.p-perguntas.estreita .z-sis .z-confirma > span:first-child { flex-basis: 100%; }
+.p-perguntas .z-acoes.aj-duas { flex: none; flex-wrap: nowrap; gap: 2px; }
+.p-perguntas .z-sis .z-lista .z-b { flex: none; }
+.p-perguntas .z-sis .z-lista li:has(.aj-duas) { flex-wrap: wrap; }
+.p-perguntas .z-sis .z-lista li:has(.aj-duas) > span:first-child { flex: 1 1 160px; }
+/* no telefone o e-mail fica inteiro, e os botões descem se não houver lugar */
+.p-perguntas.estreita .z-sis .z-lista li:has(.aj-duas) > span:first-child { flex-basis: auto; }
+/* a pergunta de um dos dois toma o lugar dos dois */
+.p-perguntas .z-acoes.aj-duas:has(.z-confirma) { flex: 1 1 100%; }
+.p-perguntas .aj-duas:has(.z-confirma) > .z-b { display: none; }
+
+/* quem está aqui */
+.p-perguntas .aj-quem { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; }
+.p-perguntas .aj-quem > div:nth-child(2) { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.p-perguntas .aj-quem h2 { font-size: 22px; line-height: 1.2; }
+.p-perguntas .aj-quem p { color: var(--tinta-2); }
+.p-perguntas .aj-inicial {
+  width: 56px; height: 56px; display: grid; place-items: center; flex: none; border-radius: var(--raio);
+  background: var(--acento); color: var(--sobre-acento); font: 750 28px/1 var(--fonte-voz);
+}
+.p-perguntas.estreita .aj-inicial { align-self: flex-start; }
+.p-perguntas .aj-link { text-decoration: none; }
+.p-perguntas .aj-email { overflow-wrap: anywhere; color: var(--tinta); }
+.p-perguntas .aj-feito { color: var(--bom); overflow-wrap: anywhere; }
+.p-perguntas .aj-chave {
+  display: block; padding: 16px; border-radius: var(--raio-b); background: color-mix(in srgb, var(--fundo) 70%, #000);
+  box-shadow: inset 0 0 0 1px var(--fio-2); font: 500 16px/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; user-select: all;
+}
+
+/* em monitor grande a administração, que é a mais comprida, corre em três colunas */
+.p-perguntas.larga .z-sis-administracao { display: block; max-width: 1640px; columns: 3 400px; column-gap: 64px; }
+.p-perguntas.larga .z-sis-administracao .aj-coluna { display: contents; }
+.p-perguntas.larga .z-sis-administracao .z-bloco { break-inside: avoid; margin-bottom: 44px; }
+
+/* nome à esquerda, valor à direita */
+.p-perguntas .aj-ficha > div {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--fio);
+}
+.p-perguntas .aj-ficha > div:last-child { border-bottom: 0; }
+.p-perguntas.estreita .aj-ficha > div { padding: 10px 0; }   /* 44 px de linha: o link de uma não cobre a ponta do da outra */
+.p-perguntas .aj-ficha dt { color: var(--tinta-2); }
+.p-perguntas .aj-ficha dd { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.p-perguntas .aj-ficha dd small { color: var(--tinta-3); font-weight: 400; }
+
+/* aparência */
+.p-perguntas .z-temas { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.p-perguntas .z-temas button {
+  position: relative; display: grid; gap: 12px; padding: 12px; border-radius: var(--raio); box-shadow: inset 0 0 0 1px var(--fio-2);
+}
+.p-perguntas .z-temas i { display: flex; gap: 5px; height: 44px; }
+.p-perguntas .z-temas u { flex: 1; border-radius: 8px; background: var(--t2); }
+.p-perguntas .z-temas u:first-child { flex: 2.6; background: var(--t); }
+.p-perguntas .z-temas span { display: grid; line-height: 1.35; }
+.p-perguntas .z-temas small { color: var(--tinta-3); }
+.p-perguntas .z-temas .ico { position: absolute; right: 12px; bottom: 37px; color: var(--t); }
+.p-perguntas .z-temas [aria-checked=true] { box-shadow: inset 0 0 0 2px var(--t); }
+.p-perguntas.estreita .z-temas { grid-template-columns: 1fr 1fr; }
+
+/* sobre */
+.p-perguntas .z-sobre { display: flex; gap: 18px; align-items: center; }
+.p-perguntas .z-sobre p { max-width: 46ch; color: var(--tinta-2); }
+.p-perguntas .z-sobre .marca-zay { flex: none; }
+.p-perguntas .aj-fora { color: var(--acento); text-underline-offset: 3px; }
+.p-perguntas.estreita .aj-fora { display: inline-flex; align-items: center; justify-content: flex-end; min-width: 44px; min-height: 44px; margin: -10px 0; }
+.p-perguntas .aj-pontos { display: grid; gap: 9px; }
+.p-perguntas .aj-pontos li { position: relative; padding-left: 16px; color: var(--tinta-2); line-height: 1.5; }
+.p-perguntas .aj-pontos li b { color: var(--tinta); font-weight: 600; }
+.p-perguntas .aj-pontos li::before {
+  content: ''; position: absolute; left: 0; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: var(--acento);
+}
+.p-perguntas .aj-versoes > li { border-bottom: 1px solid var(--fio); }
+.p-perguntas .aj-versoes > li:last-child { border-bottom: 0; }
+.p-perguntas .aj-versoes button {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 58px; padding: 8px 0; color: var(--tinta-2);
+}
+.p-perguntas .aj-versoes button b { margin-right: 6px; color: var(--tinta); font-weight: 650; }
+.p-perguntas .aj-versoes button small { display: block; color: var(--tinta-3); }
+.p-perguntas .aj-versoes .aj-pontos { padding: 4px 0 18px; }
+@media (hover: hover) {
+  .p-perguntas .z-temas button:hover:not([aria-checked=true]) { box-shadow: inset 0 0 0 1px var(--tinta-3); }
+  .p-perguntas .aj-versoes button:hover { color: var(--tinta); }
+}

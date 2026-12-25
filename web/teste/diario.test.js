@@ -88,6 +88,14 @@ describe('lembretes', () => {
     expect(ids).toEqual(expect.arrayContaining(['agua-ritmo', 'sem-almoco', 'jantar-tarde', 'noite-pesada', 'alerta']))
     expect(l.find(x => x.id === 'agua-ritmo').texto).toMatch(/^15:00 e 250 ml de 3,5 L/)
   })
+  it('a hora 1 é "até a 01:09"; as outras, "até as"', () => {
+    const { dados, dias } = base()
+    const texto = (id, agoraMin, ml, deitar) => lembretes({ diario: { metas: METAS, agua: [{ dia: '2026-11-15', hora: '09:00', ml }], refeicoes: [] }, dados, noites: noitesDe(dias, deitar), dia: '2026-11-15', dias, agoraMin }).find(x => x.id === id).texto
+    expect(texto('agua-ritmo', 23 * 60 + 20, 2000, '03:09')).toContain(' até a 01:09 (')
+    expect(texto('agua-em-dia', 23 * 60 + 20, 3400, '03:09')).toContain(' ml até a 01:09, 2 h antes')
+    expect(texto('agua-ritmo', 15 * 60, 250, '23:30')).toContain(' até as 17:00 (')
+    expect(texto('jantar-cedo', 20 * 60 + 30, 3500, '23:30')).toContain('coma até as 21:30.')
+  })
   it('dia passado só faz o balanço', () => {
     const { dados, dias } = base()
     const diario = { metas: METAS, agua: [{ dia: '2026-11-14', hora: '10:00', ml: 3500 }], refeicoes: [] }

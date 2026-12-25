@@ -1,0 +1,27 @@
+/* SOBRE MIM: a folha de quem é e o peso. */
+.p-perguntas .b-folha { display: grid; gap: 22px; }
+/* nome comprido no telefone: ele fica com a linha inteira, e o botão desce */
+.p-perguntas .b-folha header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 12px 16px; }
+.p-perguntas .b-folha header > div { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.p-perguntas .b-folha header .z-b { flex: none; }
+.p-perguntas.estreita .b-folha .b-fatos { grid-template-columns: 1fr 1fr; }
+.p-perguntas .b-folha h3 { font-size: 30px; line-height: 1.15; }
+.p-perguntas .pf-rot { font-size: 14px; font-weight: 550; color: var(--tinta-2); }
+
+/* ------------------------------------------------ peso */
+.p-perguntas .b-peso { display: grid; gap: 28px; }
+.p-perguntas.pc:not(.media) .b-peso { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 44px; }
+.p-perguntas .b-peso > div, .p-perguntas .b-peso-j { display: grid; gap: 18px; align-content: start; min-width: 0; }
+/* no telefone a explicação de onde o peso vem fica para o fim, depois de registrar e da lista */
+.p-perguntas.estreita .b-peso > div:first-child { display: contents; }
+.p-perguntas.estreita .b-peso .pf-fonte { order: 1; }
+.p-perguntas .pf-atual p:first-child { display: flex; align-items: baseline; gap: 10px; color: var(--tinta-2); }
+.p-perguntas .pf-atual p:first-child b { font: 600 34px/1.1 var(--fonte-voz); letter-spacing: -.04em; color: var(--tinta); }
+.p-perguntas .pf-campos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 12px; }
+.p-perguntas .pf-pesos li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; padding: 6px 0; }
+.p-perguntas .pf-pesos li > b { white-space: nowrap; }
+.p-perguntas .pf-pesos .pf-faz { display: flex; justify-content: flex-end; min-width: 116px; }
+.p-perguntas .pf-mais { margin-left: -10px; }
+.p-perguntas .pf-link { position: relative; color: var(--tinta); text-decoration: underline; text-underline-offset: 3px; }
+/* no meio da frase a letra não cresce: quem cresce é a área de toque, até 44 px */
+.p-perguntas .pf-link::after { content: ''; position: absolute; inset: -12px -6px; }

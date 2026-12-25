@@ -10,7 +10,10 @@ $pacote = Join-Path $env:TEMP 'zay-health-cloud-pacote.tgz'
 
 Push-Location (Join-Path $raiz 'web')
 try {
-    if (-not (Test-Path node_modules)) { npm ci --no-audit --no-fund; if ($LASTEXITCODE) { throw 'npm ci falhou' } }
+    # numa atualização, as bibliotecas da versão anterior estão aqui: se a lista é mais nova que elas, baixa de novo
+    $lista = Get-Item package-lock.json
+    $baixadas = Get-Item node_modules\.package-lock.json -Force -ErrorAction SilentlyContinue
+    if (-not $baixadas -or $lista.LastWriteTime -gt $baixadas.LastWriteTime) { npm ci --no-audit --no-fund; if ($LASTEXITCODE) { throw 'npm ci falhou' } }
     npm run build
     if ($LASTEXITCODE) { throw 'o site não compilou' }
 } finally { Pop-Location }

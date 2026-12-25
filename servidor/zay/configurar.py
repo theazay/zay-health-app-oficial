@@ -76,7 +76,7 @@ def configurar(pasta, endereco):
     c["endereco"] = endereco
     print(f"\nO endereço será {endereco}\n")
     print("QUEM PODE CRIAR CONTA. Comece pelo SEU e-mail: o primeiro da lista é quem administra.")
-    print("  Depois de instalado, convide e remova pessoas pelo próprio app, em Sistema > Administração.")
+    print("  Depois de instalado, convide e remova pessoas pelo próprio app, em Ajustes > Administração.")
     c["cadastro"] = "convidados"
     c["convidados"] = _pedir("E-mails, separados por vírgula", ", ".join(c.get("convidados") or []), _emails)
     c["dono"] = c.get("dono") or c["convidados"][0]

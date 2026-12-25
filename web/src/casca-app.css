@@ -1,6 +1,16 @@
 /* A casca de fora da interface (abrindo, receptor fora do ar, sem dados, erro de desenho):
-   o vazio e a luz do tema padrão (Monarca), sem depender do CSS da interface. */
-html, body { margin: 0; background: #04060a; }
+   o vazio e a luz do tema padrão (Monarca). */
+html, body { margin: 0; background: #0a090d; }
+
+/* OS RECUOS DO IPHONE (recorte em cima, barra do gesto embaixo, cantos com o aparelho deitado). Todo o CSS do app
+   usa estas quatro variáveis e nunca `env()` direto: é por elas que o conferidor simula cada aparelho
+   (ferramentas/iphone/roteiro.mjs) e teste/iphone.test.js cobra. No PC valem zero. */
+:root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+}
 
 /* BARRA DE ROLAGEM (padrão da família: fina, na luz do tema, trilho transparente — nada do cinza do
    Windows). A da página mora no <html>; a cor vem de --zh-luz, que a interface põe a cada tema. */
@@ -8,28 +18,19 @@ html {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--zh-luz, #b99cff) 30%, transparent) transparent;
 }
-html:hover { scrollbar-color: color-mix(in srgb, var(--zh-luz, #b99cff) 46%, transparent) transparent; }
-.p-fusao * { scrollbar-width: thin; scrollbar-color: var(--fio-2) transparent; }
+@media (hover: hover) { html:hover { scrollbar-color: color-mix(in srgb, var(--zh-luz, #b99cff) 46%, transparent) transparent; } }
+/* as telas de fora (interface/fora.jsx): a cor e a letra vêm de `.p-perguntas` (interface/estilo/base.css) */
 .fora {
-  min-height: 100vh; display: grid; place-items: center; padding: 24px; box-sizing: border-box;
-  color: #e9eff4; font: 15px/1.5 'Inter Tight', system-ui, sans-serif;
+  min-height: calc(100dvh / var(--z, 1)); display: grid; place-items: center;
+  padding: calc(24px + var(--sat)) calc(24px + var(--sar)) calc(24px + var(--sab)) calc(24px + var(--sal));
 }
-.fora-caixa { max-width: 520px; text-align: center; }
-.fora-caixa .marca-zay { color: #eef3f5; }   /* a ida, clara; a volta já vem no roxo do Health */
-.fora-marca { margin: 6px 0 18px; font: 600 12px/1 'Rajdhani', system-ui, sans-serif; letter-spacing: .24em; color: #b99cff; }
-.fora-marca span { color: #7f8e9d; }
-.fora h1 { margin: 0 0 8px; font: 600 22px/1.25 'Rajdhani', system-ui, sans-serif; letter-spacing: .02em; }
-.fora p { margin: 0 0 16px; color: #aab7c4; }
+.fora-caixa { display: grid; justify-items: center; gap: 14px; max-width: 520px; text-align: center; }
+.fora-caixa .marca-zay { color: var(--tinta); }   /* a ida, clara; a volta já vem no roxo do Health (marca.jsx) */
+.fora-marca { margin-bottom: 10px; font-size: 14px; color: var(--tinta-3); }
+.fora-marca b { color: var(--tinta); }
+.fora h1 { font-size: 34px; line-height: 1.1; letter-spacing: -.03em; }
+.fora p { color: var(--tinta-2); }
 .fora-erro {
-  text-align: left; white-space: pre-wrap; font: 12px/1.45 'JetBrains Mono', monospace; color: #ff9aa8;
-  background: #0a0e15; border: 1px solid #1b2230; border-radius: 8px; padding: 10px 12px; margin: 0 0 16px;
+  width: 100%; margin: 0; padding: 12px 14px; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 12px;
+  background: #ffffff12; color: var(--perigo); font: 13px/1.45 ui-monospace, Consolas, monospace;
 }
-.fora-bt {
-  display: inline-block; cursor: pointer; text-decoration: none; color: #04060a; background: #b99cff;
-  border: 0; border-radius: 8px; padding: 9px 16px; font: 600 14px/1 'Inter Tight', system-ui, sans-serif;
-}
-.fora-bt:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.fora-acoes { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
-.fora-bt-2 { background: transparent; color: #e9eff4; box-shadow: inset 0 0 0 1px #2a2340; }
-.fora-bt:disabled { opacity: .6; cursor: default; }
-.fora-nota { margin-top: 14px !important; font-size: 13px; }

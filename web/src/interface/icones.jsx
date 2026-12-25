@@ -1,136 +1,61 @@
-// Ícones da Central: traço de 1,5 em grade de 20, desenhados aqui (nada externo).
+// Os ícones: um traço só, na cor do texto. `n` é o nome, `t` o tamanho.
 import React from 'react'
 
-const DESENHOS = {
-  central: (
-    <>
-      <circle cx="10" cy="10" r="6.5" />
-      <circle cx="10" cy="10" r="2.2" />
-      <path d="M10 1.5v2.6M10 15.9v2.6M1.5 10h2.6M15.9 10h2.6" />
-    </>
-  ),
-  sono: <path d="M15.8 12.6A6.6 6.6 0 0 1 7.4 4.2a6.6 6.6 0 1 0 8.4 8.4z" />,
-  coracao: (
-    <>
-      <path d="M10 16.6S3 12.5 3 7.7a3.6 3.6 0 0 1 7-1.4 3.6 3.6 0 0 1 7 1.4c0 4.8-7 8.9-7 8.9z" />
-      <path d="M5.2 10h2.1l1.1-1.9 1.7 3.5 1.2-1.6h3.4" />
-    </>
-  ),
-  habitos: (
-    <>
-      <circle cx="10" cy="10" r="7.5" />
-      <circle cx="10" cy="10" r="4.6" />
-      <circle cx="10" cy="10" r="1.6" />
-    </>
-  ),
-  treinos: (
-    <>
-      <circle cx="4.6" cy="15.4" r="1.8" />
-      <circle cx="15.4" cy="4.6" r="1.8" />
-      <path d="M6.4 15.4H12a2.5 2.5 0 0 0 0-5H8a2.5 2.5 0 0 1 0-5h5.6" />
-    </>
-  ),
-  tendencias: (
-    <>
-      <path d="M2.5 16.8h15" />
-      <path d="M3.5 13.2l4-4.4 3 2.4 5.6-6.6" />
-      <path d="M13.2 4.6h2.9v2.9" />
-    </>
-  ),
-  // engrenagem da família (o mesmo desenho do Sistema no Timesheet, na grade de 20)
-  sistema: (
-    <>
-      <path d="M8.13 3.95L8.43 1.82L11.58 1.82L11.88 3.95A6.33 6.33 0 0 1 12.96 4.4L14.68 3.1L16.9 5.33L15.6 7.04A6.33 6.33 0 0 1 16.05 8.13L18.18 8.43L18.18 11.58L16.05 11.88A6.33 6.33 0 0 1 15.6 12.96L16.9 14.68L14.68 16.9L12.96 15.6A6.33 6.33 0 0 1 11.88 16.05L11.58 18.18L8.43 18.18L8.13 16.05A6.33 6.33 0 0 1 7.04 15.6L5.33 16.9L3.1 14.68L4.4 12.96A6.33 6.33 0 0 1 3.95 11.88L1.82 11.58L1.82 8.43L3.95 8.13A6.33 6.33 0 0 1 4.4 7.04L3.1 5.33L5.33 3.1L7.04 4.4A6.33 6.33 0 0 1 8.13 3.95z" />
-      <circle cx="10" cy="10" r="2.7" />
-    </>
-  ),
-  noite: (
-    <>
-      <path d="M3 8.2c2.3-2.2 4.4 2.2 7 0s4.7-2.2 7 0" />
-      <path d="M3 12.6c2.3-2.2 4.4 2.2 7 0s4.7-2.2 7 0" />
-    </>
-  ),
-  hrv: <path d="M2.5 10.5h3l1.6-4.2 2.1 8.4 2.1-6.2 1.4 2h4.8" />,
-  ambiente: <path d="M4 8.2v3.6M7 6v8M10 3.8v12.4M13 6.8v6.4M16 8.8v2.4" />,
-  atividade: (
-    <>
-      <circle cx="11.5" cy="3.8" r="1.6" />
-      <path d="M8.2 18l2.2-5.2 2.6 2.4V18" />
-      <path d="M6 9.4l2.8-2.6h3.2l2.2 3 2.4.6" />
-      <path d="M10.4 12.8l.8-6" />
-    </>
-  ),
-  'seta-esq': <path d="M12.4 4.6L7 10l5.4 5.4" />,
-  'seta-dir': <path d="M7.6 4.6L13 10l-5.4 5.4" />,
-  'seta-baixo': <path d="M4.6 7.4L10 12.8l5.4-5.4" />,
-  calendario: (
-    <>
-      <rect x="3" y="4.4" width="14" height="12.6" rx="1.6" />
-      <path d="M3 8.4h14M7 2.6v3.4M13 2.6v3.4" />
-    </>
-  ),
-  tema: (
-    <>
-      <circle cx="10" cy="10" r="7" />
-      <path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor" stroke="none" />
-    </>
-  ),
-  fechar: <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" />,
-  info: (
-    <>
-      <circle cx="10" cy="10" r="7" />
-      <path d="M10 9.2v4.6M10 6.4v.1" />
-    </>
-  ),
-  alerta: (
-    <>
-      <path d="M10 3.2l7.4 13H2.6z" />
-      <path d="M10 8.4v3.6M10 14.2v.1" />
-    </>
-  ),
-  importar: (
-    <>
-      <path d="M10 3v9.4M6.4 9l3.6 3.6L13.6 9" />
-      <path d="M3.5 13.6v2.9h13v-2.9" />
-    </>
-  ),
-  pessoa: (
-    <>
-      <circle cx="10" cy="6.6" r="3.4" />
-      <path d="M3.4 17c.5-3.500 3.200-5.400 6.600-5.400s6.100 1.900 6.600 5.400" />
-    </>
-  ),
-  celular: (
-    <>
-      <rect x="5.6" y="2.6" width="8.8" height="14.8" rx="2" />
-      <path d="M8.8 15h2.4" />
-    </>
-  ),
-  ok: <path d="M4.4 10.4l3.6 3.4 7.6-7.6" />,
-  // o painel de conversa (interface/conversa)
-  conversa: (
-    <>
-      <path d="M3 5.400a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6.200a2 2 0 0 1-2 2H9.400L5.600 16.800v-3.200H5a2 2 0 0 1-2-2z" />
-      <path d="M7 7.300h6M7 9.900h3.600" />
-    </>
-  ),
-  enviar: <path d="M10 16V4.400M5.400 8.800L10 4.200l4.600 4.600" />,
-  // dos agentes (servidor/zay/agentes_app.py, ICONES)
-  gota: <path d="M10 2.8c2.6 3.2 4.8 5.9 4.8 8.7a4.8 4.8 0 0 1-9.6 0c0-2.800 2.200-5.500 4.800-8.700z" />,
-  balanca: (
-    <>
-      <rect x="3" y="3" width="14" height="14" rx="3" />
-      <path d="M6.6 8.200a4.800 4.800 0 0 1 6.800 0M10 8.6l1.300-1.900" />
-    </>
-  ),
+const D = {
+  central: 'M4 12a8 8 0 1 1 16 0M12 12l4-4M4 17h16',
+  sono: 'M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5Z',
+  coracao: 'M12 20S4 15 4 9.2A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 20 9.2C20 15 12 20 12 20Z',
+  treinos: 'M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10',
+  habitos: 'M12 3.5a8.5 8.5 0 1 0 8.5 8.5M12 7.5a4.5 4.5 0 1 0 4.5 4.5',
+  alimentacao: 'M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 12.5V21M17 21v-7c-2 0-2.5-2-2.5-5S16 3 17 3v18',
+  idade: 'M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9',
+  tendencias: 'M4 19V5M4 19h16M7.5 15l4-4.5 3 2.5L20 7',
+  perfil: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 20.5c.8-3.6 3.8-5.5 7.5-5.500s6.7 1.9 7.5 5.5',
+  sistema: 'M5 7h8M17 7h2M5 12h2M11 12h8M5 17h10M19 17h0M15 5v4M9 10v4M17 15v4',
+  conversa: 'M4 5.500h16v11h-9l-4 3.500v-3.500H4Z',
+  calendario: 'M4.5 6h15v14h-15ZM4.5 10.500h15M8.5 3.500v4M15.5 3.500v4',
+  esq: 'M14.5 6 8.5 12l6 6',
+  dir: 'M9.5 6l6 6-6 6',
+  baixo: 'M6 9.500l6 6 6-6',
+  cima: 'M6 14.500l6-6 6 6',
+  fechar: 'M6 6l12 12M18 6 6 18',
+  mais: 'M12 5v14M5 12h14',
+  menos: 'M5 12h14',
+  gota: 'M12 3.500s6 6.6 6 10.800a6 6 0 0 1-12 0C6 10.1 12 3.5 12 3.500Z',
+  garrafa: 'M10 3h4v3.500l2 2.500v11a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9l2-2.500ZM8 13h8',
+  lapis: 'M4.5 19.500l1-4L16 5l3 3L8.5 18.500ZM14 7l3 3',
+  lixo: 'M5 7h14M9.5 7V4.500h5V7M7 7l1 13h8l1-13',
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5.500M12 7.500v.2',
+  certo: 'M5 12.500l4.5 4.500L19 7.5',
+  alerta: 'M12 4 21 19.500H3ZM12 10v4.500M12 17v.2',
+  busca: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.5 15.5 20.5 20.5',
+  sair: 'M10 4H5v16h5M9.5 12H20M16 8l4 4-4 4',
+  sino: 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.5 1.500h-15ZM10 20.500h4',
+  relogio: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3.5 2',
+  copiar: 'M9 9h11v11H9ZM5 15V4h11',
+  testar: 'M8 5l11 7-11 7Z',
+  pausar: 'M8.5 5v14M15.5 5v14',
+  som: 'M4 10v4h3.500L12 18V6L7.5 10ZM15.5 9.500a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10',
+  plena: 'M12 20c4.5 0 8-3 8-6-3 0-5 1-6 2.500M12 20c-4.5 0-8-3-8-6 3 0 5 1 6 2.500M12 20c-2.5-3-3-8 0-13 3 5 2.5 10 0 13',
+  atividade: 'M13.8 6.900a1.9 1.9 0 1 0 0-3.800 1.9 1.9 0 0 0 0 3.800ZM8 11.500l3.200-2.800h2.600l2.700 3.300 2.900.8M12.300 8.900l-1 5.600 3.400 2.600.6 3.700M11.300 14.500l-1.300 3-3 2.700',
+  hrv: 'M3 12h4l2-6 3 12 2.5-8 1.5 2h5',
+  balanca: 'M4 5h16v15H4ZM8 9.500a5.5 5.5 0 0 1 8 0L13 12',
+  celular: 'M7.5 3h9v18h-9ZM10.5 18h3',
+  escudo: 'M12 3l7.5 3v5.500c0 4.5-3 7.7-7.5 9.5-4.5-1.8-7.5-5-7.5-9.500V6Z',
+  tinta: 'M12 21a9 9 0 1 1 9-9c0 3-2.5 3.5-4.5 3.5-2.5 0-2 2-1.5 3s-.5 2.5-3 2.500ZM8 10v.2M12 7.500v.2M16 10v.2',
+  faisca: 'M12 3l1.8 6.200L20 11l-6.2 1.800L12 19l-1.8-6.200L4 11l6.2-1.800Z',
+  pessoas: 'M9 11.500a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 19.500c.6-3 3-4.8 6.5-4.800s5.9 1.8 6.5 4.800M16 5a3.3 3.3 0 0 1 0 6.200M18 15c2 .6 3.2 2.2 3.5 4.5',
+  enviar: 'M4 12 20 5l-5 15-3.5-6Z',
+  tabela: 'M4 5h16v14H4ZM4 10h16M4 14.500h16M10 5v14',
+  baixar: 'M12 4v11M7.5 11l4.5 4.500L16.5 11M5 20h14',
+  lista: 'M8 7h12M8 12h12M8 17h12M4 7h.2M4 12h.2M4 17h.2',
+  grade: 'M4 4h7v7H4ZM13 4h7v7h-7ZM4 13h7v7H4ZM13 13h7v7h-7Z',
 }
-
-export function Icone({ nome, tamanho = 18, className = '' }) {
+export default function Icone({ n, t = 20, e = 1.7, className = '' }) {
   return (
-    <svg className={`ic ${className}`} viewBox="0 0 20 20" width={tamanho} height={tamanho}
-      aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"
-      strokeLinecap="round" strokeLinejoin="round">
-      {DESENHOS[nome] || null}
+    <svg className={`ico ${className}`} width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={e}
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={D[n] || D.info} />
     </svg>
   )
 }

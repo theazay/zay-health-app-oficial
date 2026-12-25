@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS central (um INTEGER PRIMARY KEY CHECK (um = 1), token
 CREATE TABLE IF NOT EXISTS hub (
     pessoa_id TEXT PRIMARY KEY REFERENCES pessoas(id) ON DELETE CASCADE, token TEXT NOT NULL UNIQUE, criada_em INTEGER NOT NULL, usada_em INTEGER);
 CREATE TABLE IF NOT EXISTS apagadas (id TEXT PRIMARY KEY, quando INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS guardados (nome TEXT PRIMARY KEY, valor BLOB NOT NULL, criado_em INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS auditoria_pessoa ON auditoria(pessoa_id, n);
 """
 
@@ -371,6 +372,30 @@ class Contas:
         with self._con() as con:
             con.execute("DELETE FROM sessoes WHERE pessoa_id = ? AND id <> ?", (pessoa_id, menos))
             self.anotar("sessões encerradas", pessoa_id, "todas as outras", con=con)
+
+    def sessoes_vivas(self, pessoa_id):
+        """Os ids das sessões que ainda entram: a vencida que ninguém limpou não conta, nem a de conta suspensa. É por aqui
+        que o aviso no aparelho (zay/avisos.py) sabe que a pessoa saiu dele."""
+        with self._con() as con:
+            t = agora()
+            return [r["id"] for r in con.execute(
+                "SELECT s.id FROM sessoes s JOIN pessoas p ON p.id = s.pessoa_id"
+                " WHERE s.pessoa_id = ? AND p.bloqueada = 0 AND s.usada_em >= ? AND s.criada_em >= ?",
+                (pessoa_id, t - SESSAO_PARADA, t - SESSAO_TOTAL))]
+
+    # ------------------------------------------------ segredos do servidor ---
+
+    def guardado(self, nome, criar):
+        """Um segredo do SERVIDOR que nasce uma vez e dura (a chave que assina os avisos no aparelho): mora neste banco, que
+        é cifrado pela mestra, entra no backup e continua o mesmo quando a mestra é trocada. Não existe: `criar()` e guarda.
+        Nunca vai para a tela, para o registro nem para o "Baixar tudo" de ninguém."""
+        with self._con() as con:
+            r = con.execute("SELECT valor FROM guardados WHERE nome = ?", (nome,)).fetchone()
+            if r:
+                return bytes(r["valor"])
+            valor = bytes(criar())
+            con.execute("INSERT INTO guardados (nome, valor, criado_em) VALUES (?, ?, ?)", (nome, valor, agora()))
+            return valor
 
     # ------------------------------------------------ fluxos (login em curso) ---
 

@@ -41,3 +41,11 @@ export function comSinal(v, casas = 0) {
   if (!Number.isFinite(v)) return '—'
   return `${v > 0 ? '+' : v < 0 ? '−' : ''}${numero(Math.abs(v), casas)}`
 }
+
+/** 'às 17h', mas 'à 1h'; 'até as 20:29', mas 'até a 01:09'; 'das 14h às 15h', mas 'da 1h às 2h' e 'das 0h à 1h'.
+ *  A hora já vem escrita ('1h', '01h', '01:15'). */
+const umaHora = t => /^0?1(?!\d)/.test(t)
+export const asHoras = t => `${umaHora(t) ? 'à' : 'às'} ${t}`
+export const ateAs = t => `até ${umaHora(t) ? 'a' : 'as'} ${t}`
+export const daHora = t => `${umaHora(t) ? 'da' : 'das'} ${t}`
+export const dasHoras = (de, ate) => `${daHora(de)} ${asHoras(ate)}`

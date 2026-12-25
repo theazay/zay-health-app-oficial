@@ -1,10 +1,10 @@
 // Os agentes e a conversa, lidos do servidor uma vez para a tela inteira: o botão do topo, o painel, os avisos da tela inicial e
-// Sistema > IA olham o mesmo estado. Só para a conta que leu: trocar de conta esvazia. No aparelho fica só
+// Ajustes > IA olham o mesmo estado. Só para a conta que leu: sair ou trocar de conta esvazia. No aparelho fica só
 // uma ligação entre ids (fala de rascunho → agente salvo a partir dela), para a fala levar ao agente depois de recarregar: nenhum texto.
 // As rotas são as do contrato comum (servidor/zay/agentes.py). O Health não tem opção de Discord.
 import { useEffect, useSyncExternalStore } from 'react'
 import { catalogoDe, mensagensDe, paraGravar } from './agentes.js'
-import { mandar, pegar, postar } from './ponte.js'
+import { aoEsquecer, mandar, pegar, postar } from './ponte.js'
 import { useSessao } from './sessao.js'
 
 export const TELAS = { central: 'a Central', sono: 'Sono', coracao: 'Coração', habitos: 'Hábitos', treinos: 'Treinos', tendencias: 'Tendências', alimentacao: 'Alimentação' }
@@ -13,9 +13,14 @@ const DE_QUANTO_EM_QUANTO = 120000
 const CHAVE_RASCUNHOS = 'zay-health.rascunhos-salvos'
 const ligacoes = () => { try { return JSON.parse(localStorage.getItem(CHAVE_RASCUNHOS)) || {} } catch { return {} } }
 
-let loja = { de: '', estado: null, erro: '', painel: null }       // painel: null (fechado) | { aba }
+const VAZIA = Object.freeze({ de: '', estado: null, erro: '', painel: null })       // painel: null (fechado) | { aba }
+let loja = VAZIA
 const ouvintes = new Set()
 const mudar = m => { loja = { ...loja, ...m }; ouvintes.forEach(f => f()) }
+aoEsquecer(() => mudar(VAZIA))
+export const assinarAgentes = f => { ouvintes.add(f); return () => ouvintes.delete(f) }
+/** A foto do momento, para quem não é componente (interface/loja.js): { de, estado, erro, painel }. */
+export const fotoAgentes = () => loja
 const fuso = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone } catch { return '' } }
 
 function montar(listagem, conversa, porta) {
@@ -25,16 +30,20 @@ function montar(listagem, conversa, porta) {
     textoLivre: porta.textoLivre === true, rascunhosSalvos: ligacoes() }
 }
 
-let lendo = null
+let lendo = null                                   // { de, vez }: a leitura que está no ar, e de que conta é
 export function lerAgentes(de = loja.de) {
-  if (lendo) return lendo
-  lendo = Promise.all([pegar('/api/agentes'), pegar('/api/agentes/conversa'), pegar('/api/agentes/porta')])
-    .then(([a, c, p]) => { if (de === loja.de) mudar({ estado: montar(a, c, p), erro: '' }) }, e => { if (de === loja.de) mudar({ erro: String(e.message || e) }) })
-    .finally(() => { lendo = null })
-  return lendo
+  if (lendo && lendo.de === de) return lendo.vez
+  const esta = { de }
+  lendo = esta
+  esta.vez = Promise.all([pegar('/api/agentes'), pegar('/api/agentes/conversa'), pegar('/api/agentes/porta')])
+    .then(([a, c, p]) => { if (de === loja.de) mudar({ estado: montar(a, c, p), erro: '' }) }, e => { if (de === loja.de) mudar({ erro: e instanceof TypeError ? 'Sem conexão com o servidor.' : String(e.message || e) }) })
+    .finally(() => { if (lendo === esta) lendo = null })
+  return esta.vez
 }
 
-const depois = async feito => { const r = await feito; await lerAgentes(); return r }
+/** Uma leitura que já estava no ar quando a gravação terminou traz o estado velho: espera por ela e lê de novo. */
+export async function relerAgentes() { if (lendo) await lendo.vez; await lerAgentes() }
+const depois = async feito => { const r = await feito; await relerAgentes(); return r }
 
 export const acoesDosAgentes = {
   abrir: (aba = 'conversa') => mudar({ painel: { aba } }),
@@ -67,7 +76,7 @@ export const acoesDosAgentes = {
 export function useAgentes() {
   const { pessoa } = useSessao()
   const de = (pessoa && pessoa.etiqueta) || ''
-  const g = useSyncExternalStore(f => { ouvintes.add(f); return () => ouvintes.delete(f) }, () => loja)
+  const g = useSyncExternalStore(assinarAgentes, fotoAgentes)
   useEffect(() => {
     if (loja.de !== de) mudar({ de, estado: null, erro: '', painel: null })
     if (!loja.estado) lerAgentes(de)

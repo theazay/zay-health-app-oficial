@@ -1,0 +1,167 @@
+/* CONVERSA E AGENTES: o campo da tela inicial, as falas, a lista de agentes e o formulário (areas/conversa). */
+
+/* ------------------------------------------------ "Perguntar outra coisa": para onde vai o que se escreve, sob o campo */
+.p-perguntas .perg-nota { margin: 0 20px 4px 18px; font-size: 12.5px; line-height: 1.3; color: var(--tinta-3); }
+.p-perguntas aside .perg { margin-bottom: 5px; }
+/* no telefone a frase mora na faixa da barra do aparelho, que já estava vazia: o rodapé não cresce no iPhone instalado */
+.p-perguntas .fo-p .perg-nota {
+  grid-column: 1 / -1; grid-row: 2; margin: -3px 6px calc(-1 * min(var(--sab), 14px)); font-size: 12px; line-height: 15px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ------------------------------------------------ a janela: abas em cima, o conteúdo rola, o que se faz fica embaixo */
+.p-perguntas .z-conv, .p-perguntas .z-conv-p, .p-perguntas .z-form-ag { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.p-perguntas .z-conv { gap: 12px; }
+.p-perguntas .z-conv-p { flex: 1; gap: 10px; }
+.p-perguntas .z-conv-t { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; flex: none; }
+.p-perguntas .z-conv-t .z-confirma { flex: 1 1 100%; }
+.p-perguntas .z-conv-t .z-confirma > span { margin-right: auto; }
+.p-perguntas.estreita .z-conv-t .z-confirma > span { flex: 1 1 100%; }
+.p-perguntas.estreita.deitado .z-conv-t .z-confirma > span { flex: 0 1 auto; }   /* baixa e larga: a pergunta e os botões na mesma linha */
+.p-perguntas .z-conv-erro { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--ruim); font-size: 14.5px; }
+.p-perguntas .z-jan .conv .z-jan-c { overflow: hidden; padding-bottom: 20px; }
+.p-perguntas .z-jan-folha .conv .z-jan-c { padding-bottom: calc(var(--sab) + 8px); }
+
+/* o que rola some com suavidade nas bordas, em vez de ser cortado */
+.p-perguntas .z-falas, .p-perguntas .z-agentes, .p-perguntas .z-form-rolo {
+  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none;
+  margin: 0 -6px; padding: 10px 6px 14px; scroll-padding-block: 10px 14px;   /* o que recebe o foco não para na borda que some */
+  -webkit-mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 14px), transparent);
+}
+.p-perguntas .z-falas::-webkit-scrollbar, .p-perguntas .z-agentes::-webkit-scrollbar, .p-perguntas .z-form-rolo::-webkit-scrollbar { display: none; }
+
+.p-perguntas .z-nota { font-size: 13px; line-height: 1.4; color: var(--tinta-3); }
+.p-perguntas .z-novo {
+  flex: none; padding: 1px 7px; border-radius: 9px; background: var(--acento); color: var(--sobre-acento); font-size: 12px; font-weight: 650; line-height: 1.4;
+}
+.p-perguntas .z-aviso {
+  display: grid; justify-items: start; gap: 10px; padding: 14px 16px; border-radius: var(--raio); background: var(--fio); color: var(--tinta-2); line-height: 1.45;
+}
+.p-perguntas .z-aviso b { color: var(--tinta); }
+
+/* ------------------------------------------------ as falas */
+.p-perguntas .z-falas > ol { display: flex; flex-direction: column; gap: 14px; }
+.p-perguntas .z-fala {
+  position: relative; max-width: 92%; padding: 12px 14px; border-radius: var(--raio); background: var(--sup-3); align-self: flex-start; line-height: 1.5; overflow-wrap: anywhere;
+}
+.p-perguntas .z-fala > p { white-space: pre-wrap; }
+.p-perguntas .z-fala.eu { align-self: flex-end; background: var(--acento); color: var(--sobre-acento); max-width: 80%; }
+.p-perguntas .z-fala header { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; color: var(--tinta-2); font-size: 14px; }
+.p-perguntas .z-fala header b { min-width: 0; }
+.p-perguntas .z-fala header small { flex: none; color: var(--tinta-3); margin-left: auto; padding-left: 14px; }
+.p-perguntas .z-fala h3 { font: 700 16px/1.5 var(--fonte); margin-bottom: 3px; }
+.p-perguntas .z-fala.nova { box-shadow: inset 0 0 0 1px var(--acento); }
+.p-perguntas .z-fala.falhou p { color: var(--ruim); }
+.p-perguntas .z-fala.pensando { color: var(--tinta-3); }
+.p-perguntas .z-fala.pensando::after { content: '…'; animation: z-pisca 1s infinite; }
+.p-perguntas .z-fala-a { display: flex; flex-wrap: wrap; margin: 6px 0 -6px -10px; }
+.p-perguntas .z-fala-a .z-b { color: var(--acento); white-space: normal; text-align: left; }
+
+/* ------------------------------------------------ escrever */
+.p-perguntas .z-escrever { display: grid; gap: 8px; flex: none; }
+.p-perguntas .z-escrever-l { display: flex; align-items: flex-end; gap: 8px; }
+.p-perguntas .z-escrever textarea { flex: 1; resize: none; line-height: 1.4; padding-block: calc((var(--alto) - 1.4em) / 2); scrollbar-width: none; }
+.p-perguntas .z-escrever textarea::placeholder { white-space: nowrap; }
+.p-perguntas.mini .z-escrever textarea::placeholder { letter-spacing: -.035em; }
+.p-perguntas .z-escrever textarea:focus { box-shadow: inset 0 0 0 2px var(--acento); }
+.p-perguntas .z-escrever textarea:disabled { opacity: .7; }
+.p-perguntas .z-escrever .z-b { height: var(--alto); }
+
+/* ------------------------------------------------ o rascunho que a IA montou, dentro da fala */
+.p-perguntas .z-rasc { display: grid; gap: 14px; margin-top: 12px; padding: 14px; border-radius: var(--raio-b); background: var(--sup); }
+.p-perguntas .z-rasc dl, .p-perguntas .z-pares { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; }
+.p-perguntas .z-rasc dt, .p-perguntas .z-pares dt { color: var(--tinta-3); font-size: 14px; line-height: 1.65; }
+.p-perguntas .z-rasc footer { display: flex; gap: 8px; flex-wrap: wrap; }
+.p-perguntas .z-rasc-av { display: grid; gap: 4px; color: var(--ruim); font-size: 14.5px; }
+
+/* ------------------------------------------------ os agentes */
+.p-perguntas .z-agentes { display: flex; flex-direction: column; gap: 28px; }
+.p-perguntas .z-agentes section > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+.p-perguntas .z-agentes h3 { font: 650 15px/1.5 var(--fonte); }
+.p-perguntas .z-agentes h3 small { margin-left: 6px; font-weight: 500; color: var(--tinta-3); }
+.p-perguntas .z-ag > li { border-bottom: 1px solid var(--fio); }
+.p-perguntas .z-ag-l { display: flex; align-items: center; gap: 12px; min-height: 60px; }
+.p-perguntas .z-ag-n { flex: 1; min-width: 0; display: grid; min-height: 52px; align-content: center; padding: 6px 0; }
+.p-perguntas .z-ag-n b { overflow-wrap: anywhere; line-height: 1.3; }
+.p-perguntas .z-ag-n .z-novo { display: inline-block; margin-left: 8px; }
+.p-perguntas .z-ag-n small { color: var(--tinta-3); }
+.p-perguntas .z-ag-n small.ruim { color: var(--ruim); }
+.p-perguntas .z-ag .pausado .z-ag-n b, .p-perguntas .z-ag .pausado .z-ag-l > .ico { color: var(--tinta-2); }
+.p-perguntas .z-ag-d { display: grid; gap: 14px; padding: 2px 0 20px 32px; overflow-wrap: anywhere; }
+.p-perguntas .z-ag-d > p { color: var(--tinta-2); }
+.p-perguntas .z-ag-d h4 { font-size: 14px; margin-bottom: 8px; }
+.p-perguntas .z-ag-d .z-confirma { flex: 1 1 100%; }
+.p-perguntas .z-ag-d .z-confirma > span { flex: 1 1 100%; line-height: 1.4; }
+.p-perguntas .z-teste { display: grid; gap: 4px; padding: 12px 14px; border-radius: var(--raio-b); background: var(--sup-3); }
+.p-perguntas .z-teste span { color: var(--tinta-2); font-size: 14px; }
+.p-perguntas .z-teste p, .p-perguntas .z-hist p { white-space: pre-wrap; }
+.p-perguntas .z-hist { display: grid; gap: 11px; font-size: 14.5px; }
+.p-perguntas .z-hist span { color: var(--tinta-3); }
+.p-perguntas .z-hist .falhou p, .p-perguntas .z-teste.falhou p { color: var(--ruim); }
+.p-perguntas .z-modelos li {
+  display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--fio);
+}
+.p-perguntas .z-modelos div { display: grid; }
+.p-perguntas .z-modelos small { color: var(--tinta-3); }
+
+/* ------------------------------------------------ o formulário: os campos rolam, Salvar fica à mão */
+.p-perguntas .z-form-rolo { display: flex; flex-direction: column; gap: 22px; }
+.p-perguntas .z-form-pe { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; flex: none; padding-top: 10px; }
+.p-perguntas .z-form-pe .z-erro { flex: 1 1 100%; }
+.p-perguntas .z-form-pe .z-fraco { flex: 1 1 120px; min-width: 0; margin-right: 8px; line-height: 1.4; }
+.p-perguntas .z-nota-n { display: flex; justify-content: space-between; gap: 16px; }
+.p-perguntas .z-nota-n span:last-child { flex: none; font-variant-numeric: tabular-nums; }
+.p-perguntas .z-fixo { padding: 12px 14px; border-radius: var(--raio-b); background: var(--fio); color: var(--tinta-2); overflow-wrap: anywhere; }
+.p-perguntas .z-icones { display: flex; flex-wrap: wrap; gap: 6px; }
+.p-perguntas .z-icones button {
+  width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--raio-b); color: var(--tinta-2); box-shadow: inset 0 0 0 1px var(--fio-2);
+}
+.p-perguntas .z-icones [aria-checked=true] { background: var(--acento); color: var(--sobre-acento); box-shadow: none; }
+/* no telefone, duas fileiras iguais em vez de oito e dois; e os quatro "quando" em dois e dois */
+.p-perguntas.estreita .z-icones { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.p-perguntas.estreita .z-icones button { width: auto; }
+.p-perguntas.estreita .z-quando > .z-fichas:not(.z-sem) { display: grid; grid-template-columns: 1fr 1fr; }
+.p-perguntas .z-marcar { display: grid; gap: 4px; }
+.p-perguntas .z-marcar li > button { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding: 9px 0; width: 100%; }
+.p-perguntas .z-marcar li > button:disabled { opacity: .45; }
+.p-perguntas .z-marcar i {
+  width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--fio-2); margin-top: 1px;
+}
+.p-perguntas .z-marcar [aria-checked=true] i { background: var(--acento); color: var(--sobre-acento); box-shadow: none; }
+.p-perguntas .z-marcar span { display: grid; }
+.p-perguntas .z-marcar small { color: var(--tinta-3); }
+.p-perguntas .z-marcar .z-campo { padding: 4px 0 12px 36px; }
+.p-perguntas .z-num input {
+  width: 72px; height: var(--alto); padding: 0; border: 0; background: none; outline: none; text-align: center; font: 600 16px/1 var(--fonte-num); font-variant-numeric: tabular-nums;
+}
+.p-perguntas .z-num:focus-within { box-shadow: inset 0 0 0 2px var(--acento); }
+.p-perguntas .z-quando, .p-perguntas .z-cond { gap: 12px; }
+.p-perguntas .z-cond { margin-bottom: 8px; }
+.p-perguntas .z-quando .z-texto-c { max-width: 128px; }
+.p-perguntas .z-hora { display: flex; flex-wrap: wrap; gap: 14px 24px; }
+.p-perguntas .z-sem { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 440px; }
+.p-perguntas .z-sem button { padding: 0; text-align: center; }
+.p-perguntas.mini .z-sem { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* 320 px: "Limpar" fica só com o ícone (o nome falado continua) e a dica do campo cabe em uma linha */
+.p-perguntas.mini .z-conv-t > .z-b span { display: none; }
+.p-perguntas.mini .z-conv-t > .z-b { width: 44px; padding: 0; justify-content: center; }
+.p-perguntas.mini .z-escrever-l { gap: 6px; }
+.p-perguntas.mini .z-ag-d { padding-left: 0; }
+.p-perguntas.mini .z-modelos li { grid-template-columns: 24px minmax(0, 1fr); }
+.p-perguntas.mini .z-modelos .z-b { grid-column: 2; justify-self: start; }
+
+/* ao abrir, a página rola o bastante para as opções de baixo aparecerem também */
+.p-perguntas .z-form-ag .z-escolha li { scroll-margin-bottom: 190px; }
+
+/* o teclado aberto em tela baixa (320 px, ou o telefone deitado): fica só o campo e o que ele precisa dizer; o resto volta quando o teclado desce */
+html.zh-teclado .p-perguntas.mini .z-conv-t, html.zh-teclado .p-perguntas.deitado .z-conv-t,
+html.zh-teclado .p-perguntas.mini .z-form-pe, html.zh-teclado .p-perguntas.deitado .z-form-pe { display: none; }
+html.zh-teclado .p-perguntas.mini .z-conv-p, html.zh-teclado .p-perguntas.deitado .z-conv-p { gap: 0; }
+html.zh-teclado .p-perguntas.mini .z-falas, html.zh-teclado .p-perguntas.deitado .z-falas { padding-block: 0 6px; }
+
+@media (hover: hover) {
+  .p-perguntas .z-icones button:not([aria-checked=true]):hover, .p-perguntas .z-num button:hover:not([aria-disabled=true]) { color: var(--tinta); background: var(--fio); }
+  .p-perguntas .z-marcar li > button:hover:not(:disabled) i { box-shadow: inset 0 0 0 1.5px var(--tinta-2); }
+  .p-perguntas .z-marcar li > button[aria-checked=true]:hover i { box-shadow: none; }
+}

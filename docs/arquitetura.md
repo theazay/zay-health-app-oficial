@@ -18,7 +18,7 @@ endereço e a sessão.
 | `servidor/zay/motor/` | As contas de saúde, trazidas do `zay-health-app` |
 | `servidor/zay/web.py` | As rotas e as regras de quem pode o quê |
 | `servidor/zay/identidades.py` | Google e Apple |
-| `web/` | A tela (React + Vite) |
+| `web/` | A tela (React + Vite). Como ela se organiza: `docs/interface.md` |
 | `app/` | A janela do PC e o instalador |
 | `implantar/` | Container, systemd, instalação, atualização, backup |
 | `ferramentas/` | `dev.py` (servidor de desenvolvimento), `levar.py` (traz os dados do app local) |
@@ -32,10 +32,14 @@ ou com mais de um servidor, isto precisaria mudar.
 
 **Um processo só.** A fila e o limite de tentativas ficam na memória. Subir um segundo processo quebraria os dois.
 
+**Avisos no aparelho, no mesmo processo.** O motor (`servidor/zay/avisos.py`) também é o mesmo arquivo nos apps Zay; o que é do
+Health fica em `avisos_app.py`: um tipo só (resultado de agente), lido da lista de recados do motor de agentes a cada 5 minutos,
+sempre com a frase fixa. Não há fila nem processo novo. Ver `docs/iphone.md` e `docs/seguranca.md`.
+
 **Agentes dentro do mesmo processo.** O motor (`servidor/zay/agentes.py`) é o mesmo arquivo nos apps Zay, copiado sem mudança junto com o
 teste dele; o que é do Health fica em `agentes_app.py` (consultas em números, condições, modelos prontos) e nas ligações em
 `web.py`. A agenda é uma thread ligada só em `servir` (nunca nos testes), e os agentes de cada pessoa moram no `diario.db`
-dela. Na tela, painel de conversa em `web/src/interface/conversa/`, regras em `web/src/nucleo/agentes.js`.
+dela. Na tela, a conversa mora em `web/src/interface/areas/conversa/`, e as regras em `web/src/nucleo/agentes.js`.
 
 **Um container e um nome por app.** Cookie não se separa por porta: dois apps no mesmo nome enxergariam a sessão um do
 outro. Por isso `zay-health`, e não `zay:8810`.

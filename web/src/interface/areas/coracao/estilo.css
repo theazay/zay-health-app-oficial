@@ -1,0 +1,27 @@
+/* CORAÇÃO: as séries longas, a banda das horas e a linha dos avisos. */
+.p-perguntas .b-grafico { display: grid; }
+.p-perguntas .g-so { fill: var(--g-1); }
+.p-perguntas .g-risco { stroke: var(--g-1); stroke-width: 5; stroke-linecap: round; opacity: .3; }
+/* texto por cima do desenho: um contorno da cor do fundo o separa da linha */
+.p-perguntas .g-solto { paint-order: stroke; stroke: var(--fundo); stroke-width: 4px; stroke-linejoin: round; }
+
+/* o costume de cada horário fica atrás, em cinza: a cor é do dia que se olha */
+.p-perguntas .g-costume { fill: var(--tinta-3); opacity: .2; }
+.p-perguntas .g-costume-m { fill: none; stroke: var(--tinta-3); stroke-width: 1.5; stroke-dasharray: 2 4; }
+
+/* avisos: o dia aberto e o que se lê ganham um contorno claro */
+.p-perguntas .g-hoje { stroke: var(--tinta-3); stroke-width: 1; stroke-dasharray: 2 3; }
+.p-perguntas .g-ev.foco { stroke: var(--tinta); }
+.p-perguntas .b-log { display: grid; gap: 16px; min-width: 0; }
+.p-perguntas .b-log > .z-seg { justify-self: start; max-width: 100%; }
+.p-perguntas .b-log .z-lista li > :last-child { flex: none; text-align: right; }
+.p-perguntas .b-log .z-lista .z-b { margin-right: -10px; }
+.p-perguntas .b-mais { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* legendas */
+.p-perguntas .b-grafico [class^=q-] { width: 10px; height: 10px; border-radius: 3px; }
+.p-perguntas .b-grafico .q-traco { width: 16px; height: 2px; background: var(--acento); }
+.p-perguntas .b-grafico .q-ponto { width: 6px; height: 6px; border-radius: 50%; background: color-mix(in srgb, var(--acento) 50%, var(--fundo)); }
+.p-perguntas .b-grafico .q-banda { width: 18px; background: color-mix(in srgb, var(--acento) 32%, transparent); }
+.p-perguntas .b-grafico .q-costume { width: 18px; background: color-mix(in srgb, var(--tinta-3) 34%, transparent); }
+.p-perguntas .b-grafico .q-faixa { width: 18px; background: color-mix(in srgb, var(--acento) 24%, transparent); }

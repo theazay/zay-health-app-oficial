@@ -1,0 +1,44 @@
+/* TENDÊNCIAS: escolher a medida, a história dela, as medidas soltas e a folha com todas. */
+.p-perguntas .b-ten { display: grid; gap: 28px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.p-perguntas .b-ten-m { display: grid; gap: 12px; min-width: 0; }
+.p-perguntas .b-ten-m > .z-seg { justify-self: start; max-width: 100%; }
+.p-perguntas .b-ten-c { display: grid; gap: 16px; align-content: start; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.p-perguntas .b-ten-c > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; min-width: 0; }
+.p-perguntas .b-ten-c > header > .z-seg { min-width: 0; max-width: 100%; }
+.p-perguntas .b-ten-c h3 { font-size: 26px; line-height: 1.2; display: flex; align-items: center; gap: 4px; }
+.p-perguntas .b-ten-c > .z-b { justify-self: start; margin-left: -10px; }
+.p-perguntas .b-ten-mais { justify-self: start; margin-left: -10px; }
+.p-perguntas .b-ten-f { font-size: 1.07em; }
+.p-perguntas.estreita .b-ten .b-fatos { grid-template-columns: 1fr 1fr; }
+/* quem chega pelo guia cai aqui: o que gruda no topo da página não pode cobrir o título */
+.p-perguntas .pp-historia { scroll-margin-top: 20px; }
+.p-perguntas.estreita .pp-historia { scroll-margin-top: 0; }      /* a página já reserva a barra do alto */
+
+.p-perguntas .b-ten-s { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 0 28px; }
+.p-perguntas .b-ten-s button {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 44px; border-bottom: 1px solid var(--fio);
+}
+.p-perguntas .b-ten-s span { color: var(--tinta-2); }
+.p-perguntas .b-ten-s b { font-weight: 600; }
+
+.p-perguntas .b-folha-m { display: grid; gap: 22px; }
+.p-perguntas .b-folha-m > div { columns: 2; column-gap: 44px; }
+.p-perguntas.estreita .b-folha-m > div { columns: 1; }
+.p-perguntas .b-folha-m section { break-inside: avoid; padding-bottom: 28px; }
+.p-perguntas .b-folha-m h3 { font-size: 17px; margin-bottom: 4px; }
+.p-perguntas .b-folha-m section > p { margin-top: 10px; }
+.p-perguntas .b-folha-m li button {
+  display: grid; grid-template-columns: 1fr auto 16px; gap: 12px; align-items: center; width: 100%; min-height: 56px; padding: 7px 0;
+  border-bottom: 1px solid var(--fio);
+}
+.p-perguntas .b-folha-m li span { display: grid; min-width: 0; }
+.p-perguntas .b-folha-m li span b { font-weight: 550; }
+.p-perguntas .b-folha-m li small { color: var(--tinta-3); }
+.p-perguntas .b-folha-m li small.mais { color: var(--bom); }
+.p-perguntas .b-folha-m li small.menos { color: var(--ruim); }
+.p-perguntas .b-folha-m li .n { font-size: 17px; font-weight: 600; white-space: nowrap; }
+.p-perguntas .b-folha-m .ico { color: var(--tinta-3); }
+
+@media (hover: hover) {
+  .p-perguntas .b-ten-s button:hover, .p-perguntas .b-folha-m li button:hover { background: var(--fio); }
+}

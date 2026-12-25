@@ -2,13 +2,16 @@
 // O cookie da sessão é HttpOnly: esta página nunca o vê, só pergunta ao servidor quem é.
 import { useSyncExternalStore } from 'react'
 import { carregar, definirConta, esquecerTudo, postar, quandoPerderSessao } from './ponte.js'
+import { entrou, saindo } from './aparelho.js'
 
 /** fase: 'abrindo' | 'fora-do-ar' | 'entrar' | 'cadastro' | 'dentro' */
 let estado = { fase: 'abrindo', pessoa: null, logins: {}, termo: '', aviso: '' }
 const ouvintes = new Set()
 const mudar = m => { estado = { ...estado, ...m }; ouvintes.forEach(f => f()) }
-const assinar = f => { ouvintes.add(f); return () => ouvintes.delete(f) }
-export const useSessao = () => useSyncExternalStore(assinar, () => estado)
+export const assinarSessao = f => { ouvintes.add(f); return () => ouvintes.delete(f) }
+/** A foto do momento, para quem não é componente (interface/loja.js). */
+export const fotoSessao = () => estado
+export const useSessao = () => useSyncExternalStore(assinarSessao, fotoSessao)
 
 const AVISOS = {
   cancelado: 'Você cancelou a entrada. Quando quiser, é só tentar de novo.',
@@ -23,11 +26,12 @@ const AVISOS = {
   tentativas: 'Foram muitas tentativas. Espere alguns minutos.',
 }
 
-/** O aviso que o servidor deixou na volta do Google/Apple (#/entrar?aviso=...): lê e limpa o endereço. */
-export function lerAviso() {
+/** O aviso que o servidor deixou na volta do Google/Apple (#/entrar?aviso=...): lê e limpa o endereço. Quem já está dentro
+ *  estava ligando mais uma conta: volta para Conta, que é onde o aviso aparece. */
+export function lerAviso(dentro = false) {
   const m = /[?&]aviso=([a-z-]+)/.exec(window.location.hash)
   if (!m) return ''
-  window.history.replaceState(null, '', window.location.hash.replace(/\?.*$/, ''))
+  window.history.replaceState(null, '', dentro ? '#/conta' : window.location.hash.replace(/\?.*$/, ''))
   return AVISOS[m[1]] || AVISOS.falhou
 }
 
@@ -41,8 +45,8 @@ export async function conferirSessao() {
     const s = await r.json()
     const fase = !s.pessoa ? 'entrar' : s.pessoa.estado === 'nova' ? 'cadastro' : 'dentro'
     definirConta(s.pessoa && s.pessoa.etiqueta)
-    mudar({ fase, pessoa: s.pessoa, logins: s.logins, termo: s.termo, aviso: lerAviso() || estado.aviso })
-    if (fase === 'dentro') carregar()
+    mudar({ fase, pessoa: s.pessoa, logins: s.logins, termo: s.termo, aviso: lerAviso(fase === 'dentro') || estado.aviso })
+    if (fase === 'dentro') { carregar(); entrou(s.pessoa) }
   } catch {
     mudar({ fase: 'fora-do-ar' })
   }
@@ -51,9 +55,24 @@ export async function conferirSessao() {
 quandoPerderSessao(motivo => {
   if (estado.fase !== 'dentro') return
   esquecerTudo()
-  mudar({ fase: 'abrindo', aviso: motivo === 'outra-conta' ? '' : 'A sua sessão terminou. Entre de novo.' })
+  mudar({ fase: 'abrindo', pessoa: null, aviso: motivo === 'outra-conta' ? '' : 'A sua sessão terminou. Entre de novo.' })
   conferirSessao()
 })
+
+/** No app instalado no iPhone, o Google pode abrir numa folha por cima desta tela. Quando a pessoa volta para cá e a
+ *  tela ainda é a de entrar, pergunta de novo ao servidor quem está usando: se o login terminou lá, o app entra sozinho. */
+export function vigiarVolta() {
+  const olhar = async () => {
+    if (document.hidden || estado.fase !== 'entrar') return
+    try {                                                // em silêncio: sem rede, a tela de entrar (e o que foi digitado nela) fica como está
+      const r = await fetch('/api/sessao', { cache: 'no-store' })
+      if (r.ok && (await r.json()).pessoa) conferirSessao()
+    } catch { /* fica na tela de entrar */ }
+  }
+  document.addEventListener('visibilitychange', olhar)
+  window.addEventListener('pageshow', olhar)
+  return () => { document.removeEventListener('visibilitychange', olhar); window.removeEventListener('pageshow', olhar) }
+}
 
 /** A janela do aplicativo do PC se identifica no User-Agent; a ponte dela (pywebview) chega depois da página. */
 export const noAplicativo = () => /ZayHealthApp\//.test(navigator.userAgent)
@@ -93,6 +112,7 @@ export function foiEmbora(aviso = '') {
 }
 
 export async function sair() {
+  await saindo()                       // este aparelho deixa de receber os avisos da conta
   await postar('/api/sair')
   foiEmbora()
 }

@@ -1,0 +1,94 @@
+/* JANELAS por cima da tela, recado e aviso de versão nova (janelas.jsx). */
+.p-perguntas .z-jan-c::-webkit-scrollbar { display: none; }
+/* a página de trás não rola com janela aberta (useTravaFundo) */
+html.zh-janela-aberta { overflow: hidden; }
+/* `--topo-visivel` e `--teclado` (index.jsx): com o teclado do iPhone aberto, a janela ocupa só o que ele não cobre */
+.p-perguntas .z-jan { position: fixed; inset: var(--topo-visivel, 0px) 0 var(--teclado, 0px); z-index: 40; display: grid; }
+.p-perguntas .z-jan-f {
+  position: absolute; inset: 0; background: color-mix(in srgb, var(--fundo) 72%, transparent);
+  animation: z-ap .18s ease-out;
+}
+.p-perguntas .z-jan-j {
+  position: relative; display: flex; flex-direction: column; min-height: 0; background: var(--sup-2);
+  outline: none !important; box-shadow: 0 0 0 1px var(--fio-2), 0 30px 80px #000c;
+}
+.p-perguntas .z-jan-j > header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 16px 12px 24px;
+}
+.p-perguntas .z-jan-j h2 { font-size: 21px; line-height: 1.2; }
+.p-perguntas .z-jan-c {
+  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none;
+  scroll-padding-block: 8px; padding: 6px 24px 28px;
+}
+.p-perguntas .z-jan-centro { place-items: center; padding: 32px; }
+.p-perguntas .z-jan-centro .z-jan-j {
+  width: min(520px, 100%); max-height: 100%; border-radius: var(--raio-g);
+  animation: z-centro .22s cubic-bezier(.23,1,.32,1);
+}
+.p-perguntas .z-jan-centro .larga { width: min(640px, 100%); }
+.p-perguntas .z-jan-centro .extra { width: min(980px, 100%); }
+.p-perguntas .z-jan-centro .conv { height: min(760px, 100%); }
+/* deitado, a folha é mais estreita que a tela e já abre longe do recorte: por dentro só entra o que ainda faltar do recuo dele */
+.p-perguntas .z-jan-folha {
+  --fora: max(0px, (100vw - 720px) / 2); --esq: max(0px, var(--sal) - var(--fora)); --dir: max(0px, var(--sar) - var(--fora));
+  align-items: end;
+}
+.p-perguntas .z-jan-folha .z-jan-j {
+  width: 100%; max-width: 720px; margin: 0 auto; anchor-name: --janela; max-height: calc(100% - var(--sat) - 14px); border-radius: 20px 20px 0 0;
+  animation: z-sobe .28s cubic-bezier(.23,1,.32,1);
+}
+.p-perguntas .z-jan-folha .conv, .p-perguntas .z-jan-folha .extra { height: calc(100% - var(--sat) - 14px); }
+.p-perguntas .z-jan-folha .z-jan-c { padding: 4px calc(var(--dir) + 18px) calc(24px + var(--sab)) calc(var(--esq) + 18px); }
+.p-perguntas .z-jan-folha .z-jan-j > header { padding: 12px calc(var(--dir) + 10px) 8px calc(var(--esq) + 18px); }
+.p-perguntas .z-jan .conv .z-jan-c { display: flex; flex-direction: column; }
+.p-perguntas .z-jan .conv .z-jan-c > * { flex: 1; min-height: 0; }
+/* o pé da tela: o recado e, no telefone, a faixa de versão nova embaixo dele */
+.p-perguntas .z-pe {
+  position: fixed; z-index: 60; left: 50%; bottom: calc(28px + var(--sab) + var(--teclado, 0px)); transform: translateX(-50%);
+  display: grid; justify-items: center; gap: 8px; width: max-content; max-width: calc(100% - 24px); pointer-events: none;
+}
+/* acima da barra de perguntar: sem recuo do aparelho, a linha embaixo dela ocupa 12 px a mais. Onde não há barra ele desce até a
+   beira. Nos dois lugares o fim da página rola até ficar livre dele. */
+.p-perguntas.estreita .z-pe { bottom: calc(84px + max(12px, var(--sab)) + var(--teclado, 0px)); }
+.p-perguntas.estreita:not(:has(.fo-p)) .z-pe { bottom: calc(12px + var(--sab) + var(--teclado, 0px)); }
+.p-perguntas.estreita:where(:has(.z-recado > div)) { padding-bottom: 64px; }
+/* Com uma janela aberta o pé é dela: ali ele taparia Cancelar e Salvar ou, com o teclado, o campo. Toma então o lugar do título, que
+   não se toca, ao lado do X, e só cresce para cima. Sem `anchor()` (antes do iOS 26) fica no alto da tela, onde está o título das
+   janelas altas. */
+html.zh-janela-aberta .p-perguntas.estreita .z-pe {
+  --lado: max(0px, (100% - 720px) / 2);
+  top: var(--topo-visivel, 0px); left: calc(max(var(--lado), var(--sal)) + 8px); right: calc(max(var(--lado), var(--sar)) + 60px);
+  bottom: calc(100% - var(--topo-visivel, 0px) - var(--sat) - 75px); bottom: calc(anchor(--janela top) - 61px);
+  width: auto; max-width: none; transform: none; justify-items: stretch;
+}
+html.zh-janela-aberta .p-perguntas.estreita .z-recado { margin-top: auto; }
+html.zh-janela-aberta .p-perguntas.estreita .z-recado span { font-size: 14px; line-height: 1.3; }   /* o erro comprido cabe ali até em 320 px */
+.p-perguntas .z-recado span { margin-right: auto; }
+.p-perguntas .z-recado > div {
+  pointer-events: auto; display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 4px 6px 4px 16px;
+  border-radius: var(--raio); background: var(--tinta); color: #14111c; font-weight: 550; box-shadow: 0 14px 40px #000a;
+  animation: z-centro .2s;
+}
+.p-perguntas .z-recado button {
+  flex: none;
+  min-height: 40px; padding: 0 10px; border-radius: var(--raio-b); font-weight: 700; text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.p-perguntas .z-recado .erro { background: var(--perigo); }
+.p-perguntas .z-recado .x { padding: 0 8px; opacity: .6; }
+.p-perguntas .z-velha {
+  pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 16px; border-radius: var(--raio);
+  background: var(--sup-3); box-shadow: 0 0 0 1px var(--fio-2), 0 14px 40px #000a; line-height: 1.3;
+}
+.p-perguntas.pc .z-velha {
+  position: fixed; z-index: 50; top: calc(12px + var(--sat)); left: 50%; transform: translateX(-50%); width: max-content;
+  max-width: calc(100% - 24px);
+}
+/* ela não sai sozinha: com uma janela aberta espera, em vez de tapar o que a pessoa preenche. */
+html.zh-janela-aberta .p-perguntas .z-velha { display: none; }
+.p-perguntas.estreita:has(.z-velha) { padding-bottom: 108px; }
+.p-perguntas.estreita:has(.z-velha):has(.z-recado > div) { padding-bottom: 172px; }
+.p-perguntas .z-velha button {
+  flex: none; min-height: 40px; padding: 0 14px; border-radius: var(--raio-b); background: var(--acento); color: var(--sobre-acento);
+  font-weight: 650;
+}

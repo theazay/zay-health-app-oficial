@@ -1,0 +1,161 @@
+/* ALIMENTAÇÃO: a água, as refeições, os lembretes, os padrões, os 14 dias e as janelas de registrar. */
+.p-perguntas { --agua: #6fb8e8; }
+
+/* ------------------------------------------------ água */
+.p-perguntas .b-agua { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 12px 26px; align-items: start; }
+.p-perguntas .b-agua > div:nth-child(2) { display: grid; gap: 12px; min-width: 0; }
+.p-perguntas .b-agua > .ali-vezes { grid-column: 2; min-width: 0; }
+.p-perguntas.estreita .b-agua > .ali-vezes { grid-column: 1 / -1; }
+.p-perguntas .b-copo {
+  position: relative; height: 150px; border: 2px solid var(--fio-2); border-top: 0;
+  border-radius: 4px 4px 14px 14px; overflow: hidden;
+}
+.p-perguntas .b-copo i {
+  position: absolute; inset: 0; background: var(--agua); transform-origin: bottom; transition: transform .4s cubic-bezier(.23,1,.32,1);
+}
+.p-perguntas .b-copo u { position: absolute; left: 0; right: 0; height: 2px; background: var(--tinta); }
+.p-perguntas .b-agua-v { display: flex; align-items: baseline; gap: 8px; }
+.p-perguntas .b-agua-v b { font: 600 34px/1.1 var(--fonte-voz); letter-spacing: -.04em; }
+.p-perguntas .b-agua-v span { color: var(--tinta-2); }
+.p-perguntas .z-agua-l li { justify-content: flex-start; padding: 2px 0; }
+.p-perguntas .z-agua-l li > span { width: 64px; color: var(--tinta-2); }
+.p-perguntas .z-agua-l li b { white-space: nowrap; }
+.p-perguntas .z-agua-l .z-b { margin-left: auto; }
+.p-perguntas .ali-mais { margin-left: -10px; }
+/* o "Outro valor" do bloco de cor: mais leve que os dois botões que somam na hora */
+.p-perguntas .acao .ali-outro { background: #00000022; color: #0d0b12; }
+
+/* somar água (janelas Registrar e Água) */
+.p-perguntas .ali-somar { display: grid; gap: 14px; }
+.p-perguntas .ali-copos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.p-perguntas.estreita .ali-copos { grid-template-columns: 1fr 1fr; }
+.p-perguntas .ali-copos button {
+  display: grid; justify-items: start; padding: 10px 14px; border-radius: var(--raio-b);
+  background: color-mix(in srgb, var(--agua) 14%, transparent); transition: background .15s, transform .12s;
+}
+.p-perguntas .ali-copos button:active { transform: scale(.97); }
+.p-perguntas .ali-copos b { font-weight: 650; font-size: 17px; }
+.p-perguntas .ali-copos small { color: var(--tinta-2); }
+
+/* ------------------------------------------------ refeições */
+.p-perguntas .b-ref { display: grid; gap: 14px; }
+.p-perguntas .b-ref .z-vazio { padding: 0 0 4px; }
+.p-perguntas .b-ref li button {
+  display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; min-height: 58px;
+  padding: 8px 0; border-bottom: 1px solid var(--fio);
+}
+.p-perguntas .b-ref li button > span:first-child { color: var(--tinta-2); font-size: 14px; }
+.p-perguntas .b-ref li button > span:nth-child(2) { display: grid; min-width: 0; }
+.p-perguntas .b-ref li b { font-weight: 550; }
+.p-perguntas .b-ref li small {
+  color: var(--tinta-3); overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
+.p-perguntas .b-ref-k { display: grid; justify-items: end; gap: 6px; font-size: 14px; white-space: nowrap; }
+.p-perguntas .b-ref-k i { display: flex; gap: 3px; }
+.p-perguntas .b-ref-k u { width: 6px; height: 6px; border-radius: 50%; background: var(--fio-2); }
+.p-perguntas .b-ref-k .on { background: var(--acento); }
+
+/* ------------------------------------------------ lembretes */
+.p-perguntas .b-lemb { display: grid; gap: 16px; justify-items: start; }
+.p-perguntas .b-lemb > ul { width: 100%; }
+.p-perguntas .b-lemb > .z-b { margin-left: -10px; }
+.p-perguntas .b-lemb li { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--fio); line-height: 1.45; }
+.p-perguntas .b-lemb .ico { margin-top: 2px; color: var(--tinta-3); }
+.p-perguntas .b-lemb .le-aviso .ico { color: var(--ruim); }
+.p-perguntas .b-lemb .le-ok .ico { color: var(--bom); }
+
+/* ------------------------------------------------ padrões */
+.p-perguntas .b-pad { display: grid; gap: 22px; }
+.p-perguntas .b-pad h3 { font: 600 16px/1.3 var(--fonte); }
+.p-perguntas .b-pad small { color: var(--tinta-3); }
+.p-perguntas .b-pad dl > div {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--fio);
+}
+.p-perguntas .b-pad dt, .p-perguntas .b-pad dd { display: grid; }
+.p-perguntas .b-pad dt { color: var(--tinta-2); }
+.p-perguntas .b-pad dd { justify-items: end; text-align: right; }
+.p-perguntas .b-pad dd b { font-weight: 650; font-size: 18px; }
+
+/* ------------------------------------------------ 14 dias */
+.p-perguntas .b-14 { display: grid; gap: 12px; }
+.p-perguntas .b-14 .g-barra { fill: color-mix(in srgb, var(--agua) 38%, var(--g-fundo)); }
+.p-perguntas .b-14 .batida .g-barra, .p-perguntas .b-leg .bat { fill: var(--agua); background: var(--agua); }
+.p-perguntas .b-14 .foco .g-barra { fill: color-mix(in srgb, var(--agua) 60%, var(--tinta)); }
+.p-perguntas .b-14-r { display: grid; grid-template-columns: repeat(14, 1fr); justify-items: center; }
+.p-perguntas .b-14-r span { display: grid; gap: 3px; align-content: start; }
+.p-perguntas .b-14-r i, .p-perguntas .b-leg .ref { width: 6px; height: 6px; border-radius: 50%; background: var(--acento); }
+.p-perguntas .b-leg .bat { width: 12px; height: 12px; border-radius: 3px; }
+
+/* ------------------------------------------------ o formulário da refeição */
+.p-perguntas .ali-rot { font-size: 14px; font-weight: 550; color: var(--tinta-2); }
+.p-perguntas .ali-hora { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 18px; }
+.p-perguntas.estreita .ali-hora { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; }
+.p-perguntas .z-notas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.p-perguntas .z-notas button {
+  width: 44px; height: 44px; text-align: center; border-radius: var(--raio-b); box-shadow: inset 0 0 0 1px var(--fio-2);
+}
+.p-perguntas .z-notas [aria-pressed=true] { background: var(--acento); color: var(--sobre-acento); font-weight: 650; }
+.p-perguntas .z-notas span { margin-left: 8px; color: var(--tinta-3); font-size: 14px; }
+.p-perguntas.estreita .z-notas span { margin-left: 0; flex: 1 1 100%; }
+.p-perguntas .ali-abrir {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; border-radius: var(--raio-b);
+  background: var(--fio);
+}
+.p-perguntas .ali-abrir b { font-weight: 600; }
+.p-perguntas .ali-abrir small { color: var(--tinta-2); font-size: 14px; }
+.p-perguntas .z-form > footer .ali-apagar { margin-right: auto; }
+.p-perguntas .ali-previa { padding: 12px 14px; border-radius: var(--raio-b); background: var(--fio); }
+
+/* os alimentos que já entraram */
+.p-perguntas .ali-det { display: grid; gap: 16px; }
+.p-perguntas .z-itens { display: grid; }
+.p-perguntas .z-itens li {
+  display: grid; grid-template-columns: minmax(0, 1fr) 104px auto; align-items: center; gap: 6px 8px; padding: 10px 0; border-bottom: 1px solid var(--fio);
+}
+.p-perguntas .ali-i-n { display: grid; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+.p-perguntas .ali-i-n b, .p-perguntas .ali-a-n b { font-weight: 550; }
+.p-perguntas .ali-i-n small, .p-perguntas .ali-a-n small { color: var(--tinta-3); }
+.p-perguntas .ali-i-p { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.p-perguntas .ali-total { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.p-perguntas .ali-total b { font-weight: 650; }
+
+/* o que a busca achou */
+.p-perguntas .z-achados { display: grid; }
+.p-perguntas .z-achados:empty { display: none; }
+.p-perguntas .z-achados li {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--fio);
+}
+.p-perguntas .z-achados .nada { display: block; color: var(--tinta-2); overflow-wrap: anywhere; }
+.p-perguntas .ali-a-n { flex: 1 1 200px; display: grid; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+.p-perguntas .ali-a-m { display: flex; }
+.p-perguntas .ali-a-p { display: flex; flex-wrap: wrap; gap: 6px; }
+.p-perguntas .ali-a-p button, .p-perguntas .ali-i-p button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: var(--raio-b); background: var(--fio);
+  font-size: 14px;
+}
+.p-perguntas .ali-a-p small, .p-perguntas .ali-i-p small { color: var(--tinta-3); }
+.p-perguntas.estreita .ali-a-p button, .p-perguntas.estreita .ali-i-p button { min-height: 44px; }
+.p-perguntas .ali-cad { justify-self: start; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+
+/* cadastrar um alimento */
+.p-perguntas .ali-novo { display: grid; gap: 14px; padding: 16px; border-radius: var(--raio); background: var(--fio); }
+.p-perguntas .ali-novo footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.p-perguntas .ali-porcao { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 10px; }
+.p-perguntas.mini .ali-porcao { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+
+/* ------------------------------------------------ registrar, e os títulos dentro das janelas */
+.p-perguntas .ali-reg h3, .p-perguntas .ali-agua h3, .p-perguntas .ali-novo h3 { font: 650 15px/1.5 var(--fonte); }
+.p-perguntas .ali-reg h3, .p-perguntas .ali-agua h3 { margin-bottom: 10px; }
+.p-perguntas .ali-reg { gap: 26px; }
+.p-perguntas .ali-tipos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.p-perguntas.mini .ali-tipos { grid-template-columns: 1fr 1fr; }
+.p-perguntas .ali-tipos .z-b { padding: 0 6px; }
+
+@media (hover: hover) {
+  .p-perguntas .b-ref li button:hover, .p-perguntas .ali-abrir:hover { background: var(--fio-2); }
+  /* sobre o fundo aceso a letra apagada perde o contraste, justo quando se lê */
+  .p-perguntas .b-ref li button:hover small, .p-perguntas .ali-a-p button:hover small, .p-perguntas .ali-i-p button:hover small { color: var(--tinta-2); }
+  .p-perguntas .ali-a-p button:hover, .p-perguntas .ali-i-p button:hover { background: var(--fio-2); }
+  .p-perguntas .z-notas button:hover { box-shadow: inset 0 0 0 1px var(--tinta-3); }
+  .p-perguntas .ali-copos button:hover { background: color-mix(in srgb, var(--agua) 24%, transparent); }
+}

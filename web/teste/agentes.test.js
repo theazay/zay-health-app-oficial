@@ -12,6 +12,7 @@ describe('quando, em português', () => {
   it('escreve cada tipo', () => {
     expect(quandoEmTexto({ tipo: 'manual' })).toBe('Só quando você pedir')
     expect(quandoEmTexto({ tipo: 'diario', hora: '16:00' })).toBe('Todo dia às 16:00')
+    expect(quandoEmTexto({ tipo: 'mensal', dia: 5, hora: '01:30' })).toBe('Todo dia 5 do mês à 01:30')
     expect(quandoEmTexto({ tipo: 'semanal', dias: [4], hora: '19:00' })).toBe('Toda quinta às 19:00')
     expect(quandoEmTexto({ tipo: 'semanal', dias: [0], hora: '20:00' })).toBe('Todo domingo às 20:00')
     expect(quandoEmTexto({ tipo: 'semanal', dias: [6], hora: '09:00' })).toBe('Todo sábado às 09:00')

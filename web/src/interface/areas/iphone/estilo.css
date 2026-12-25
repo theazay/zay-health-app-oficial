@@ -1,0 +1,92 @@
+/* IPHONE e AVISOS, dois assuntos de Ajustes, e os primeiros passos. A cara comum das abas (blocos, listas, passos) está em
+   estilo/pecas.css; aqui, o estado em letra grande, os textos de copiar, a chave, o envio do histórico e a tela sem medidas. */
+
+/* uma coluna no telefone; duas no computador (a mais comprida ocupa um lado); três no monitor grande. Quem decide é a largura
+   que sobra para o assunto, não a da janela: a lista de perguntas já ocupou o resto. */
+.p-perguntas .z-sis-iphone, .p-perguntas .z-sis-avisos { display: block; max-width: none; container-type: inline-size; }
+.p-perguntas .z-sis-iphone > :only-child, .p-perguntas .z-sis-avisos > :only-child { max-width: none; }
+.p-perguntas .ip-grade, .p-perguntas .ip-grade > div { display: grid; gap: 38px 56px; align-content: start; min-width: 0; }
+.p-perguntas .ip-grade > div:empty { display: none; }
+@container (min-width: 816px) {
+  .p-perguntas .ip-grade { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; max-width: 1080px; }
+  .p-perguntas .ip-grade > .ip-alto { grid-row: 1 / span 2; }
+  .p-perguntas .primeiros .ip-grade { grid-template-rows: auto; }
+}
+@container (min-width: 1300px) {
+  .p-perguntas .ip-grade { grid-template-rows: auto; max-width: none; }
+  .p-perguntas .ip-grade > .ip-alto { grid-row: auto; }
+}
+
+.p-perguntas .ip-junto { white-space: nowrap; }
+
+/* o estado: a palavra na cor do que ela diz, como na lista de perguntas */
+.p-perguntas .ip-estado { display: grid; gap: 2px; }
+.p-perguntas .ip-estado strong { font: 700 27px/1.15 var(--fonte-voz); letter-spacing: -.025em; color: var(--st); }
+.p-perguntas .ip-estado.st-sem strong { color: var(--tinta-2); }
+.p-perguntas .ip-estado p { color: var(--tinta-2); }
+
+.p-perguntas .ip-erro { color: var(--perigo); overflow-wrap: anywhere; scroll-margin-bottom: calc(20px + var(--sab)); }
+.p-perguntas .ip-feito { display: flex; gap: 8px; color: var(--bom); }
+.p-perguntas .ip-feito .ico { margin-top: 3px; }
+
+/* o que se leva a outro aparelho */
+.p-perguntas .ip-copiar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.p-perguntas .ip-copiar code {
+  flex: 1; min-width: 0; display: flex; align-items: center; min-height: var(--alto); padding: 6px 12px; border-radius: var(--raio-b);
+  background: var(--fio); font: 500 14px/1.35 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all;
+}
+.p-perguntas .ip-copiar .z-b { flex: none; margin: 0; }
+
+/* passos: o texto embaixo do título, e o que se faz dentro dele */
+.p-perguntas .z-passos li > div { color: var(--tinta-2); min-width: 0; }
+.p-perguntas .z-passos li > div b { color: var(--tinta); font-weight: 600; }
+.p-perguntas .z-passos .ip-copiar { margin-top: 6px; }
+.p-perguntas .z-passos li > div > .z-b { display: flex; margin-top: 10px; }
+.p-perguntas .ip-aqui { display: grid; gap: 12px; justify-items: start; }
+
+/* a chave de um iPhone novo */
+.p-perguntas .ip-chave { display: grid; gap: 18px; }
+.p-perguntas .ip-chave > .z-b { justify-self: start; margin-left: -10px; }
+.p-perguntas .ip-chave footer { display: flex; justify-content: flex-end; }
+.p-perguntas .ip-chave a.z-b { text-decoration: none; min-width: 92px; }
+.p-perguntas .ip-campos { display: grid; gap: 14px; }
+.p-perguntas .ip-campos dt { margin-bottom: 6px; font-size: 14px; font-weight: 550; color: var(--tinta-2); }
+
+/* o histórico subindo */
+.p-perguntas .ip-envio { display: grid; gap: 8px; }
+.p-perguntas .ip-envio p { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.p-perguntas .ip-envio p b { font: 700 27px/1.15 var(--fonte-voz); letter-spacing: -.025em; }
+.p-perguntas .ip-envio p span { color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+.p-perguntas .ip-envio small { color: var(--tinta-3); }
+.p-perguntas .ip-envio .z-b { justify-self: start; margin-top: 4px; }
+.p-perguntas .ip-barra { height: 10px; border-radius: 5px; background: var(--fio-2); overflow: hidden; }
+.p-perguntas .ip-barra i { display: block; height: 100%; border-radius: 5px; background: var(--acento); transition: width .2s ease-out; }
+
+/* as duas pontas do silêncio */
+.p-perguntas .ip-horas { display: grid; grid-template-columns: repeat(2, minmax(0, 150px)); gap: 14px; }
+
+/* primeiros passos: a pergunta ocupa o alto, o que falta fazer vem embaixo */
+.p-perguntas .primeiros {
+  box-sizing: border-box; min-height: calc(100dvh / var(--z, 1)); display: grid; align-content: start; gap: 10px;
+  padding: calc(var(--sat) + 6px) calc(var(--sar) + 12px) calc(var(--sab) + 40px) calc(var(--sal) + 12px);
+}
+.p-perguntas .primeiros > header { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding-left: 6px; }
+.p-perguntas .primeiros > header .z-b { min-height: 44px; }
+.p-perguntas .pp-faixa { display: grid; gap: 12px; padding: 22px; border-radius: 26px; background: var(--st); color: #0d0b12; }
+.p-perguntas .pp-faixa h1 { display: grid; gap: 6px; }
+.p-perguntas .pp-faixa small { font: 600 17.5px/1.3 var(--fonte); color: #000000b8; }
+.p-perguntas .pp-faixa strong { font: 750 58px/.95 var(--fonte-voz); letter-spacing: -.05em; margin-left: -2px; padding-bottom: 4px; }
+.p-perguntas .pp-faixa p { font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; max-width: 58ch; text-wrap: pretty; }
+.p-perguntas .primeiros > .z-sis { padding: 26px 6px 0; }
+.p-perguntas .primeiros .ip-grade { align-items: start; }
+.p-perguntas.mini .pp-faixa strong { font-size: 45px; }
+.p-perguntas.pp-pc .primeiros {
+  width: min(1120px, 100%); margin: 0 auto; gap: 18px;
+  padding: calc(var(--sat) + 26px) calc(var(--sar) + 32px) calc(var(--sab) + 60px) calc(var(--sal) + 32px);
+}
+.p-perguntas.pp-pc .pp-faixa { padding: 34px 44px 38px; }
+.p-perguntas.pp-pc .pp-faixa small { font-size: 19px; }
+.p-perguntas.pp-pc .pp-faixa strong { font-size: 84px; }
+.p-perguntas.pp-pc .pp-faixa p { font-size: 19px; max-width: 78ch; }
+.p-perguntas.pp-pc .primeiros > .z-sis { padding: 28px 12px 0; }
+.p-perguntas.pp-pc .primeiros .ip-grade { max-width: none; }

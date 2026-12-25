@@ -14,11 +14,12 @@ ele **não** protege.
 | Falha que deixa ler arquivos de outra conta | Vêm cifrados com a chave daquela conta |
 | Alguém de fora da rede Tailscale | Não alcança o servidor: nenhuma porta aberta na internet |
 | Outro aparelho na rede de casa | Não alcança: o programa só escuta dentro do próprio container |
-| Roubam o token do iPhone | Não lê nada, mas pode enviar medida falsa e gastar o espaço daquela conta. Desvincula-se em Conta |
+| Roubam o token do iPhone | Não lê nada, mas pode enviar medida falsa e gastar o espaço daquela conta. Desvincula-se em Ajustes > iPhone |
 | Uma pessoa envia um arquivo feito para travar o servidor | Há teto de memória, de disco e de tentativas; o envio é recusado ou marcado com erro |
 | O banco de uma pessoa se estraga | Só a conta dela para. Os envios originais continuam lá para refazê-lo |
 | Duas pessoas usam o mesmo navegador | A aba de quem saiu não lê nem grava na conta de quem entrou |
-| Roubam o celular com a sessão aberta | Entra. Encerra-se em Conta, de outro aparelho |
+| Roubam o celular com a sessão aberta | Entra. Encerra-se em Ajustes > Segurança, de outro aparelho |
+| Alguém olha a tela bloqueada do iPhone | Lê só "Um agente terminou.": o aviso não leva número, medida nem nome |
 | Roubam o e-mail da pessoa | Entra: o e-mail é a identidade dela. Use duas etapas no e-mail |
 | Quem administra o servidor | **Consegue ler**, tecnicamente. É a consequência de a chave ficar no servidor |
 
@@ -29,7 +30,7 @@ servidor de calcular treinos, idade biológica e tendências, e uma senha perdid
 
 ```
 chave-mestra (chaves.json: só o root lê; o systemd entrega ao serviço)
- ├─ banco de contas
+ ├─ banco de contas (guarda também a chave que assina os avisos no aparelho; ela nasce no servidor)
  └─ chave de cada pessoa (no banco só existe embrulhada, AES-256-GCM)
      ├─ bancos dela      SQLCipher (AES-256 + HMAC por página)
      └─ arquivos dela    AES-256-GCM em blocos, com ordem e fim conferidos
@@ -53,6 +54,38 @@ backup que dependa dela. Se a suspeita for vazamento da mestra, trocar **não ba
 - Trocar o e-mail pede login de menos de 10 minutos e um código enviado ao e-mail novo. Esse código não serve para entrar,
   nem o de entrar serve para trocar.
 
+## No iPhone (site na Tela de Início)
+
+- O arquivo que deixa o app abrir sem rede (`sw.js`) só guarda a casca: a página vazia e o que mora em `/assets/`.
+  Ele nunca responde por `/api/`, `/hae`, `/entrar/` nem por gravação: dado de pessoa não fica no aparelho.
+- O `sw.js`, o manifesto e os ícones são os únicos arquivos servidos na raiz, sempre conferidos com o servidor (`no-cache`).
+- A CSP ganhou só `worker-src 'self'`. Detalhes em `docs/iphone.md`.
+
+### Avisos no aparelho
+
+Quem liga os avisos (Ajustes > Avisos, no app instalado) recebe uma notificação quando um agente seu termina. O motor
+(`servidor/zay/avisos.py`) é igual em todos os apps Zay; o que é do Health fica em `servidor/zay/avisos_app.py`.
+
+- **O que sai do servidor:** a frase fixa "Um agente terminou." (ou "Seus agentes terminaram."), o nome do app, o caminho
+  da conversa, a hora e quantos avisos a pessoa ainda não viu (o número no ícone). Nenhuma medida, nome de agente ou título de recado, e não existe "Mostrar detalhes": a tela bloqueada
+  é pública. Não é um caminho novo para dado de saúde.
+- **Para quem:** só para o serviço de notificações do próprio aparelho (Apple, Google, Mozilla ou Microsoft), por https,
+  sem seguir redirecionamento. Endereço de qualquer outro lugar é recusado na porta: sem isso, quem cadastra um aparelho
+  faria o servidor bater onde quisesse. O conteúdo vai cifrado para o aparelho; o serviço não o lê, mas sabe que este
+  servidor mandou algo àquele aparelho, e quando.
+- **Quem é quem:** a pessoa, a sessão e o nome do aparelho vêm da sessão conferida, nunca do pedido. Uma conta não vê, não
+  desliga nem testa o aparelho de outra. O aparelho fica preso à sessão que o ligou: sair, encerrar a sessão, sessão
+  vencida, conta suspensa ou apagada, e ele deixa de receber. Até 10 por conta; o que o serviço diz que não existe mais é
+  apagado.
+- **Onde fica:** aparelho, preferências e o que foi avisado moram no banco cifrado da pessoa. A chave que assina os avisos
+  nasce no servidor e mora no banco de contas, cifrado pela mestra: entra no backup, não vai para registro, tela, git nem
+  "Baixar tudo". Quem a assina se identifica pelo endereço público do repositório, nunca por e-mail nem pelo endereço do
+  servidor. O "Baixar tudo" leva as preferências, o nome e as datas dos aparelhos e o que foi avisado, sem endereço nem chave.
+- **No aparelho:** a parte dos avisos do `sw.js` não ouve `fetch` e não guarda nada. Só mostra o aviso, abre o app ao toque
+  e avisa o servidor quando o aparelho troca de assinatura.
+- A cifra do aviso (RFC 8291) é a única que mora fora de `cofre.py`, por ser do motor comum. Usa só o que o servidor já
+  tinha: `cryptography`, `httpx` e `PyJWT`.
+
 ## IA
 
 É um dos dois caminhos por onde um dado de saúde sai do servidor (o outro é o Zay Hub, abaixo), e nasce desligado.
@@ -72,7 +105,7 @@ recado. O motor (`servidor/zay/agentes.py`) é igual em todos os apps Zay; o que
 
 - **Não abrem um terceiro caminho de saída.** Falam com a IA pelo mesmo `ia.py`, com a chave e a escolha da própria pessoa,
   conferida na hora de cada pedido: IA desligada, nada sai.
-- **O que muda: um resumo pode sair sem a pessoa estar olhando.** Por isso há um segundo interruptor, em Sistema > IA,
+- **O que muda: um resumo pode sair sem a pessoa estar olhando.** Por isso há um segundo interruptor, em Ajustes > IA,
   "Agentes podem trabalhar sozinhos", que nasce desligado. Sem ele, só o botão "Testar agora" chama a IA. Agente novo nasce
   pausado, e há teto de agentes, de execuções por dia e de tokens por mês. O termo do cadastro diz isto.
 - **Vai só resumo em números.** Cada consulta (sono, treinos, água, recuperação, peso, atividade) devolve uma forma fechada,
@@ -98,7 +131,7 @@ recado. O motor (`servidor/zay/agentes.py`) é igual em todos os apps Zay; o que
 ## Zay Hub (Discord)
 
 O Hub avisa a hora de beber água e anota o copo pelo Discord. Nasce desligado: cada pessoa cria a própria chave em
-Sistema > Conta, com login recente, e a retira quando quiser.
+Ajustes > Conta, com login recente, e a retira quando quiser.
 
 - A chave alcança só a água daquela conta: ler o dia, lançar e desfazer um lançamento. Não abre sessão nem outra rota, e a do
   site central não serve aqui.
@@ -130,8 +163,8 @@ saúde, não entra em conta nenhuma e não apaga ninguém.
 | Direito | Onde |
 |---|---|
 | Consentir | Cadastro, com a versão do termo e a data registradas |
-| Ver e levar os dados | Conta > Seus dados > exportar. Vai tudo: resumo, diário, marcas, preferências, agentes e recados, conta e cada envio original |
-| Corrigir | Nome, nascimento, sexo, altura e peso em Perfil; o diário, na própria tela. E-mail em Sistema > Conta |
+| Ver e levar os dados | Ajustes > Conta > Baixar tudo. Vai tudo: resumo, diário, marcas, preferências, agentes e recados, avisos, conta e cada envio original |
+| Corrigir | Nome, nascimento, sexo, altura e peso em Sobre mim; o diário, na própria tela. E-mail em Ajustes > Conta |
 | Apagar | Conta > apagar (ou "Não concordo", no cadastro). Some do servidor na hora; ver abaixo os backups |
 
 **Backups depois de uma exclusão.** O dado cifrado continua nas cópias até elas vencerem, e cada lugar tem o seu prazo:
@@ -148,8 +181,8 @@ isso o servidor guarda o id sorteado da conta apagada, sem nome nem e-mail.
 
 - O contador de tentativas fica na memória: reiniciar o serviço o zera. Ele conta por IP, e por isso depende de o
   `tailscale serve` informar o IP verdadeiro de quem chega: confira na instalação (docs/servidor.md).
-- Quem administra não tem uma tela com os acessos de todos. Cada pessoa vê os seus em Conta.
-- Não há aviso por e-mail quando alguém entra. O histórico em Conta mostra.
+- Quem administra não tem uma tela com os acessos de todos. Cada pessoa vê os seus em Ajustes > Segurança.
+- Não há aviso por e-mail quando alguém entra. O histórico em Ajustes > Segurança mostra.
 - O aplicativo do PC não é assinado: o Windows avisa na primeira vez. Confira o `.sha256` que acompanha o instalador.
 - As dependências têm versão e hash travados, mas atualizá-las é manual. Revise de tempos em tempos.
 - Não houve teste de invasão por terceiros. **Antes de abrir na internet**, ou de aceitar gente que você não conhece,
@@ -158,7 +191,7 @@ isso o servidor guarda o id sorteado da conta apagada, sem nome nem e-mail.
 ## Se suspeitar de invasão
 
 1. `tailscale serve reset` dentro do container tira o site do ar sem perder nada.
-2. O histórico em Conta mostra as entradas de cada pessoa. `zay-health registros 500` mostra só erros e códigos recusados,
+2. O histórico em Ajustes > Segurança mostra as entradas de cada pessoa. `zay-health registros 500` mostra só erros e códigos recusados,
    sem dizer de quem: os registros não levam dado pessoal.
 3. Troque a chave-mestra, a chave secreta do Google e a senha de app do e-mail.
 4. Avise as pessoas. Se houver risco a elas, a LGPD (art. 48) pede comunicação também à ANPD.

@@ -1,99 +1,49 @@
-// Movimento da Central (rodada 2). Só CSS (movimento.css) + requestAnimationFrame
-// próprio para a contagem da nota. `prefers-reduced-motion: reduce` desliga tudo:
-// aqui a contagem pula direto para o valor; lá, todas as animações e transições.
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+// O que a tela sabe do aparelho: tela de celular, deitado, tela de toque (as mesmas consultas do CSS, iphone.css) e o toque dobrado.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-/** { abertura: a tela acabou de abrir (≤ 1,25 s) ; reduzido: pouco movimento pedido } */
-export const MovCtx = createContext({ abertura: false, reduzido: false })
-export const useMov = () => useContext(MovCtx)
-
-const consulta = '(prefers-reduced-motion: reduce)'
-export function useReduzido() {
-  const [r, setR] = useState(() => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(consulta).matches)
+/**
+ * Uma consulta de mídia, viva: muda quando a tela muda (girar o iPhone, por exemplo). A resposta é a da hora, não a guardada: o tamanho
+ * novo chega antes do aviso da consulta, e o iPhone grande passaria pela forma do computador ao girar, montando tudo de novo.
+ */
+function useConsulta(consulta) {
+  const ler = () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(consulta).matches
+  const [, setR] = useState(ler)
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return undefined
     const m = window.matchMedia(consulta)
     const f = () => setR(m.matches)
+    f()
     if (m.addEventListener) m.addEventListener('change', f)
     else m.addListener(f)
     return () => { if (m.removeEventListener) m.removeEventListener('change', f); else m.removeListener(f) }
-  }, [])
-  return r
+  }, [consulta])
+  return ler()
 }
 
-const desacelera = x => 1 - Math.pow(1 - x, 3)
+/** A tela do iPhone: estreita (em pé) ou baixa e de toque (deitado). São as mesmas consultas de iphone.css;
+ *  a janela do aplicativo do PC nunca chega a elas (mínimo de 420 × 640, com mouse). */
+export const CELULAR = '(max-width: 640px), (max-height: 500px) and (hover: none) and (pointer: coarse)'
+/** Só o deitado: largo e baixo, de toque. */
+export const DEITADO = '(max-height: 500px) and (hover: none) and (pointer: coarse)'
+export const useDeitado = () => useConsulta(DEITADO)
+/** Tela de toque (sem ponteiro que paira): os gráficos trocam "passe o mouse" por "toque". */
+export const TOQUE = '(hover: none)'
+export const useToque = () => useConsulta(TOQUE)
 
-/** Progresso 0→1 (desacelerando) a cada `chave` nova. Com pouco movimento, sempre 1. */
-export function useProgresso(chave, dur, atraso = 0) {
-  const { reduzido } = useMov()
-  const [estado, setEstado] = useState({ chave, v: 0 })
-  useEffect(() => {
-    if (reduzido || !(dur > 0) || typeof requestAnimationFrame === 'undefined') { setEstado({ chave, v: 1 }); return undefined }
-    let raf
-    let t0 = null
-    const passo = t => {
-      if (t0 === null) t0 = t
-      const x = Math.min(1, Math.max(0, (t - t0 - atraso) / dur))
-      setEstado({ chave, v: desacelera(x) })
-      if (x < 1) raf = requestAnimationFrame(passo)
-    }
-    raf = requestAnimationFrame(passo)
-    // aba/janela em segundo plano não entrega quadros: o número nunca fica preso no meio
-    const garantia = setTimeout(() => setEstado({ chave, v: 1 }), atraso + dur + 250)
-    return () => { cancelAnimationFrame(raf); clearTimeout(garantia) }
-  }, [chave, dur, atraso, reduzido])
-  if (reduzido) return 1
-  return estado.chave === chave ? estado.v : 0
-}
-
-/** Reinicia uma classe de animação num elemento (sem remontar o conteúdo). */
-export function reiniciar(el, classe, todas) {
-  if (!el) return
-  todas.forEach(c => el.classList.remove(c))
-  void el.offsetWidth // força o recálculo: a animação recomeça
-  if (classe) el.classList.add(classe)
-}
-
-/** Troca de dia: o conteúdo entra pela direção do tempo (seguinte pela direita, anterior pela esquerda). */
-export function useDeslizeDoDia(dia) {
-  const ref = useRef(null)
-  const anterior = useRef(dia)
-  useLayoutEffect(() => {
-    const de = anterior.current
-    anterior.current = dia
-    if (de === dia) return
-    reiniciar(ref.current, dia > de ? 'fu-vem-dir' : 'fu-vem-esq', ['fu-vem-dir', 'fu-vem-esq'])
-  }, [dia])
-  return ref
-}
-
-/* A escala de tela larga (fusao.css, --z): getBoundingClientRect e clientX vêm em pixel da TELA, e o desenho é em
-   pixel da interface. Quem mistura os dois passa por aqui. */
-export const escalaDe = el => (el && el.currentCSSZoom) || 1
-/** O x do ponteiro dentro do elemento, em pixel da interface. */
-export const xDoPonteiro = (e, el = e.currentTarget) => (e.clientX - el.getBoundingClientRect().left) / escalaDe(el)
-
-/** Indicador que desliza até o item marcado (`seletor`) dentro do contêiner. */
-export function useIndicador(seletor, deps, vertical) {
-  const caixa = useRef(null)
-  const marca = useRef(null)
-  useLayoutEffect(() => {
-    const c = caixa.current
-    const m = marca.current
-    if (!c || !m) return
-    const alvo = c.querySelector(seletor)
-    if (!alvo) { m.style.opacity = '0'; return }
-    const rc = c.getBoundingClientRect()
-    const ra = alvo.getBoundingClientRect()
-    const z = escalaDe(c)
-    m.style.opacity = '1'
-    if (vertical) {
-      m.style.height = `${ra.height / z}px`
-      m.style.transform = `translateY(${(ra.top - rc.top) / z}px)`
-    } else {
-      m.style.width = `${ra.width / z}px`
-      m.style.transform = `translateX(${(ra.left - rc.left) / z}px)`
-    }
-  }, deps)
-  return [caixa, marca]
+/**
+ * Quem toca duas vezes para abrir uma tela: o segundo toque ainda é o de abrir, e não aciona o que apareceu embaixo do dedo. É do mesmo
+ * gesto o que vem logo depois (os 500 ms de `outroGesto`, em controles.jsx) e a menos de um dedo do primeiro; o do teclado (`detail` 0) não.
+ * O mesmo vale depois de um botão `data-some`, o que tira a própria linha da lista: a de baixo sobe e ficaria sob o dedo.
+ */
+export function useUmGesto(rota) {
+  const ultimo = useRef(null)
+  const abriu = useRef(null)
+  useLayoutEffect(() => { abriu.current = ultimo.current }, [rota])
+  return ev => {
+    const a = abriu.current
+    const repetido = a && ev.detail > 0 && ev.timeStamp - a.timeStamp < 500 && Math.hypot(ev.clientX - a.clientX, ev.clientY - a.clientY) < 44
+    if (repetido) { ev.preventDefault(); ev.stopPropagation(); return }
+    ultimo.current = ev.nativeEvent
+    if (ev.target.closest('[data-some]')) abriu.current = ev.nativeEvent
+  }
 }

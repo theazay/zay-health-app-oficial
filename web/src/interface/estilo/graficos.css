@@ -1,0 +1,111 @@
+/* GRÁFICOS: a cara comum. A rolagem da página nunca fica presa neles (touch-action: pan-y). */
+.p-perguntas {
+  --g-1: var(--acento); --g-2: var(--cor2); --g-texto: var(--tinta-3); --g-grade: var(--fio);
+  --g-faixa: color-mix(in srgb, var(--acento) 14%, transparent); --g-fundo: var(--sup); --g-atual: var(--tinta);
+  --g-fonte: var(--fonte-num); --g-tam: 13px; --g-esp: 2px; --f-profundo: var(--acento); --f-rem: var(--cor2);
+  --f-core: color-mix(in srgb, var(--acento) 42%, var(--fundo)); --f-acordado: var(--ruim);
+}
+.p-perguntas .g { position: relative; width: 100%; min-width: 0; }
+/* sem canto arredondado: o Safari recorta por ele o rótulo que passa da borda, mesmo com `overflow: visible` */
+.p-perguntas .g svg { display: block; overflow: visible; touch-action: pan-y; outline: none; }
+.p-perguntas .g svg:focus-visible { outline: 2px solid var(--acento); outline-offset: 4px; }
+.p-perguntas .g-clica { cursor: pointer; }
+.p-perguntas .g-t { fill: var(--g-texto); font: 500 var(--g-tam)/1 var(--g-fonte); }
+.p-perguntas .g-t2 { fill: var(--tinta-2); }
+.p-perguntas .g-grade { stroke: var(--g-grade); stroke-width: 1; }
+.p-perguntas .g-base { stroke: var(--fio-2); stroke-width: 1; }
+.p-perguntas .g-centro { stroke: var(--g-1); stroke-width: 1; stroke-dasharray: 2 4; opacity: .55; }
+.p-perguntas .g-alvo { stroke: var(--tinta-2); stroke-width: 1.5; }
+.p-perguntas .g-faixa { fill: var(--g-faixa); }
+.p-perguntas .g-banda { fill: var(--g-1); opacity: .22; }
+.p-perguntas .g-area { fill: var(--g-1); opacity: .16; }
+.p-perguntas .g-traco {
+  fill: none; stroke: var(--g-1); stroke-width: var(--g-esp); stroke-linejoin: round; stroke-linecap: round;
+}
+.p-perguntas .g-nuvem { fill: var(--g-1); opacity: .38; }
+.p-perguntas .g-barra { fill: color-mix(in srgb, var(--g-1) 52%, var(--g-fundo)); }
+.p-perguntas .g-barra.sel, .p-perguntas .foco .g-barra, .p-perguntas .g-barra.foco { fill: var(--g-1); }
+.p-perguntas .g-ponto { fill: var(--g-1); stroke: var(--g-fundo); stroke-width: 2; }
+.p-perguntas .g-atual { fill: var(--g-atual); stroke: var(--g-fundo); stroke-width: 2; }
+.p-perguntas .g-foco { fill: var(--g-1); stroke: var(--tinta); stroke-width: 2; }
+.p-perguntas .g-mira { stroke: var(--tinta-2); stroke-width: 1; opacity: .7; }
+.p-perguntas .g-dormindo { fill: var(--g-2); opacity: .1; }
+.p-perguntas .g-marca.g-m-mal { fill: var(--ruim); }
+.p-perguntas .g-marca.g-m-bem { fill: var(--bom); }
+.p-perguntas .g-ev { fill: var(--g-1); stroke: var(--g-fundo); stroke-width: 2; cursor: pointer; outline: none; }
+.p-perguntas .g-ev.ev-coracao { fill: var(--ruim); }
+.p-perguntas .g-ev.ev-ecg { fill: var(--g-2); }
+.p-perguntas .g-ev.ev-som { fill: var(--tinta-3); }
+.p-perguntas .g-vazio {
+  display: grid; place-items: center; min-height: 96px; color: var(--tinta-3); font-size: 14px; text-align: center;
+  padding: 16px;
+}
+.p-perguntas .g-nota { margin: 8px 0 0; font-size: 12.5px; color: var(--tinta-3); }
+.p-perguntas .g-dica {
+  position: absolute; z-index: 6; top: 0; pointer-events: none; display: grid; gap: 1px; padding: 7px 10px;
+  border-radius: var(--raio-b, 6px); background: var(--sup-3); color: var(--tinta);
+  box-shadow: 0 0 0 1px var(--fio-2), 0 8px 24px #0008; font: 500 12.5px/1.35 var(--fonte); white-space: nowrap;
+}
+.p-perguntas .g-dica b { font: 600 14px/1.3 var(--fonte-num); }
+.p-perguntas .g-dica span { color: var(--tinta-2); }
+.p-perguntas .g-dica-meio { transform: translateX(-50%); }
+.p-perguntas .g-dica-esq { transform: translateX(calc(-100% - 10px)); }
+.p-perguntas .g-dica-dir { transform: translateX(10px); }
+.p-perguntas .f-profundo { fill: var(--f-profundo); background: var(--f-profundo); }
+.p-perguntas .f-rem { fill: var(--f-rem); background: var(--f-rem); }
+.p-perguntas .f-core { fill: var(--f-core); background: var(--f-core); }
+.p-perguntas .f-acordado { fill: var(--f-acordado); background: var(--f-acordado); }
+.p-perguntas .g-mini { width: 100%; min-width: 0; }
+.p-perguntas .g-mini svg { display: block; overflow: visible; }
+.p-perguntas .g-mini-vazia { border-bottom: 1px dashed var(--fio-2); display: grid; align-items: end; font-size: 13px; color: var(--tinta-3); }
+.p-perguntas .g-leitura { display: contents; }
+.p-perguntas .g-regua { position: relative; width: 100%; height: 16px; }
+.p-perguntas .g-regua i { position: absolute; display: block; }
+.p-perguntas .g-regua .r-trilho, .p-perguntas .g-regua-vazia i {
+  left: 0; right: 0; top: 50%; height: 1px; background: var(--fio-2);
+}
+.p-perguntas .g-regua .r-faixa { top: 50%; height: 8px; margin-top: -4px; border-radius: 4px; background: var(--g-faixa); }
+.p-perguntas .g-regua .r-normal {
+  left: 50%; top: 50%; width: 1px; height: 12px; margin-top: -6px; background: var(--tinta-3);
+}
+.p-perguntas .g-regua .r-dist { top: 50%; height: 2px; margin-top: -1px; background: currentColor; }
+.p-perguntas .g-regua .r-valor {
+  top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: currentColor;
+}
+.p-perguntas .g-regua.tom-normal { color: var(--tinta-2); }
+.p-perguntas .g-regua.tom-bom { color: var(--bom); }
+.p-perguntas .g-regua.tom-ruim { color: var(--ruim); }
+.p-perguntas .g-zonas { display: grid; gap: 12px; }
+.p-perguntas .gz-barra { position: relative; display: flex; gap: 2px; height: 12px; }
+.p-perguntas .gz-barra i { display: block; border-radius: 3px; }
+.p-perguntas .gz-barra b {
+  position: absolute; top: -5px; width: 4px; height: 22px; margin-left: -2px; border-radius: 2px; background: var(--tinta);
+  box-shadow: 0 0 0 2px var(--sup-2);
+}
+.p-perguntas .g-zonas .tom-bom { background: var(--bom); }
+.p-perguntas .g-zonas .tom-ok { background: var(--tinta-3); }
+.p-perguntas .g-zonas .tom-atencao { background: var(--ruim); }
+.p-perguntas .g-zonas .tom-alto { background: var(--perigo); }
+.p-perguntas .gz-barra u { position: absolute; top: -3px; width: 2px; height: 18px; margin-left: -1px; background: var(--tinta-2); }
+.p-perguntas .gz-pinos { position: relative; height: 20px; margin-bottom: -6px; font-size: 13px; line-height: 20px; color: var(--tinta-2); }
+.p-perguntas .gz-pinos span { position: absolute; white-space: nowrap; }
+.p-perguntas .gz-pinos .gz-pino { color: var(--tinta); font-weight: 600; }
+.p-perguntas .gz-pinos .gz-meio { transform: translateX(-50%); }
+.p-perguntas .gz-pinos .gz-esq { transform: translateX(-100%); }
+.p-perguntas .gz-baixo { margin: -6px 0 0; }
+.p-perguntas .gz-nomes { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--tinta-2); }
+.p-perguntas .gz-nomes span { display: inline-flex; align-items: center; gap: 7px; }
+.p-perguntas .gz-nomes i { width: 9px; height: 9px; border-radius: 3px; }
+.p-perguntas .gz-nomes em { font-style: normal; color: var(--tinta-3); }
+.p-perguntas .g-aneis { flex: none; }
+.p-perguntas .g-aneis circle { fill: none; }
+.p-perguntas .an-mover { color: var(--an-1, var(--acento)); }
+.p-perguntas .an-exercicio { color: var(--an-2, var(--cor2)); }
+.p-perguntas .an-emPe { color: var(--an-3, #ffe7a8); }
+.p-perguntas .an-trilho { stroke: currentColor; opacity: .16; }
+.p-perguntas .an-valor { stroke: currentColor; }
+.p-perguntas .g-legf {
+  display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 10px; font-size: 13px; color: var(--tinta-2);
+}
+.p-perguntas .g-legf span { display: inline-flex; align-items: center; gap: 7px; }
+.p-perguntas .g-legf i { width: 10px; height: 10px; border-radius: 3px; }

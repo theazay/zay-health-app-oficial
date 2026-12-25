@@ -67,11 +67,20 @@ export const EVENTOS = {
   heartRateNotifications: 'Alerta de frequência cardíaca',
 }
 
-// Tipos de treino (HKWorkoutActivityType) mais comuns, em pt-BR
+// Tipos de treino (HKWorkoutActivityType), em pt-BR: primeiro os mais comuns
 export const TREINOS = {
   52: 'Caminhada', 37: 'Corrida', 13: 'Ciclismo', 46: 'Natação', 24: 'Trilha',
   20: 'Força funcional', 50: 'Musculação', 63: 'HIIT', 57: 'Yoga', 59: 'Core',
   16: 'Elíptico', 35: 'Remo', 73: 'Cardio misto', 3000: 'Outro',
+  1: 'Futebol americano', 2: 'Arco e flecha', 3: 'Futebol australiano', 4: 'Badminton', 5: 'Beisebol', 6: 'Basquete', 7: 'Boliche', 8: 'Boxe',
+  9: 'Escalada', 10: 'Críquete', 11: 'Treino cruzado', 12: 'Curling', 14: 'Dança', 15: 'Dança', 17: 'Equitação', 18: 'Esgrima', 19: 'Pesca',
+  21: 'Golfe', 22: 'Ginástica', 23: 'Handebol', 25: 'Hóquei', 26: 'Caça', 27: 'Lacrosse', 28: 'Artes marciais', 29: 'Corpo e mente',
+  30: 'Cardio misto', 31: 'Remada', 32: 'Brincadeira', 33: 'Preparação e recuperação', 34: 'Raquetebol', 36: 'Rúgbi', 38: 'Vela', 39: 'Patinação',
+  40: 'Esporte na neve', 41: 'Futebol', 42: 'Softbol', 43: 'Squash', 44: 'Simulador de escada', 45: 'Surfe', 47: 'Tênis de mesa', 48: 'Tênis',
+  49: 'Atletismo', 51: 'Vôlei', 53: 'Hidroginástica', 54: 'Polo aquático', 55: 'Esporte aquático', 56: 'Luta', 58: 'Barre',
+  60: 'Esqui de fundo', 61: 'Esqui alpino', 62: 'Alongamento', 64: 'Pular corda', 65: 'Kickboxing', 66: 'Pilates', 67: 'Snowboard', 68: 'Escadas',
+  69: 'Step', 70: 'Cadeira de rodas, andando', 71: 'Cadeira de rodas, correndo', 72: 'Tai chi', 74: 'Bicicleta de mão', 75: 'Esporte com disco',
+  76: 'Jogo com exercício', 77: 'Dança cardio', 78: 'Dança social', 79: 'Pickleball', 80: 'Desaquecimento', 82: 'Triatlo', 83: 'Transição', 84: 'Mergulho',
 }
 export * from '../motor/alerta.js'
 export * from '../motor/diario.js'

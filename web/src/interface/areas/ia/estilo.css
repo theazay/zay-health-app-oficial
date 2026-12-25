@@ -1,0 +1,54 @@
+/* AJUSTES > IA: a empresa, a chave, o modelo e os agentes. */
+/* como as outras abas: uma coluna onde não cabem duas de 380 px. E nunca três, que tirariam os assuntos da ordem em que se leem */
+.p-perguntas .z-sis-ia { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(380px, 40%)), 1fr)); }
+.p-perguntas.pc .z-sis-ia { row-gap: 44px; }
+.p-perguntas.larga .z-sis-ia { max-width: 1280px; }
+.p-perguntas .ia-p { color: var(--tinta-2); font-size: 14.5px; line-height: 1.55; }
+.p-perguntas .ia-erro { color: var(--perigo); font-size: 14.5px; overflow-wrap: anywhere; }
+
+/* as empresas: uma linha cada, com o estado da chave à direita */
+.p-perguntas .ia-empresas { display: grid; }
+.p-perguntas .ia-empresas button {
+  display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 6px 0; border-bottom: 1px solid var(--fio);
+}
+.p-perguntas .ia-empresas button:last-child { border-bottom: 0; }
+.p-perguntas .ia-empresas i {
+  width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--tinta-3); flex: none;
+}
+.p-perguntas .ia-empresas [aria-checked=true] i { box-shadow: inset 0 0 0 6px var(--acento); }
+.p-perguntas .ia-empresas b { font-weight: 550; color: var(--tinta-2); }
+.p-perguntas .ia-empresas [aria-checked=true] b { color: var(--tinta); }
+.p-perguntas .ia-empresas small { margin-left: auto; color: var(--tinta-3); text-align: right; }
+.p-perguntas .ia-empresas small.tem { color: var(--tinta-2); }
+.p-perguntas .ia-empresas [aria-disabled=true] { cursor: default; }
+
+/* a chave e o modelo */
+.p-perguntas .ia-da-empresa { gap: 18px; }
+.p-perguntas .ia-chave { margin-top: -6px; }
+.p-perguntas .ia-chave > [role=status] { color: var(--bom); font-size: 14.5px; }
+.p-perguntas .ia-chave > .ia-erro { flex-basis: 100%; }
+/* o nome do modelo aparece inteiro, com a versão: sem lugar para ele ao lado do botão, o botão desce */
+.p-perguntas .ia-modelo { position: relative; flex: 1 1 230px; min-width: 0; }
+.p-perguntas .ia-abrir { width: var(--alto); min-width: 44px; height: var(--alto); display: grid; place-items: center; color: var(--tinta-2); flex: none; }
+.p-perguntas .ia-abrir .ico { transition: transform .15s; }
+.p-perguntas .aberta .ia-abrir .ico { transform: rotate(180deg); }
+.p-perguntas .ia-modelo ul {
+  position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; right: 0; max-height: 264px; overflow-y: auto; padding: 5px;
+  border-radius: calc(var(--raio-b) + 4px); background: var(--sup-3); box-shadow: 0 0 0 1px var(--fio-2), 0 18px 40px #000a;
+}
+.p-perguntas .ia-modelo li {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 10px;
+  border-radius: var(--raio-b); cursor: pointer; overflow-wrap: anywhere;
+}
+.p-perguntas .ia-modelo li.foco { background: var(--fio); }
+
+/* os limites */
+.p-perguntas .ia-limites { gap: 16px; }
+.p-perguntas .ia-limites .z-texto-c { max-width: 220px; }
+
+@media (hover: hover) {
+  .p-perguntas .ia-empresas button:not([aria-disabled=true]):hover b { color: var(--tinta); }
+  .p-perguntas .ia-empresas button:not([aria-disabled=true]):hover i { box-shadow: inset 0 0 0 1.5px var(--tinta-2); }
+  .p-perguntas .ia-empresas [aria-checked=true]:hover i { box-shadow: inset 0 0 0 6px var(--acento); }
+  .p-perguntas .ia-abrir:hover { color: var(--tinta); }
+}

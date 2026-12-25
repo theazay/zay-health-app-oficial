@@ -64,7 +64,7 @@ export const CONVERSA = [
     'Na semana você dormiu 6h52 em média, 20 minutos a menos que na anterior, e a hora de deitar variou 48 minutos. Foram 3 treinos e 120 minutos, o mesmo da semana passada. Para a próxima: tente deitar no mesmo horário nos dias de treino.', ['sono', 'treinos'], 'A sua semana'),
   { id: 'm2', de: 'pessoa', texto: 'e o sono profundo, como foi?' },
   { id: 'm3', de: 'sistema', texto: 'O sono profundo e o REM somaram 3h10 por noite em média, perto do seu costume. A noite mais curta teve 5h40.' },
-  recado('m4', 'a3', '2026-12-15T00:00:11Z', 'falhou', true, 'A IA recusou a chave: confira em Sistema > IA. Foi a terceira falha seguida, então pausei este agente.'),
+  recado('m4', 'a3', '2026-12-15T00:00:11Z', 'falhou', true, 'A IA recusou a chave: confira em Ajustes > IA. Foi a terceira falha seguida, então pausei este agente.'),
   recado('m5', 'a1', '2026-12-16T19:00:04Z', 'ok', false,
     'Você bebeu 900 ml até agora, de uma meta de 2.500 ml. Faltam 1.600 ml: são pouco mais de 6 copos de 250 ml. Um copo por hora até as 21h fecha a meta sem pesar à noite.', ['alimentacao'], 'Faltam 1.600 ml de água'),
 ]

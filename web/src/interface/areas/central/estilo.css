@@ -1,0 +1,47 @@
+.p-perguntas .z-conta { display: grid; gap: 16px; }
+.p-perguntas .z-conta ol li {
+  display: grid; grid-template-columns: 1fr 56px 44px; align-items: center; gap: 8px; padding: 11px 0;
+  border-bottom: 1px solid var(--fio);
+}
+.p-perguntas .z-conta li span { display: grid; }
+.p-perguntas .z-conta strong { font-weight: 600; }
+.p-perguntas .z-conta small { color: var(--tinta-3); }
+.p-perguntas .z-conta li b { text-align: right; font: 600 15px/1.2 var(--fonte-num); font-variant-numeric: tabular-nums; }
+.p-perguntas .z-conta .fim { border-bottom: 0; font-weight: 650; }
+.p-perguntas .z-conta .fim b { font-size: 24px; }
+.p-perguntas .moveu { display: flex; flex-wrap: wrap; gap: 4px; }
+.p-perguntas .moveu li { flex: 1 1 0; min-width: 104px; }
+.p-perguntas .moveu button {
+  display: grid; align-content: end; width: 100%; min-height: 96px; padding: 12px 14px; border-radius: 14px;
+  background: var(--sup-3); line-height: 1.25; overflow: hidden;
+}
+.p-perguntas .moveu b { font: 750 30px/1 var(--fonte-voz); letter-spacing: -.03em; margin-bottom: 6px; }
+.p-perguntas .moveu span { font-size: 14px; }
+.p-perguntas .moveu small { color: var(--tinta-3); }
+.p-perguntas .moveu .sobe button { background: color-mix(in srgb, var(--bom) 24%, var(--sup)); }
+.p-perguntas .moveu .desce button { background: color-mix(in srgb, var(--ruim) 26%, var(--sup)); }
+.p-perguntas .moveu .sobe small, .p-perguntas .moveu .desce small { color: var(--tinta-2); }
+.p-perguntas .moveu .zero b { color: var(--tinta-3); }
+.p-perguntas .avs button {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 48px;
+  border-bottom: 1px solid var(--fio);
+}
+.p-perguntas .avs b { font-weight: 500; }
+.p-perguntas .avs small { color: var(--tinta-3); }
+.p-perguntas .comeco { display: grid; gap: 20px; padding: 36px 44px; max-width: 640px; }
+.p-perguntas .comeco p { font-size: 18px; color: var(--tinta-2); }
+.p-perguntas.estreita .moveu button { min-height: 92px; }
+.p-perguntas .moveu li { display: grid; }
+.p-perguntas.estreita .comeco { padding: 26px 18px; }
+
+@media (hover: hover) {
+  .p-perguntas .moveu button:hover { filter: brightness(1.15); }
+}
+.p-perguntas .z-conta .falta { opacity: .62; }
+.p-perguntas .avs button > span { display: grid; min-width: 0; padding: 7px 0; line-height: 1.35; }
+.p-perguntas .avs button > span span { color: var(--tinta-2); font-size: 14.5px; overflow-wrap: anywhere; }
+.p-perguntas .avs button > small { flex: none; text-align: right; max-width: 42%; }
+.p-perguntas .avs .recado b { font-weight: 650; }
+.p-perguntas .avs .recado span span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.p-perguntas .fora-da-nota { display: grid; gap: 4px; }
+.p-perguntas .moveu + .fora-da-nota { margin-top: 14px; }

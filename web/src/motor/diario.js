@@ -6,6 +6,7 @@
 // corpo e ao horário do dia, e a IA (opcional) para comentar. Nada aqui é prescrição.
 import { minutoDoDia, somarDias } from './tempo.js'
 import { mediana } from './base.js'
+import { asHoras, ateAs } from './formatar.js'
 
 export const TIPOS_REFEICAO = [
   { id: 'cafe', rotulo: 'Café da manhã', ate: 10 * 60 + 30 },
@@ -195,10 +196,10 @@ export function lembretes({ diario, dados, noites, dia, dias, agoraMin, alertaNi
       const ate = Math.min(r.ateMin, agoraMin + 120)
       saida.push({
         id: 'agua-ritmo', tom: 'aviso',
-        texto: `${relogioDe(agoraMin)} e ${L(ml)} de ${L(meta.metaMl)}: para ficar no ritmo, beba uns ${numeroMl(r.faltaAgoraMl)} até as ${relogioDe(ate)} (${r.copos} ${r.copos === 1 ? 'copo' : 'copos'}).`,
+        texto: `${relogioDe(agoraMin)} e ${L(ml)} de ${L(meta.metaMl)}: para ficar no ritmo, beba uns ${numeroMl(r.faltaAgoraMl)} ${ateAs(relogioDe(ate))} (${r.copos} ${r.copos === 1 ? 'copo' : 'copos'}).`,
       })
     } else if (r.faltaMl > 0) {
-      saida.push({ id: 'agua-em-dia', tom: 'ok', texto: `Água em dia: faltam ${numeroMl(r.faltaMl)} até as ${relogioDe(r.ateMin)}, 2 h antes de você costumar deitar.` })
+      saida.push({ id: 'agua-em-dia', tom: 'ok', texto: `Água em dia: faltam ${numeroMl(r.faltaMl)} ${ateAs(relogioDe(r.ateMin))}, 2 h antes de você costumar deitar.` })
     }
     if (meta.extraMl > 0) saida.push({ id: 'agua-treino', tom: 'info', texto: `O treino de hoje (${Math.round(meta.exercicioMin)} min de exercício) somou ${numeroMl(meta.extraMl)} à meta.` })
   }
@@ -209,12 +210,12 @@ export function lembretes({ diario, dados, noites, dia, dias, agoraMin, alertaNi
     if (agoraMin >= 15 * 60 && !tem('almoco')) saida.push({ id: 'sem-almoco', tom: 'info', texto: 'Ainda sem almoço registrado hoje.' })
     const limiteJantar = jan.deitar - 120
     if (!tem('jantar') && agoraMin >= limiteJantar - 90 && agoraMin < limiteJantar) {
-      saida.push({ id: 'jantar-cedo', tom: 'info', texto: `Para jantar com 2 h de folga antes de deitar (${relogioDe(jan.deitar)}), coma até as ${relogioDe(limiteJantar)}.` })
+      saida.push({ id: 'jantar-cedo', tom: 'info', texto: `Para jantar com 2 h de folga antes de deitar (${relogioDe(jan.deitar)}), coma ${ateAs(relogioDe(limiteJantar))}.` })
     }
   }
   const ultimaNoite = refs.filter(r => NOITE.has(r.tipo)).map(r => ({ r, m: hmNoite(r.hora) })).sort((a, b) => b.m - a.m)[0]
   if (ultimaNoite && ultimaNoite.m > jan.deitar - 120) {
-    saida.push({ id: 'jantar-tarde', tom: 'aviso', texto: `${NOME_TIPO[ultimaNoite.r.tipo]} às ${ultimaNoite.r.hora}, menos de 2 h antes da sua hora de deitar (${relogioDe(jan.deitar)}): costuma pesar no sono.` })
+    saida.push({ id: 'jantar-tarde', tom: 'aviso', texto: `${NOME_TIPO[ultimaNoite.r.tipo]} ${asHoras(ultimaNoite.r.hora)}, menos de 2 h antes da sua hora de deitar (${relogioDe(jan.deitar)}): costuma pesar no sono.` })
   }
   if (ultimaNoite && ultimaNoite.r.porcao === 'pesado') {
     saida.push({ id: 'noite-pesada', tom: 'info', texto: 'Refeição pesada à noite: digestão longa costuma deixar o sono mais leve.' })

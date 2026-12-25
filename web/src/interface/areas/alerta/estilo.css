@@ -1,0 +1,57 @@
+/* O ALERTA DO CORPO: os sinais do dia, a curva com as faixas, os períodos sem resposta e os pesos. */
+.p-perguntas .al-so-leitor {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+/* os sinais do dia: a bolinha acesa é o que puxou a conta */
+.p-perguntas .b-sinais { display: grid; }
+.p-perguntas .b-sinais li {
+  position: relative; display: flex; align-items: center; gap: 10px; min-height: 36px; border-bottom: 1px solid var(--fio);
+}
+.p-perguntas .b-sinais li:last-child { border: 0; }
+.p-perguntas .b-sinais i { width: 8px; height: 8px; border-radius: 50%; background: var(--fio-2); flex: none; }
+.p-perguntas .b-sinais .aceso i { background: var(--ruim); }
+.p-perguntas .b-sinais b { margin-left: auto; font-weight: 550; color: var(--tinta-2); text-align: right; }
+.p-perguntas .b-sinais .aceso b { color: var(--ruim); }
+.p-perguntas .al-olha { max-width: 68ch; }
+.p-perguntas .al-ia > .z-b-texto { margin-left: -10px; }
+
+/* a curva dos 90 dias */
+.p-perguntas .al-zona { opacity: .13; }
+.p-perguntas .al-z-atencao { fill: var(--ruim); }
+.p-perguntas .al-z-alto { fill: var(--perigo); }
+.p-perguntas .al-n-atencao { fill: var(--ruim); }
+.p-perguntas .al-n-alto { fill: var(--perigo); }
+.p-perguntas .al-dia { stroke: var(--tinta-3); stroke-width: 1; stroke-dasharray: 2 4; }
+
+/* você ficou mal aqui? */
+.p-perguntas .z-perguntas { display: grid; }
+.p-perguntas .al-perguntas { display: grid; gap: 12px; outline: none; }
+.p-perguntas .z-perguntas li {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 18px; padding: 13px 0;
+  border-bottom: 1px solid var(--fio);
+}
+.p-perguntas .z-perguntas li > div:first-child { display: grid; min-width: 0; flex: 1 1 240px; }
+.p-perguntas .z-perguntas small { color: var(--tinta-3); }
+.p-perguntas .z-perguntas li > div:last-child { display: flex; gap: 6px; }
+.p-perguntas .al-periodo { display: flex; align-items: center; gap: 4px; justify-self: start; border-radius: 6px; }
+.p-perguntas .al-periodo .ico { color: var(--tinta-3); }
+.p-perguntas.estreita .al-periodo { min-height: 44px; }
+
+/* o que pesa em você */
+.p-perguntas .b-pesos { display: grid; gap: 16px; }
+.p-perguntas .b-pesos ul { display: grid; gap: 10px; }
+.p-perguntas .b-pesos li { display: grid; grid-template-columns: 1.3fr 1fr 1.1fr; gap: 14px; align-items: center; }
+.p-perguntas .b-pesos.padrao li { grid-template-columns: 1fr 1.6fr; }
+.p-perguntas .b-pesos i { height: 6px; border-radius: 3px; background: var(--fio); }
+.p-perguntas .b-pesos u { display: block; height: 100%; border-radius: 3px; background: var(--acento); }
+.p-perguntas .b-pesos small { color: var(--tinta-3); }
+/* no telefone o nome e a leitura dividem a linha de cima, e a barra ganha a largura toda */
+.p-perguntas.estreita .b-pesos ul { gap: 14px; }
+.p-perguntas.estreita .b-pesos li, .p-perguntas.estreita .b-pesos.padrao li { grid-template-columns: 1fr auto; gap: 6px 12px; }
+.p-perguntas.estreita .b-pesos i { grid-row: 2; grid-column: 1 / -1; }
+
+@media (hover: hover) {
+  .p-perguntas .al-periodo:hover b { text-decoration: underline; text-underline-offset: 3px; }
+  .p-perguntas .al-periodo:hover .ico { color: var(--tinta); }
+}

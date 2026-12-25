@@ -6,12 +6,24 @@ versão de um computador só tem a etiqueta `local-v1.5.0`.
 
 ## Versão com contas
 
+### 0.8.0 · 25/12/2026 · Onze perguntas
+
+- O app agora responde perguntas: "Como estou hoje?", "Dormi bem?", "Posso treinar pesado?" e mais oito. Cada uma tem uma resposta curta, o porquê e, embaixo, os gráficos e as medidas que a sustentam.
+- O que se chamava Sistema agora é Ajustes, com um assunto por aba. Os seus dados e o peso ficam em Sobre mim.
+- "Perguntar outra coisa" abre a conversa com a IA que você escolheu, onde também chegam os recados dos agentes.
+- No iPhone, o app pode ir para a Tela de Início e abre em tela inteira, em pé ou deitado. O passo a passo está em Ajustes > iPhone.
+- Avisos no iPhone: em Ajustes > Avisos, você pode ser avisado quando um agente termina. Nasce desligado, e o aviso nunca leva medida, nome de agente nem recado. O termo do cadastro mudou para dizer isso.
+- O que você estava escrevendo não se perde: refeição, agente e pergunta continuam onde pararam se a janela fechar ou a conexão cair.
+- Apagar uma refeição vale na hora e oferece Desfazer.
+- Uma medida sai do "seu normal" no mesmo ponto em que começa a tirar pontos da nota. Algumas respostas de dias passados podem mudar; a nota, não.
+- No alerta do corpo, o termômetro saiu. Ficaram a chance, o que está fora do seu normal e o gráfico dos últimos 90 dias.
+
 ### 0.7.0 · 24/12/2026 · Agentes e conversa
 
 - Agentes: tarefas que você cria e que olham os seus números no horário combinado (resumo da semana, água abaixo da meta, treino contra recuperação, meta da semana) e deixam um recado.
 - Conversa: um ícone no topo abre o painel onde chegam os recados e onde você pergunta sobre sono, treinos, água, recuperação, peso e movimento. Ela só lê: não grava nem apaga nada.
 - Você cria um agente por um modelo pronto, do zero ou pedindo na conversa. Ele nasce pausado, e "Testar agora" mostra como responde.
-- Em Sistema > IA: a chave "Agentes podem trabalhar sozinhos", que nasce desligada, e os limites de agentes, de execuções por dia e de tokens por mês.
+- Em Ajustes > IA: a chave "Agentes podem trabalhar sozinhos", que nasce desligada, e os limites de agentes, de execuções por dia e de tokens por mês.
 - À IA que você escolheu vão o que você escreve na conversa ou num agente e, do app, só resumos em números. O termo do cadastro mudou para dizer isso. O recado fica no app: não vai para o Discord.
 
 ### 0.6.2 · 16/12/2026 · Campos alinhados
@@ -24,7 +36,7 @@ versão de um computador só tem a etiqueta `local-v1.5.0`.
 
 ### 0.6.0 · 15/12/2026 · A água pelo Discord
 
-- Sistema > Conta > Zay Hub: crie uma chave e o bot do Discord avisa a hora de beber água e anota o copo.
+- Ajustes > Conta > Zay Hub: crie uma chave e o bot do Discord avisa a hora de beber água e anota o copo.
 - A chave é só sua e alcança só a água. Peso, sono e treinos não saem do servidor.
 
 ### 0.5.0 · 15/12/2026 · O convite chega por e-mail
@@ -35,7 +47,7 @@ versão de um computador só tem a etiqueta `local-v1.5.0`.
 
 ### 0.4.0 · 15/12/2026 · IA com a sua chave
 
-- Sistema > IA: escolha a empresa, guarde a sua chave e ligue. Ela explica em texto o alerta do corpo e comenta o dia de alimentação e água.
+- Ajustes > IA: escolha a empresa, guarde a sua chave e ligue. Ela explica em texto o alerta do corpo e comenta o dia de alimentação e água.
 - Administração: uma chave para o site central, que vai cuidar de todos os apps Zay num lugar só.
 - A chave de IA fica cifrada na sua conta e a tela mostra só os quatro últimos caracteres. A IA nasce desligada, e só um resumo em números sai do servidor.
 

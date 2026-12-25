@@ -25,7 +25,8 @@ Estes arquivos são a segurança do conjunto. Copie, troque só nome/prefixo/por
 - os e-mails: todos no modelo de `cartas.py`. Troque `NOME`, `COR`, `BAIXAR` e as frases do convite, e desenhe o banner do app
   com `ferramentas/banner.ps1 -Nome Outro -Cor '#b99cff'` (sai em `servidor/zay/cartas_img/banner.png` e vai dentro do e-mail)
 - `implantar/`, `app/` (janela do PC e instalador), `ferramentas/dev.py` e `assinatura.ps1`
-- `web/src/conta/`, `nucleo/ponte.js`, `nucleo/sessao.js`, `interface/telas/Abas.jsx`
+- de `web/src/interface/`: `areas/entrada/`, `areas/ajustes/`, `areas/ia/`, `areas/iphone/avisos.jsx` e `acao.js`; de `web/src/nucleo/`: `ponte.js` e
+  `sessao.js` (até a 0.7.0 as telas de conta moravam em `web/src/conta/`)
 - os testes de contas, acesso, administração, cofre, IA e implantação
 
 Achou um defeito no que veio copiado? Conserte no seu projeto e diga no relatório final, para ir aos outros. Não edite o Health.
@@ -41,7 +42,7 @@ Achou um defeito no que veio copiado? Conserte no seu projeto e diga no relatór
 ## Regras de produto
 
 1. **Tudo se configura na tela.** Ninguém abre nem edita arquivo.
-2. **Perfil** guarda o que é da pessoa e vale para o app todo. **Sistema** é em abas por assunto: Conta, Segurança, IA,
+2. **Sobre mim** guarda o que é da pessoa e vale para o app todo. **Ajustes** é em abas por assunto: Conta, Segurança, IA,
    Aparência, Sobre, Administração (só quem administra), mais as próprias do app. Nada de botão solto.
 3. Site e aplicativo são a mesma tela e podem ficar abertos juntos: grava-se só a mudança, nunca a lista inteira por cima.
    A tela confere novidade a cada 30 s e ao voltar a ela, e avisa quando o servidor foi atualizado.
@@ -67,7 +68,7 @@ app (`Zay Finance/`, `Zay TimeSheet/`, ...). Confira os totais contra a versão 
 
 ## Contrato do site central (versão 1)
 
-Quem administra cria a chave em Sistema > Administração. O site central a manda no cabeçalho `X-Zay-Central`.
+Quem administra cria a chave em Ajustes > Administração. O site central a manda no cabeçalho `X-Zay-Central`.
 
 | Pedido | Resposta |
 |---|---|

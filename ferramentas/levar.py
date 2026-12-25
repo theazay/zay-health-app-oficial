@@ -288,7 +288,7 @@ def levar_chaves(s, dados, ler=chave_do_windows):
         s.pedir("/api/ia/provedor", {"provedor": pref["provedor"]})
         if pref.get("modelo"):
             s.pedir("/api/ia/modelo", {"provedor": pref["provedor"], "modelo": pref["modelo"]})
-    print(f"  chaves de IA levadas: {', '.join(la[x]['rotulo'] for x in foram)}. Para usar, ligue em Sistema > IA")
+    print(f"  chaves de IA levadas: {', '.join(la[x]['rotulo'] for x in foram)}. Para usar, ligue em Ajustes > IA")
 
 
 def main():

@@ -1,0 +1,149 @@
+/* TREINOS: as seções das duas perguntas e a janela de um treino. */
+
+/* ---------- posso treinar pesado? */
+.p-perguntas .b-vol { display: grid; gap: 14px; min-width: 0; }
+.p-perguntas .b-carga { display: grid; gap: 10px; }
+.p-perguntas .b-carga-v { display: flex; align-items: baseline; gap: 10px; }
+.p-perguntas .b-carga-v b { font: 600 34px/1.1 var(--fonte-voz); letter-spacing: -.04em; }
+.p-perguntas .b-carga-v span { color: var(--tinta-2); }
+.p-perguntas .b-carga-r { position: relative; height: 10px; border-radius: 5px; background: var(--fio); margin-top: 8px; }
+.p-perguntas .b-carga-r i {
+  position: absolute; inset: 0 auto; background: color-mix(in srgb, var(--acento) 38%, transparent); border-radius: 5px;
+}
+.p-perguntas .b-carga-r b {
+  position: absolute; top: -5px; width: 4px; height: 20px; margin-left: -2px; border-radius: 2px; background: var(--tinta);
+}
+.p-perguntas .b-carga-l { position: relative; display: flex; justify-content: space-between; font-size: 13px; color: var(--tinta-3); }
+.p-perguntas .b-carga-l span:nth-child(2) { position: absolute; transform: translateX(-50%); }
+
+.p-perguntas .b-treinos { display: grid; gap: 10px; min-width: 0; align-content: start; }
+.p-perguntas .b-treinos li button {
+  display: grid; grid-template-columns: 92px 1fr 16px; gap: 12px; align-items: center; width: 100%; min-height: 58px;
+  padding: 8px 8px 8px 0; border-bottom: 1px solid var(--fio);
+}
+.p-perguntas .b-treinos li > button > span:first-child { color: var(--tinta-3); font-size: 14px; }
+.p-perguntas .b-treinos li span:nth-child(2) { display: grid; min-width: 0; }
+.p-perguntas .b-treinos b { display: flex; align-items: center; gap: 7px; font-weight: 550; overflow-wrap: anywhere; }
+.p-perguntas .b-treinos small { color: var(--tinta-3); }
+.p-perguntas .b-treinos .ico, .p-perguntas .b-tr-p { color: var(--tinta-3); }
+.p-perguntas .b-tr-p { flex: none; }
+.p-perguntas .b-treinos [aria-current] > span:first-child { color: var(--acento); font-weight: 600; }
+.p-perguntas.estreita .b-treinos li button { grid-template-columns: 84px 1fr 16px; gap: 8px; }
+.p-perguntas.mini .b-treinos li button { grid-template-columns: 56px 1fr 16px; }
+
+/* ---------- estou evoluindo? */
+.p-perguntas .b-evo { display: grid; gap: 22px; min-width: 0; }
+.p-perguntas .b-evo > .z-seg, .p-perguntas .b-evo-g > .z-seg, .p-perguntas .b-vol > .z-seg, .p-perguntas .b-rec > .z-seg,
+.p-perguntas .b-treinos > .z-seg, .p-perguntas .z-curva > .z-seg { justify-self: start; max-width: 100%; }
+.p-perguntas .b-evo-t { display: grid; gap: 4px; }
+.p-perguntas .b-evo-t b { font: 650 30px/1.15 var(--fonte-voz); }
+.p-perguntas .tom-t-bom { color: var(--bom); }
+.p-perguntas .tom-t-ruim { color: var(--ruim); }
+.p-perguntas .b-evo-g { display: grid; gap: 12px; min-width: 0; }
+
+.p-perguntas .b-rec { display: grid; gap: 14px; }
+.p-perguntas .b-rec ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 0 28px; }
+.p-perguntas .b-rec li button {
+  display: grid; grid-template-columns: 1fr auto; gap: 0 10px; width: 100%; height: 100%; padding: 11px 0;
+  border-bottom: 1px solid var(--fio);
+}
+.p-perguntas .b-rec li span { color: var(--tinta-2); }
+.p-perguntas .b-rec li b { font-weight: 600; }
+.p-perguntas .b-rec small { color: var(--tinta-3); }
+
+.p-perguntas .b-fol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 34px; }
+.p-perguntas .b-fol > section { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.p-perguntas .b-fol > section > header { display: flex; align-items: center; justify-content: space-between; min-height: 24px; color: var(--tinta-2); font-size: 14px; }
+.p-perguntas .b-fol > section > small { color: var(--tinta-3); margin-top: -4px; }
+.p-perguntas .b-fol > section > .z-b, .p-perguntas .b-treinos > .z-b, .p-perguntas .z-treino section > .z-b { justify-self: start; margin-left: -10px; }
+.p-perguntas .b-fol ul { display: grid; }
+.p-perguntas .b-fol li {
+  display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--fio); color: var(--tinta-2); font-size: 14px;
+}
+.p-perguntas .b-fol li b { font-weight: 600; color: var(--tinta); }
+
+/* ---------- a tabela "antes e agora" */
+.p-perguntas .z-tab { max-width: 1000px; }
+.p-perguntas .z-tab { display: grid; }
+.p-perguntas .z-tab > div {
+  display: grid; grid-template-columns: minmax(0, 1.5fr) 1fr 1fr 1.05fr; gap: 10px; padding: 9px 0;
+  border-bottom: 1px solid var(--fio); font-variant-numeric: tabular-nums;
+}
+.p-perguntas .z-tab > div > * { text-align: right; }
+.p-perguntas .z-tab > div > :first-child { text-align: left; }
+.p-perguntas .z-tab .cab { color: var(--tinta-3); font-size: 13px; }
+.p-perguntas .z-tab b { font-weight: 600; }
+.p-perguntas .z-tab em { font-size: 13px; }
+/* no telefone o nome vai em cima e os três números embaixo: assim "melhor" e "pior" cabem escritos */
+.p-perguntas.estreita .z-tab > div { grid-template-columns: 1fr 1fr 1.25fr; gap: 1px 8px; padding: 10px 0; }
+.p-perguntas.estreita .z-tab > div > :first-child { grid-column: 1 / -1; color: var(--tinta-2); font-size: 15px; }
+.p-perguntas.estreita .z-tab > div > :nth-child(2) { text-align: left; }
+.p-perguntas.estreita .z-tab .cab > :first-child { display: none; }
+
+/* ---------- a janela de um treino */
+.p-perguntas .z-treino { display: grid; gap: 30px; min-width: 0; }
+.p-perguntas .z-treino > * { min-width: 0; }
+.p-perguntas .z-treino > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.p-perguntas .z-treino h3 { font-size: 24px; line-height: 1.2; }
+.p-perguntas .z-treino h3 small { font: 400 15px/1 var(--fonte); color: var(--tinta-3); margin-left: 4px; }
+.p-perguntas .z-treino header p { color: var(--tinta-2); }
+.p-perguntas .z-treino h4 { font-size: 15px; font-weight: 650; margin-bottom: 10px; }
+.p-perguntas .z-treino-a { display: flex; align-items: center; gap: 6px; }
+.p-perguntas .z-treino-v {
+  display: grid; place-items: center; width: var(--alto); height: var(--alto); border-radius: var(--raio-b); box-shadow: inset 0 0 0 1px var(--fio-2);
+}
+.p-perguntas .z-treino-v:disabled { opacity: .35; cursor: default; }
+.p-perguntas.estreita .z-treino > header { display: grid; justify-content: stretch; }
+.p-perguntas.estreita .z-treino-a > .z-b { flex: 1; justify-content: center; }
+.p-perguntas.estreita .z-treino-v { width: 56px; }
+.p-perguntas.estreita .z-treino-a > .z-treino-v:first-child { margin-left: auto; }
+
+.p-perguntas .z-nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 18px 16px; }
+.p-perguntas .z-nums > div { display: grid; align-content: start; min-width: 0; }
+.p-perguntas .z-nums dt { font-size: 13px; color: var(--tinta-3); }
+.p-perguntas .z-nums dd { font: 600 20px/1.25 var(--fonte-num); font-variant-numeric: tabular-nums; }
+.p-perguntas .z-nums small { color: var(--tinta-3); }
+.p-perguntas .z-nums-2 { grid-template-columns: repeat(2, minmax(0, 130px)); margin-bottom: 10px; }
+.p-perguntas .z-t-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 30px 34px; }
+.p-perguntas .z-t-2 > * { min-width: 0; }
+.p-perguntas .z-curva { display: grid; gap: 12px; min-width: 0; }
+
+.p-perguntas .z-zonas, .p-perguntas .z-parciais { display: grid; gap: 9px; margin-bottom: 10px; }
+.p-perguntas .z-zonas li, .p-perguntas .z-parciais li { display: grid; align-items: center; gap: 2px 10px; font-variant-numeric: tabular-nums; }
+.p-perguntas .z-zonas li { grid-template-columns: 90px 1fr 60px 84px; }
+.p-perguntas .z-parciais li { grid-template-columns: 58px 1fr 44px 124px; }
+.p-perguntas .z-parciais.so-ritmo li { grid-template-columns: 58px 1fr 44px; }
+.p-perguntas .z-zonas i, .p-perguntas .z-parciais i { height: 9px; border-radius: 5px; background: var(--fio); overflow: hidden; }
+.p-perguntas .z-zonas u, .p-perguntas .z-parciais u {
+  display: block; height: 100%; border-radius: 5px; background: color-mix(in srgb, var(--acento) 55%, var(--sup));
+}
+.p-perguntas .z-parciais .melhor { background: var(--acento); }
+.p-perguntas .zn-5 u { background: var(--perigo); }
+.p-perguntas .zn-4 u { background: var(--ruim); }
+.p-perguntas .zn-3 u { background: var(--acento); }
+.p-perguntas .z-zonas b.nada { color: var(--tinta-3); font-weight: 400; }
+.p-perguntas .z-zonas b, .p-perguntas .z-parciais b { text-align: right; font-weight: 600; }
+.p-perguntas .z-zonas small, .p-perguntas .z-parciais small { color: var(--tinta-3); text-align: right; }
+/* no telefone o que não cabe na linha desce para baixo do nome, em vez de sumir */
+.p-perguntas.estreita .z-zonas li { grid-template-columns: 96px 1fr 62px; }
+.p-perguntas.estreita .z-zonas small { grid-column: 1; text-align: left; margin-top: -2px; }
+.p-perguntas.estreita .z-parciais li { grid-template-columns: 62px 1fr 44px; }
+.p-perguntas.estreita .z-parciais small { grid-column: 2 / -1; text-align: left; margin-top: -2px; }
+
+/* as zonas de FC ao fundo da curva, e o percurso */
+.p-perguntas .cv-z rect { fill: var(--acento); opacity: .05; }
+.p-perguntas .cv-z4 rect { fill: var(--ruim); opacity: .1; }
+.p-perguntas .cv-z5 rect { fill: var(--perigo); opacity: .13; }
+.p-perguntas .cv-z3 rect { opacity: .12; }
+.p-perguntas .cv-z1 rect { opacity: 0; }
+.p-perguntas .pc-r .g-traco { stroke-width: 2.6px; }
+.p-perguntas .pc-ini { fill: var(--tinta); stroke: var(--sup-2); stroke-width: 1.5; }
+.p-perguntas .pc-fim { fill: var(--sup-2); stroke: var(--tinta); stroke-width: 2; }
+.p-perguntas .pc-n path, .p-perguntas .pc-escala { fill: none; stroke: var(--tinta-3); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.p-perguntas .pc-l-ini { width: 9px; height: 9px; border-radius: 50%; background: var(--tinta); }
+.p-perguntas .pc-l-fim { width: 10px; height: 10px; border-radius: 2px; box-shadow: inset 0 0 0 2px var(--tinta); }
+
+@media (hover: hover) {
+  .p-perguntas .b-treinos li button:hover, .p-perguntas .b-rec li button:hover { background: var(--fio); }
+  .p-perguntas .z-treino-v:not(:disabled):hover { background: var(--fio); }
+}

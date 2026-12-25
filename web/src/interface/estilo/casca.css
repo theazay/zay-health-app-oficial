@@ -1,0 +1,237 @@
+/* A CASCA: a lista de perguntas, a resposta aberta, e as duas formas (computador e telefone). Vem depois das áreas. */
+.p-perguntas .st-bom { --st: var(--bom); }
+.p-perguntas .st-normal { --st: var(--acento); }
+.p-perguntas .st-ruim { --st: var(--ruim); }
+.p-perguntas .st-sem { --st: #9994a5; }   /* o cinza mais escuro em que o texto miúdo da faixa ainda se lê (4,5:1) */
+.p-perguntas .mesa-q { position: absolute; inset: 0; display: grid; grid-template-columns: 384px minmax(0, 1fr); }
+.p-perguntas.media .mesa-q { grid-template-columns: 320px minmax(0, 1fr); }
+.p-perguntas aside { display: flex; flex-direction: column; min-height: 0; padding: 14px 0 12px 20px; }
+.p-perguntas .mk { display: flex; gap: 10px; align-items: center; color: var(--tinta-3); font-size: 14px; }
+.p-perguntas .mk svg, .p-perguntas .mk b { color: var(--tinta); }
+.p-perguntas .as-d {
+  display: flex; justify-content: space-between; align-items: center; padding: 8px 16px 6px 0; margin-left: -8px;
+}
+.p-perguntas .dn { display: flex; align-items: center; }
+.p-perguntas .dn button { min-width: 38px; min-height: 38px; display: grid; place-items: center; border-radius: 12px; }
+.p-perguntas.estreita .dn button { min-width: 44px; min-height: 44px; }
+.p-perguntas .dn button[aria-disabled=true] { opacity: .3; cursor: default; }
+.p-perguntas .dn .dn-d { font-weight: 600; padding: 0 6px; white-space: nowrap; line-height: 1.2; justify-items: start; }
+.p-perguntas .dn-d small { color: var(--tinta-3); font-weight: 500; }
+.p-perguntas .ir-hoje { min-width: 44px; padding: 0 12px; }
+.p-perguntas aside ul { flex: 1; min-height: 0; margin-right: 0; }
+.p-perguntas aside li button {
+  display: grid; gap: 1px; width: 100%; padding: 8px 18px 9px 16px; border-radius: 16px 0 0 16px; line-height: 1.25;
+  position: relative;
+}
+.p-perguntas aside li span { font-size: 14px; color: var(--tinta-3); }
+.p-perguntas aside li b { font: 650 20px/1.15 var(--fonte-voz); color: var(--st); letter-spacing: -.01em; }
+.p-perguntas aside li [aria-current] { background: var(--st); }
+.p-perguntas aside li [aria-current] span { color: #000000b8; }
+.p-perguntas aside li [aria-current] b { color: #0d0b12; }
+.p-perguntas aside li:not(:has([aria-current])) + li:not(:has([aria-current])) button::before {
+  content: ''; position: absolute; left: 16px; right: 20px; top: 0; height: 1px; background: var(--fio);
+}
+.p-perguntas .perg {
+  display: flex; align-items: center; margin: 12px 20px 6px 0; border-radius: 16px; background: var(--sup-3); min-width: 0;
+}
+.p-perguntas .perg input {
+  flex: 1; min-width: 0; height: 48px; padding: 0 4px 0 18px; background: none; border: 0; outline: none; font-size: 16px;
+}
+.p-perguntas .perg input::placeholder { color: var(--tinta-3); }
+.p-perguntas .perg:has(input:focus) { box-shadow: 0 0 0 2px var(--acento); }
+.p-perguntas .perg button {
+  position: relative; width: 48px; height: 48px; display: grid; place-items: center; color: var(--tinta-2); border-radius: 14px;
+}
+.p-perguntas .perg button:focus-visible { outline-offset: -4px; }
+.p-perguntas .perg em {
+  position: absolute; top: 5px; right: 4px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: var(--acento);
+  color: var(--sobre-acento); font: 700 12px/19px var(--fonte-num); text-align: center;
+}
+.p-perguntas .conta { display: flex; margin-left: -4px; }
+.p-perguntas .conta button {
+  display: flex; gap: 6px; align-items: center; min-height: 38px; padding: 0 12px; color: var(--tinta-2); font-weight: 500;
+  font-size: 14.5px; border-radius: 12px; white-space: nowrap;
+}
+.p-perguntas .conta [aria-current] { color: var(--acento); }
+.p-perguntas main { min-height: 0; min-width: 0; padding: 12px 12px 12px 0; position: relative; }
+.p-perguntas .faixa, .p-perguntas .fx-t, .p-perguntas .bl-h { transition: background-color .3s; }
+.p-perguntas main .resp { position: absolute; inset: 12px 12px 12px 0; border-radius: 26px; background: var(--sup); }
+.p-perguntas .faixa { padding: 30px 44px 34px; background: var(--st); color: #0d0b12; display: grid; gap: 14px; }
+.p-perguntas .faixa h1 { display: grid; gap: 10px; }
+.p-perguntas .faixa h1 small { font: 600 19px/1.3 var(--fonte); color: #000000b8; }
+.p-perguntas .faixa strong {
+  font: 750 104px/.9 var(--fonte-voz); letter-spacing: -.05em; margin-left: -4px; padding-bottom: 8px;
+}
+.p-perguntas .faixa strong.longa { font-size: 84px; }
+.p-perguntas .faixa > p { font-size: 19px; line-height: 1.4; max-width: 58ch; font-weight: 500; }
+.p-perguntas .faixa dl { display: flex; flex-wrap: wrap; gap: 10px 38px; margin-top: 4px; }
+.p-perguntas .faixa dt { font-size: 14px; color: #000000b0; }
+.p-perguntas .faixa dd { font-weight: 700; font-size: 17px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.p-perguntas .faixa dd::first-letter { text-transform: uppercase; }
+.p-perguntas.p-perguntas .faixa .fx-r { font-size: 14px; color: #000000b0; font-weight: 500; }
+.p-perguntas .acao { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.p-perguntas .acao button {
+  min-height: 46px; padding: 0 18px; border-radius: 14px; background: #0d0b12; color: var(--st); font-weight: 650;
+}
+.p-perguntas .acao [aria-pressed=false] { background: #00000022; color: #0d0b12; }
+/* a lista e a resposta aberta rolam numa caixa que cortaria o anel nos lados: ele vai para dentro da linha */
+.p-perguntas aside li button:focus-visible { outline-offset: -4px; }
+.p-perguntas .faixa :focus-visible, .p-perguntas aside li [aria-current]:focus-visible {
+  outline-color: #0d0b12; outline-offset: -4px;
+}
+/* o título (que o app põe em foco ao trocar de tela) e os botões, que já são escuros, têm o anel em volta, sobre a cor */
+.p-perguntas .faixa h1:focus-visible { outline-offset: 5px; border-radius: 4px; }
+.p-perguntas .faixa .acao button:focus-visible { outline-offset: 2px; }
+.p-perguntas .prova {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 46px 56px; padding: 36px 44px 40px;
+  align-items: start;
+}
+.p-perguntas.media .prova { grid-template-columns: minmax(0, 1fr); padding: 30px 44px; }
+.p-perguntas .prova > section { display: grid; gap: 14px; min-width: 0; }
+.p-perguntas .prova > section > * { min-width: 0; }
+.p-perguntas .toda { grid-column: 1 / -1; }
+.p-perguntas .prova > section > header { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; }
+.p-perguntas .prova > section > header h2 {
+  font-size: 23px; font-weight: 700; letter-spacing: -.02em; display: flex; align-items: center; line-height: 1.2;
+}
+.p-perguntas .prova > section > header small { color: var(--tinta-3); text-align: right; }
+.p-perguntas .prova > section > header > .z-b { flex: none; }   /* sem lugar para os dois, quem quebra a linha é o título */
+.p-perguntas .tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.p-perguntas.media .tres { column-gap: 16px; }
+.p-perguntas .tres .b-med { grid-template-rows: auto auto 1fr; }   /* a leitura de uma quebra em mais linhas: os três gráficos seguem na mesma altura */
+.p-perguntas .z-fichas b { color: var(--tinta-3); font-weight: 500; }
+.p-perguntas .z-fichas [aria-checked=true] b { color: inherit; }
+.p-perguntas .prox {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; width: calc(100% - 88px); margin: 0 44px 40px;
+  padding: 16px 22px; border-radius: 18px; background: var(--sup-3);
+}
+.p-perguntas .prox small { color: var(--tinta-3); font-size: 14px; }
+.p-perguntas .prox b { grid-row: 2; font: 650 21px/1.2 var(--fonte-voz); letter-spacing: -.01em; }
+.p-perguntas .prox svg { grid-row: 1 / 3; grid-column: 2; }
+.p-perguntas .outra { padding: 26px 44px 40px; }
+.p-perguntas .ot-t { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+.p-perguntas .ot-t h1 { font-size: 46px; font-weight: 750; letter-spacing: -.04em; line-height: 1.1; }
+.p-perguntas .outra .prova { padding: 0; }
+.p-perguntas .ot-a { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 30px; }
+.p-perguntas .ot-a button {
+  min-height: 42px; padding: 0 16px; border-radius: 14px; background: var(--sup-3); color: var(--tinta-2); font-weight: 550;
+}
+.p-perguntas.estreita .ot-a button { min-height: 46px; }
+.p-perguntas .ot-a [aria-current] { background: var(--acento); color: var(--sobre-acento); }
+/* no computador, o título, o X e as abas ficam à mão enquanto o resto rola. O `top` conta a partir do recuo de cima da folha, de 26 px */
+.p-perguntas:not(.estreita) .outra { scroll-padding-top: 200px; }
+.p-perguntas:not(.estreita) .ot-t { position: sticky; top: -40px; z-index: 5; margin: -26px -44px 0; padding: 26px 44px 14px; background: var(--sup); }
+.p-perguntas:not(.estreita) .ot-a { position: sticky; top: 51px; z-index: 5; margin: 0 -44px 14px; padding: 4px 44px 16px; background: linear-gradient(var(--sup) calc(100% - 12px), transparent); }
+/* os recuos do aparelho (--sat, --sar, --sab, --sal) entram aqui, nas bordas da página, e em mais lugar nenhum dela */
+.p-perguntas .fo-l { padding: calc(var(--sat) + 6px) calc(var(--sar) + 12px) calc(var(--sab) + 100px) calc(var(--sal) + 12px); }
+/* o nome da tela, que a proposta não escreve: só o leitor de tela o diz */
+.p-perguntas .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.p-perguntas .fo-t { display: flex; align-items: center; gap: 8px; padding: 0 0 8px 6px; }
+.p-perguntas .fo-t .dn { margin-left: auto; }
+.p-perguntas .bl-h {
+  display: grid; gap: 8px; width: 100%; padding: 22px 22px 22px; border-radius: 26px; background: var(--st); color: #0d0b12;
+}
+.p-perguntas .bl-h span { font-weight: 600; font-size: 17.5px; color: #000000b8; }
+.p-perguntas .bl-h strong {
+  font: 750 82px/.88 var(--fonte-voz); letter-spacing: -.055em; padding-bottom: 8px; margin-left: -3px;
+}
+.p-perguntas .bl-h strong.longa { font-size: 66px; }
+.p-perguntas .bl-h strong { text-wrap: balance; }
+.p-perguntas .bl-h p { font-weight: 500; line-height: 1.4; }
+.p-perguntas .bl-h dl { display: grid; gap: 5px; margin-top: 6px; }
+.p-perguntas .bl-h dl div { display: grid; grid-template-columns: 70px 1fr; }
+.p-perguntas .bl-h dt { color: #000000b0; }
+.p-perguntas .bl-h dd { font-weight: 700; }
+.p-perguntas .bl-h dd::first-letter { text-transform: uppercase; }
+.p-perguntas .bl { display: grid; gap: 6px; margin-top: 6px; }
+.p-perguntas .bl button {
+  display: grid; gap: 2px; width: 100%; padding: 14px 22px 15px; border-radius: 22px; background: var(--sup-2);
+}
+.p-perguntas .bl span { color: var(--tinta-2); line-height: 1.3; }
+.p-perguntas .bl b { font: 700 31px/1.08 var(--fonte-voz); letter-spacing: -.03em; color: var(--st); }
+.p-perguntas .fo-c { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.p-perguntas .fo-c button {
+  display: flex; justify-content: space-between; align-items: center; min-height: 56px; padding: 0 18px 0 22px;
+  border-radius: 22px; background: var(--sup-2); font-weight: 600; color: var(--tinta-2);
+}
+.p-perguntas .fo-p {
+  position: fixed; z-index: 10; left: 0; right: 0; bottom: var(--teclado, 0px); display: grid; grid-template-columns: 1fr 56px; gap: 8px;
+  padding: 8px calc(var(--sar) + 12px) calc(var(--sab) + 6px) calc(var(--sal) + 12px); background: var(--fundo);
+}
+.p-perguntas .fo-p .perg { margin: 0; border-radius: 20px; }
+.p-perguntas .fo-p .perg input { height: 56px; }
+.p-perguntas .fo-r {
+  width: 56px; height: 56px; border-radius: 20px; display: grid; place-items: center; background: var(--tinta);
+  color: var(--fundo);
+}
+/* o telefone rola a página: a resposta não é uma caixa. O que corre para fora de lado é cortado, sem prender o topo que gruda */
+.p-perguntas.estreita { overflow-x: clip; }
+/* o que fica preso no alto (voltar e o dia) e no pé (perguntar) não cobre o que recebe o foco nem o que se rola até a vista */
+html:has(.p-perguntas.estreita) { scroll-padding: calc(var(--sat) + 66px) 0 calc(var(--sab) + 8px); }
+html:has(.p-perguntas .fo-p) { scroll-padding-bottom: calc(var(--sab) + 100px); }
+/* o campo que volta à vista com o teclado aberto (index.jsx) traz junto o nome dele, que ocupa 28 px: 20 aqui e os 8 de quem rola */
+html.zh-teclado .p-perguntas .z-jan-j :is(input, textarea) { scroll-margin-top: 20px; }
+.p-perguntas.estreita .resp { overflow: visible; padding-top: var(--sat); }
+/* sob o relógio do iPhone (letra branca) fica sempre o fundo escuro; na janela do PC é a faixa que arrasta */
+.p-perguntas .capa-topo { position: fixed; z-index: 30; top: 0; left: 0; right: 0; height: var(--sat); background: var(--fundo); }
+.p-perguntas.estreita .faixa { padding: 6px calc(var(--sar) + 22px) 26px calc(var(--sal) + 22px); border-radius: 0 0 30px 30px; }
+/* voltar e o dia ficam à mão enquanto se lê */
+.p-perguntas .fx-t {
+  position: sticky; z-index: 20; top: var(--sat); display: flex; align-items: center; gap: 8px; color: #0d0b12; background: var(--st);
+  padding: 4px calc(var(--sar) + 8px) 0 calc(var(--sal) + 8px); border-radius: min(var(--sat), 24px) min(var(--sat), 24px) 0 0;
+}
+.p-perguntas .fx-t .dn { margin-left: auto; }
+.p-perguntas .fx-t .z-b-linha { box-shadow: inset 0 0 0 1px #00000040; color: #0d0b12; }
+.p-perguntas .fx-t :focus-visible { outline-color: #0d0b12; outline-offset: -4px; }
+.p-perguntas .fx-t > button { flex: none; width: 48px; height: 48px; display: grid; place-items: center; }
+.p-perguntas .fx-t > .z-b { width: auto; height: auto; display: inline-flex; }
+/* a conversa, no topo das telas do telefone em que o campo de perguntar não aparece */
+.p-perguntas .bt-conv { position: relative; width: 48px; height: 48px; flex: none; display: grid; place-items: center; }
+.p-perguntas .bt-conv em {
+  position: absolute; top: 5px; right: 3px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #0d0b12; color: #fff;
+  font: 650 11px/17px var(--fonte); text-align: center;
+}
+.p-perguntas .ot-t .bt-conv { margin-left: auto; }
+.p-perguntas .ot-t .bt-conv em { background: var(--acento); color: var(--sobre-acento); }
+/* a resposta ocupa a linha toda em qualquer iPhone: 82 px no Pro Max, menos nos menores, sem quebrar à toa */
+.p-perguntas.estreita .faixa strong { font-size: min(82px, calc((100vw - 44px) * .207)); }
+.p-perguntas.estreita .faixa strong.longa { font-size: min(60px, calc((100vw - 44px) * .165)); }
+.p-perguntas.estreita .faixa > p { font-size: 17.5px; }
+.p-perguntas.estreita .faixa dl { gap: 10px 26px; }
+.p-perguntas.estreita .prova { grid-template-columns: minmax(0, 1fr); padding: 30px calc(var(--sar) + 18px) 34px calc(var(--sal) + 18px); gap: 40px; }
+.p-perguntas.estreita .tres { grid-template-columns: minmax(0, 1fr); }
+.p-perguntas.estreita .prox { width: calc(100% - 24px - var(--sal) - var(--sar)); margin: 0 12px calc(var(--sab) + 14px) calc(var(--sal) + 12px); }
+.p-perguntas.estreita .outra { padding: var(--sat) calc(var(--sar) + 18px) calc(var(--sab) + 40px) calc(var(--sal) + 18px); }
+.p-perguntas.estreita .ot-t { position: sticky; z-index: 20; top: var(--sat); padding: 8px 0; margin-bottom: 10px; background: var(--fundo); }
+.p-perguntas.estreita .outra .prova { padding: 0; }
+/* no telefone a legenda comprida vai para a linha de baixo, inteira, em vez de partir o título */
+.p-perguntas.estreita .prova > section > header:has(> small) { flex-wrap: wrap; gap: 2px 14px; }
+.p-perguntas.estreita .prova > section > header small { text-align: left; }
+.p-perguntas.estreita .ot-t h1 { font-size: 34px; }
+/* o segundo botão de uma linha da lista: registrar sem abrir a pergunta */
+.p-perguntas .bl li { position: relative; }
+.p-perguntas .bl .bl-r {
+  position: absolute; right: 14px; top: 50%; width: auto; min-height: 44px; margin-top: -22px; padding: 0 16px; border-radius: 16px;
+  background: var(--sup-3); display: flex; align-items: center; font-weight: 600; font-size: 15px;
+}
+.p-perguntas .bl li:has(.bl-r) > button:first-child { padding-right: 124px; }
+.p-perguntas .bl-h > small { font-size: 13px; line-height: 1.35; font-weight: 500; color: #000000b0; margin-top: 4px; }
+
+/* a janela do aplicativo do PC não tem barra do Windows: uma faixa livre no alto arrasta, e nela ficam os três botões */
+.p-perguntas .alca { display: none; }
+html.moldura-propria .p-perguntas .alca { display: block; position: absolute; top: 0; left: 0; right: 0; height: 36px; }
+html.moldura-propria .p-perguntas main .resp { top: 36px; }
+html.moldura-propria:has(.p-perguntas.estreita) { --sat: 36px; }
+
+@media (hover: hover) {
+  .p-perguntas aside li button:not([aria-current]):hover { background: var(--sup-2); }
+  .p-perguntas .prox:hover { filter: brightness(1.15); }
+  .p-perguntas .dn button:hover:not([aria-disabled=true]), .p-perguntas .conta button:hover { background: #7f7f7f2e; }
+  .p-perguntas .acao button:hover { filter: brightness(1.25); }
+}
+.p-perguntas.mini .bl-h strong.longa { font-size: 47px; }
+.p-perguntas.mini .bl-h strong { font-size: 60px; }
+.p-perguntas.mini .fo-c button { padding: 0 12px 0 16px; }
+.p-perguntas.mini .fx-t { gap: 4px; }
+.p-perguntas.mini .prova > section > header:has(> .z-b-texto) { gap: 4px; }
+.p-perguntas.mini .prova > section > header > .z-b-texto { padding-right: 0; }

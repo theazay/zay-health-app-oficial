@@ -1,0 +1,94 @@
+/* ================== NO IPHONE ==================
+ * O Zay Health aberto no iPhone, pelo Safari ou instalado na Tela de Início (docs/iphone.md).
+ * Tudo aqui mora dentro de três consultas, e a janela do aplicativo do PC (mínimo 420 × 640, com mouse) nunca chega à do
+ * aparelho deitado nem à do dedo.
+ *
+ *   EM PÉ    (max-width: 640px)
+ *   DEITADO  (max-height: 500px) and (hover: none) and (pointer: coarse)   tela baixa e de toque
+ *   DEDO     (hover: none) and (pointer: coarse)                           qualquer tela de toque, a do iPad inclusive
+ *
+ * A forma da tela estreita (uma coluna, a página rola, janela em folha) é da classe `.estreita`, que tela.js põe com estas
+ * mesmas consultas; aqui fica só o que é do dedo e do aparelho.
+ * Regras da casa para este arquivo (teste/iphone.test.js cobra as três primeiras):
+ *   - recuo do aparelho só por --sat, --sar, --sab e --sal (casca-app.css), nunca `env()` direto;
+ *   - nenhuma regra fora das consultas permitidas;
+ *   - altura de tela só em `dvh`, que acompanha as barras do Safari e o teclado (nunca em `vh`);
+ *   - o que se toca tem 44 × 44 px; o que se digita tem letra de 16 px (abaixo disso o iPhone amplia a página).
+ * Como conferir: ferramentas/iphone/roteiro.mjs (mede todas as telas em oito tamanhos de iPhone).
+ */
+
+/* ------------------------------------------------------------------ em pé e deitado: o que vale para o dedo */
+@media (max-width: 640px), (max-height: 500px) and (hover: none) and (pointer: coarse) {
+  html.zh-janela-aberta, html.zh-janela-aberta body { overflow: hidden; }
+  .p-perguntas { min-height: 100dvh; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  /* com o teclado aberto não há barra do aparelho embaixo: o recuo dela some */
+  html.zh-teclado .p-perguntas { --sab: 0px; }
+  /* resposta ao toque: o botão escurece enquanto o dedo está nele (no PC quem responde é o :hover) */
+  .p-perguntas button:active:not(:disabled, [aria-disabled=true]), .p-perguntas a:active { opacity: .72; }
+
+  /* --- campos: 16 px, senão o iPhone amplia a página ao tocar --- */
+  .p-perguntas input, .p-perguntas textarea { font-size: 16px; }
+  .p-perguntas .z-codigo { font-size: 26px; }
+  .p-perguntas .z-b { min-height: 44px; min-width: 44px; }
+  .p-perguntas .g svg { touch-action: pan-y; }
+}
+
+/* ------------------------------------------------------------------ o que se toca: 44 × 44, também no iPad */
+@media (max-width: 640px), (hover: none) and (pointer: coarse) {
+  .p-perguntas.pc { --alto: 44px; }   /* deitado, o iPad tem a forma do computador */
+  .p-perguntas .dn button, .p-perguntas .conta button, .p-perguntas .ot-a button { min-height: 44px; min-width: 44px; }
+  .p-perguntas .z-seg button, .p-perguntas .z-fichas button { min-height: 44px; min-width: 44px; }
+  .p-perguntas .z-escolha li, .p-perguntas .dt-op, .p-perguntas .dt-topo > button { min-height: 44px; }
+  .p-perguntas .dt-topo > button { min-width: 44px; }
+  /* sete colunas de 44 px até no iPhone de 320; o espaço entre os dias é a borda deles, que também se toca */
+  .p-perguntas .dt-pop { width: min(344px, 100dvw); padding: 10px 6px 12px; }
+  .p-perguntas .dt-linha .dt-pop { min-width: min(100%, 410px); }
+  .p-perguntas .dt-grade { gap: 0; }
+  .p-perguntas .dt-op { border: 1.5px solid transparent; background-clip: padding-box; }
+  .p-perguntas .z-mes-g button { min-height: 44px; }
+  .p-perguntas .ali-a-p button, .p-perguntas .ali-i-p button { min-height: 44px; }
+  .p-perguntas .z-recado button, .p-perguntas .z-velha button { min-height: 44px; min-width: 44px; }
+  .p-perguntas .z-info { position: relative; }
+  .p-perguntas .z-info::after { inset: -7px; }
+  /* a chave de ligar é pequena de propósito: a área de toque cresce em volta */
+  .p-perguntas .z-chave.so { position: relative; }
+  .p-perguntas .z-chave.so::after { content: ''; position: absolute; left: 50%; top: 50%; width: 56px; height: 44px; transform: translate(-50%, -50%); }
+  .p-perguntas .aj-ficha > div { padding: 10px 0; }
+  .p-perguntas .aj-fora { display: inline-flex; align-items: center; justify-content: flex-end; min-width: 44px; min-height: 44px; margin: -10px 0; }
+}
+
+/* ------------------------------------------------------------------ em pé, telas menores */
+@media (max-width: 391px) {
+  .p-perguntas .dn .dn-d { padding: 0 2px; }
+  .p-perguntas .z-mes-sem, .p-perguntas .z-mes-g { gap: 2px; }
+}
+@media (max-width: 351px) {
+  .p-perguntas .fo-t .marca-zay { display: none; }
+  .p-perguntas .bl b { font-size: 28px; }
+  .p-perguntas .z-mes-sem, .p-perguntas .z-mes-g { gap: 0; margin-inline: -12px; }
+  .p-perguntas .z-mes-g button { border: 1px solid transparent; background-clip: padding-box; }
+  .p-perguntas .z-mes-g .sel { z-index: 1; }
+}
+
+/* ------------------------------------------------------------------ deitado: largo e baixo, a lista em duas colunas */
+@media (max-height: 500px) and (hover: none) and (pointer: coarse) {
+  .p-perguntas .bl { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .p-perguntas .bl-h strong, .p-perguntas.estreita .faixa strong { font-size: 60px; }
+  .p-perguntas .bl-h strong.longa, .p-perguntas.estreita .faixa strong.longa { font-size: 50px; }
+  /* baixa: o que a pessoa veio fazer cabe na primeira tela */
+  .p-perguntas .bl-h { gap: 4px; padding-block: 12px; }
+  .p-perguntas .bl-h dl { display: flex; flex-wrap: wrap; gap: 3px 28px; }
+  .p-perguntas .bl-h dl div { grid-template-columns: auto 1fr; gap: 10px; }
+  .p-perguntas .fo-p .perg input, .p-perguntas .fo-p .fo-r { height: 48px; }
+  .p-perguntas .z-entrada { padding-block: 16px; }
+  .p-perguntas .z-entrada-c { width: min(460px, 100%); }
+  .p-perguntas .z-entrada-m { gap: 10px; }
+  .p-perguntas .z-entrada .marca-zay { display: none; }
+  /* na conversa as abas sobem para o lado do X: o título diria o mesmo que a primeira delas, e o lugar é das falas */
+  .p-perguntas .z-jan-j:has(.z-conv-t) > header { position: absolute; z-index: 1; top: 0; right: 0; padding: 8px calc(var(--dir) + 10px) 0 0; }
+  .p-perguntas .z-jan-j:has(.z-conv-t) h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .p-perguntas .z-jan-j:has(.z-conv-t) .z-jan-c { padding-top: 8px; }
+  .p-perguntas .z-conv-t { padding-right: 48px; }
+  /* três medidas por linha só quando elas enchem as linhas; senão ficam em duas colunas, como em pé */
+  .p-perguntas.estreita .b-meds:has(> :nth-child(3n):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

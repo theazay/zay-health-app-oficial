@@ -247,9 +247,9 @@ def _post(http, url, corpo, cabecalhos):
     except httpx.HTTPError:
         raise ErroIA("o servidor não conseguiu falar com a IA") from None
     if r.status_code in (401, 403):
-        raise ErroIA("a IA recusou a chave: confira em Sistema > IA")
+        raise ErroIA("a IA recusou a chave: confira em Ajustes > IA")
     if r.status_code == 404:
-        raise ErroIA("a IA não conhece esse modelo: confira em Sistema > IA")
+        raise ErroIA("a IA não conhece esse modelo: confira em Ajustes > IA")
     if r.status_code in (402, 429):
         raise ErroIA("a sua conta na IA está sem saldo ou no limite de uso")
     if r.status_code != 200:
@@ -310,7 +310,7 @@ def _pedir(http, provedor, modelo, chave, system, usuario, inteira=False):
 def agente(http, p, system, usuario):
     """Um pedido do motor dos agentes. A escolha da pessoa é conferida AQUI, na hora: desligou, não sai mais nada."""
     if not _ler(p)["ligada"]:
-        raise ErroIA("a IA está desligada: ligue em Sistema > IA")
+        raise ErroIA("a IA está desligada: ligue em Ajustes > IA")
     texto, entrada, saida = _pedir(http, *_com_chave(p), system, usuario, inteira=True)
     # provedor que não conta os tokens: estimativa por tamanho, para o teto do mês não ficar de enfeite
     return {"texto": texto, "entrada": entrada or (len(system) + len(usuario)) // 3, "saida": saida or len(texto) // 3}
@@ -319,7 +319,7 @@ def agente(http, p, system, usuario):
 def _com_chave(p):
     a, e = _ler(p), estado(p)
     if not e["configurada"]:
-        raise ErroIA("falta a chave: configure em Sistema > IA")
+        raise ErroIA("falta a chave: configure em Ajustes > IA")
     return e["ativo"], e["modelo"], a["chaves"][e["ativo"]]
 
 
@@ -331,7 +331,7 @@ def testar(http, p):
 
 def explicar(http, p, tipo, resumo):
     if not _ler(p)["ligada"]:
-        raise ErroIA("a IA está desligada: ligue em Sistema > IA")
+        raise ErroIA("a IA está desligada: ligue em Ajustes > IA")
     provedor, modelo, chave = _com_chave(p)
     if tipo == "diario":
         limpo, system = validar_resumo_diario(resumo), SYSTEM_DIARIO

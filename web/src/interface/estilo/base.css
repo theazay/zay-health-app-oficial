@@ -1,0 +1,67 @@
+/* O CHÃO DA INTERFACE: letra, cores e medidas. Tudo mora sob `.p-perguntas`; o acento e a segunda cor vêm do tema (loja.js).
+   A cor diz estado, nunca enfeita: `--bom` é bom, `--ruim` pede atenção, `--acento` é o normal da casa. */
+@import '@fontsource-variable/bricolage-grotesque/wght.css';
+@import '@fontsource/figtree/latin-400.css';
+@import '@fontsource/figtree/latin-500.css';
+@import '@fontsource/figtree/latin-600.css';
+@import '@fontsource/figtree/latin-700.css';
+
+.p-perguntas {
+  --acento: #b99cff; --cor2: #6fd8c6; --bom: #9be6b8; --ruim: #ffb989; --perigo: #ff7d8e; --ouro: #ffe7a8;
+  --fundo: #0a090d; --sup: #121117; --sup-2: #17161d; --sup-3: #211f29; --fio: #ffffff12; --fio-2: #ffffff26;
+  --tinta: #f6f4fa; --tinta-2: #bdb9c8; --tinta-3: #918c9f; --sobre-acento: #0b0714;
+  --fonte: 'Figtree', system-ui, sans-serif; --fonte-voz: 'Bricolage Grotesque Variable', 'Figtree', sans-serif; --fonte-num: var(--fonte);
+  --raio: 18px; --raio-b: 12px; --raio-g: 26px; --alto: 38px; --corpo: 15.5px;
+  position: fixed; inset: 0; overflow: hidden; background: var(--fundo); color: var(--tinta);
+  font: 400 var(--corpo)/1.5 var(--fonte); -webkit-font-smoothing: antialiased; color-scheme: dark;
+}
+.p-perguntas[data-tema=ambar] { --ruim: #ff9fb0; --perigo: #ff7d92; --ouro: #fff6da; }
+.p-perguntas[data-tema=carmesim] { --ruim: #ffd27a; --perigo: #ffa64d; }
+.p-perguntas[data-tema=chama] { --ruim: #ff9fb0; --perigo: #ff5fa2; }
+/* no telefone (e na janela estreita do PC) quem rola é a página, não uma caixa dentro dela */
+.p-perguntas.estreita { --alto: 46px; --corpo: 16.5px; position: relative; inset: auto; overflow: visible; min-height: 100dvh; }
+.p-perguntas *, .p-perguntas *::before, .p-perguntas *::after { box-sizing: border-box; }
+.p-perguntas button, .p-perguntas input, .p-perguntas textarea { font: inherit; color: inherit; }
+.p-perguntas button {
+  background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; text-align: inherit;
+}
+.p-perguntas h1, .p-perguntas h2, .p-perguntas h3, .p-perguntas h4, .p-perguntas h5, .p-perguntas p, .p-perguntas ul,
+.p-perguntas ol, .p-perguntas dl, .p-perguntas dd { margin: 0; padding: 0; }
+.p-perguntas ul, .p-perguntas ol { list-style: none; }
+.p-perguntas h1, .p-perguntas h2, .p-perguntas h3 { font-family: var(--fonte-voz); text-wrap: balance; }
+.p-perguntas p { text-wrap: pretty; }
+.p-perguntas a { color: inherit; }
+.p-perguntas small { font-size: 13px; }
+.p-perguntas em { font-style: normal; }
+.p-perguntas .ico { flex: none; }
+.p-perguntas :focus { outline: none; }
+.p-perguntas :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.p-perguntas .rola {
+  overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch; scroll-padding-block: 8px;   /* o que recebe o foco chega à vista com o anel inteiro */
+}
+.p-perguntas .rola::-webkit-scrollbar { display: none; }
+.p-perguntas .n { font-family: var(--fonte-num); font-variant-numeric: tabular-nums; }
+.p-perguntas .mais { color: var(--bom); }
+.p-perguntas .menos, .p-perguntas .ruim { color: var(--ruim); }
+.p-perguntas .nv-pronto { --nivel: var(--bom); }
+.p-perguntas .nv-normal { --nivel: var(--acento); }
+.p-perguntas .nv-leve { --nivel: var(--ruim); }
+.p-perguntas .nv-semDados { --nivel: var(--fio-2); }
+.p-perguntas .z-p { line-height: 1.5; color: var(--tinta-2); max-width: 1000px; }
+.p-perguntas .z-p b { color: var(--tinta); }
+.p-perguntas .z-lead { font-size: 1.07em; line-height: 1.55; }
+.p-perguntas .z-fraco { color: var(--tinta-3); font-size: 14px; }
+@keyframes z-pisca { 50% { opacity: .2; } }
+@keyframes z-ap { from { opacity: 0; } }
+@keyframes z-lado { from { transform: translateX(40px); opacity: 0; } }
+@keyframes z-centro { from { transform: scale(.97); opacity: 0; } }
+@keyframes z-sobe { from { transform: translateY(60px); opacity: 0; } }
+
+/* `transition: none`, e não uma duração mínima, que ligaria a transição em tudo (o padrão dela é `all`): no Safari a janela que o
+   teclado encolhe ainda teria a altura velha na hora de trazer o campo à vista. A animação sem fim para, em vez de tremer. */
+@media (prefers-reduced-motion: reduce) {
+  .p-perguntas *, .p-perguntas *::before, .p-perguntas *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important;
+  }
+}
