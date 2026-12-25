@@ -132,6 +132,89 @@ describe('idade biológica', () => {
     expect(M.regularidade(noites(2), dia(0)).valor).toBeCloseTo(200 / 3, 5)     // 4 h diferentes em 24 → 5/6 iguais
     expect(M.regularidade({}, dia(0))).toBeNull()
   })
+
+  /* ---- o VO₂ máx de quando ele é: a medida rara não vale para sempre ---- */
+  /** Tudo medido todo dia, menos o VO₂ máx: só nos dias pedidos, { 'há quantos dias': valor }. */
+  const comVo2 = medidas => {
+    const d = dados({ vo2max: undefined })
+    for (const [ha, v] of Object.entries(medidas)) d.dias[dia(Number(ha))] = { ...d.dias[dia(Number(ha))], vo2max: v }
+    return d
+  }
+  const vo2Ha = (ha, v = 20) => M.idadeBiologica(comVo2({ [ha]: v }), noites(0), dia(0), perfil)
+  const fator = (r, qual = 'vo2max') => r.fatores.find(f => f.id === qual)
+
+  it('VO₂ máx: vale inteiro até 30 dias, perde força até os 89 e sai aos 90', () => {
+    const cheio = fator(vo2Ha(0)).anos
+    expect(cheio).toBeGreaterThan(1)
+    expect(fator(vo2Ha(30)).anos).toBeCloseTo(cheio, 9)
+    expect(fator(vo2Ha(31)).anos).toBeCloseTo((cheio * 59) / 60, 9)
+    expect(fator(vo2Ha(60)).anos).toBeCloseTo(cheio / 2, 9)
+    expect(fator(vo2Ha(89)).anos).toBeCloseTo(cheio / 60, 9)
+    expect(fator(vo2Ha(90))).toBeUndefined()
+    expect(vo2Ha(90).faltam.map(f => f.id)).toContain('vo2max')
+    expect(fator(vo2Ha(60))).toMatchObject({ medidoEm: dia(60), ha: 60, forca: 0.5 })
+  })
+  it('VO₂ máx: avisa a partir de 14 dias sem medida nova', () => {
+    expect(fator(vo2Ha(13)).avisar).toBe(false)
+    expect(fator(vo2Ha(14)).avisar).toBe(true)
+  })
+  it('sem VO₂ máx recente a estimativa sai, mas parcial', () => {
+    expect(vo2Ha(89)).toMatchObject({ estado: 'pronto', parcial: false })
+    expect(vo2Ha(90)).toMatchObject({ estado: 'pronto', parcial: true })
+  })
+  it('com uma medida só, a idade nunca pula de um dia para o outro', () => {
+    const bios = Array.from({ length: 200 }, (_, k) => vo2Ha(k).bio)
+    for (let k = 1; k < bios.length; k++) expect(Math.abs(bios[k] - bios[k - 1])).toBeLessThan(0.2)
+  })
+  it('a margem cresce com a idade da medida', () => {
+    const [nova, meia, fora] = [0, 60, 90].map(ha => vo2Ha(ha).margem)
+    expect(meia).toBeGreaterThan(nova)
+    expect(fora).toBeGreaterThan(meia)
+  })
+  it('no mês vale a mediana: uma medida fora da curva não muda a idade', () => {
+    const tipico = M.idadeBiologica(comVo2({ 2: 36, 9: 36, 16: 36, 23: 36 }), noites(0), dia(0), perfil)
+    const comPico = M.idadeBiologica(comVo2({ 2: 52, 9: 36, 16: 36, 23: 36 }), noites(0), dia(0), perfil)
+    expect(Math.abs(comPico.bio - tipico.bio)).toBeLessThan(0.5)
+    expect(fator(comPico)).toMatchObject({ valor: 36, medidas: 4, medidoEm: dia(2) })
+  })
+  it('a régua do VO₂ máx é a mediana de quem usa Apple Watch, por idade e sexo', () => {
+    expect([18, 80].map(i => M.vo2Esperado(i, 'M'))).toEqual([39.9, 25.2])
+    expect([18, 80].map(i => M.vo2Esperado(i, 'F'))).toEqual([29.9, 23.6])
+    expect(M.vo2Esperado(30, 'F')).toBeCloseTo(28.7, 1)          // o exemplo da Apple: mulher de 30 anos, 38 é 9,3 acima
+    expect(M.vo2Esperado(36, 'M')).toBeCloseTo(35.6, 1)
+    expect(M.vo2Esperado(95, 'M')).toBe(25.2)
+    expect(fator(bio({ vo2max: M.vo2Esperado(36, 'M') })).anos).toBeCloseTo(0, 2)
+  })
+  it('VO₂ máx pesa 0,7 e para em 5 anos', () => {
+    const ref = M.vo2Esperado(36, 'M')
+    expect(fator(bio({ vo2max: ref + 13 })).anos).toBeCloseTo(-4.16, 1)
+    expect(fator(bio({ vo2max: ref - 13 })).anos).toBeCloseTo(4.16, 1)
+    expect(fator(bio({ vo2max: ref - 30 })).anos).toBe(5)
+    expect(fator(bio({ vo2max: ref + 30 })).anos).toBe(-5)
+  })
+  it('o mês a mês não repete uma medida velha de VO₂ máx', () => {
+    const dias = Object.fromEntries(Array.from({ length: 220 }, (_, i) => [dia(i), { fcRepouso: 65, vfc: 38, passos: 6000, exercicioMin: 16, pesoKg: 78 }]))
+    dias[dia(170)].vo2max = 30
+    const h = M.historicoDaIdade(base([], dias), {}, dia(0), perfil, () => null, 7)
+    const comVo2NoPonto = Object.fromEntries(h.map(p => [p.dia, !p.parcial]))
+    expect(comVo2NoPonto).toEqual({ [dia(180)]: false, [dia(150)]: true, [dia(120)]: true, [dia(90)]: true, [dia(60)]: false, [dia(30)]: false, [dia(0)]: false })
+  })
+  it('dormir demais custa mais que dormir de menos, como no estudo', () => {
+    const dormindo = horas => Object.fromEntries(Object.entries(noites(0)).map(([d, n]) => [d, { ...n, dormidoH: horas }]))
+    const sono = horas => fator(bio({}, perfil, dormindo(horas)), 'sono').anos
+    expect(sono(6)).toBeCloseTo(Math.log(1.06) / 0.087, 5)
+    expect(sono(9)).toBeCloseTo(Math.log(1.13) / 0.087, 5)
+    expect(sono(7.5)).toBe(0)
+  })
+  it('peso das metas, sem data: pesa metade, aumenta a margem e sai marcado', () => {
+    const d = dados({ pesoKg: undefined })
+    const novo = M.idadeBiologica(d, noites(0), dia(0), perfil, { valor: 110, dia: dia(0), ha: 0 })
+    const fixo = M.idadeBiologica(d, noites(0), dia(0), perfil, { valor: 110, dia: null, ha: null, fixo: true })
+    expect(fator(fixo, 'imc').anos).toBeCloseTo(fator(novo, 'imc').anos / 2, 5)
+    expect(fixo.margem).toBeGreaterThan(novo.margem)
+    expect(fator(fixo, 'imc')).toMatchObject({ fixo: true, velho: false, medidoEm: null })
+    expect(fator(novo, 'imc')).toMatchObject({ fixo: false, velho: false })
+  })
 })
 
 /* ================================================ a tela */

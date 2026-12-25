@@ -23,6 +23,8 @@
 .p-perguntas .b-fat li button span { display: grid; }
 .p-perguntas .b-fat li b { font-weight: 550; }
 .p-perguntas .b-fat small { color: var(--tinta-3); }
+/* de quando é a medida rara: a cor de atenção só quando ela envelheceu e uma nova mudaria a conta */
+.p-perguntas .b-fat .id-quando.aviso { color: var(--ruim); }
 .p-perguntas .b-fat button > i { position: relative; height: 8px; }
 .p-perguntas .b-fat button > i::after {
   content: ''; position: absolute; left: 50%; top: -5px; bottom: -5px; width: 1px; background: var(--fio-2);

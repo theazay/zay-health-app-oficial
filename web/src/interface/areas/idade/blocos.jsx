@@ -58,11 +58,19 @@ function Fator({ f, maior }) {
   return (
     <li>
       <button type="button" aria-expanded={aberto} aria-controls={aberto ? id : undefined} onClick={() => setAberto(!aberto)}>
-        <span><b>{f.nome}</b><small>{f.valorTxt}, {f.refTxt}</small></span>
+        <span>
+          <b>{f.nome}</b><small>{f.valorTxt}, {f.refTxt}</small>
+          {f.quandoTxt && <small className={cx('id-quando', f.aviso && 'aviso')}>{f.quandoTxt}</small>}
+        </span>
         <i aria-hidden="true"><u className={f.lado} style={{ width: `${(Math.abs(f.anos) / maior) * 50}%`, [lado]: '50%' }} /></i>
         <b className={cx('n', f.lado === 'velho' && 'menos', f.lado === 'novo' && 'mais')}>{f.anosTxt}</b>
       </button>
-      {aberto && <p id={id} className="z-p">{f.baseTxt} {f.dicaTxt} Fonte: <Fonte url={f.fonteUrl}>{f.fonteTxt}</Fonte>.</p>}
+      {aberto && (
+        <p id={id} className="z-p">
+          {f.baseTxt} {f.dicaTxt} Fonte: <Fonte url={f.fonteUrl}>{f.fonteTxt}</Fonte>
+          {f.refFonteUrl && <>; a referência vem de <Fonte url={f.refFonteUrl}>{f.refFonteTxt}</Fonte></>}.
+        </p>
+      )}
     </li>
   )
 }
@@ -89,9 +97,11 @@ export function Como({ perfil }) {
         Os pesos são uma escolha deste app, não saem de um estudo.
       </p>
       <p className="z-p">
-        O VO₂ máx do relógio é estimado e costuma vir abaixo do medido em laboratório. Nada aqui é diagnóstico: se algo preocupa,
-        leve os números a um médico.
+        O VO₂ máx do relógio é estimado e costuma vir abaixo do medido em laboratório. Por isso a comparação é com a mediana de quem
+        usa Apple Watch, na sua idade (<Fonte url={FONTES.ahms[1]}>estudo da Apple</Fonte>). No mês vale a mediana das medidas;
+        depois de 30&nbsp;dias sem medida nova a última vai contando menos, e aos 90 sai da conta.
       </p>
+      <p className="z-p">Nada aqui é diagnóstico: se algo preocupa, leve os números a um médico.</p>
       {perfil && <footer><B onClick={abrirPerfil}>Mudar nascimento, altura ou tabela</B></footer>}
     </div>
   )

@@ -15,10 +15,11 @@ export function altura(e) {
   return dia ? { cm: e.dados.dias[dia].alturaCm, de: 'saude' } : null
 }
 
+/** A estimativa do dia que se olha, ou null: { bio, parcial }. `parcial`: saiu sem VO₂ máx recente, como diz a pergunta. */
 export function idadeDoCorpo(e) {
   if (!e.dia) return null
   const r = idadeCrua(e)
-  return r.estado === 'pronto' ? r.bio : null
+  return r.estado === 'pronto' ? { bio: r.bio, parcial: r.parcial } : null
 }
 
 const semValor = (nome, nota) => ({ nome, v: '—', nota })
@@ -34,7 +35,9 @@ export function numeros(e) {
     p && a
       ? { nome: 'IMC', v: numero(p.kg / (a.cm / 100) ** 2, 1), nota: 'não separa músculo de gordura' }
       : semValor('IMC', p ? 'precisa da altura' : a ? 'precisa do peso' : 'precisa do peso e da altura'),
-    bio === null ? semValor('Idade biológica', 'ainda faltam medidas') : { nome: 'Idade biológica', v: `${numero(bio)} anos`, nota: 'estimativa' },
+    bio === null
+      ? semValor('Idade biológica', 'ainda faltam medidas')
+      : { nome: 'Idade biológica', v: `${numero(bio.bio)} anos`, nota: bio.parcial ? 'estimativa parcial, sem VO₂ máx' : 'estimativa' },
   ]
 }
 

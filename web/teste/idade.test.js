@@ -5,13 +5,14 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { fazerEstado, fingirNavegador, textoDe } from './apoio.js'
 
 const DIA = '2026-12-20'
-let e, area, L, R, pesoEm
+let e, area, L, R, P, pesoEm
 vi.mock('../src/interface/loja.js', async original => ({ ...(await original()), useLoja: () => e }))
 beforeAll(async () => {
   fingirNavegador(vi)
   L = await import('../src/interface/areas/idade/leituras.js')
   ;({ pesoEm } = await import('../src/interface/leituras/idade.js'))
   R = await import('../src/interface/areas/idade/respostas.js')
+  P = await import('../src/interface/areas/perfil/leituras.js')
   area = (await import('../src/interface/areas/idade/index.jsx')).default
 }, 30000)
 
@@ -27,7 +28,7 @@ describe('a estimativa pronta', () => {
   it('responde em anos, com o calendário, a margem e o aviso de que não é diagnóstico', () => {
     const r = R.idade(completo())
     expect(r.r).toMatch(/^\d+ anos$/)
-    expect(r.fatos.map(f => f[0])).toEqual(['Calendário', 'Margem de erro'])
+    expect(r.fatos.map(f => f[0])).toEqual(['Calendário', 'Margem de erro', 'VO₂ máx'])
     expect(r.fatos[1][1]).toMatch(/^\d+ anos? para mais ou para menos$/)
     expect(r.rodape).toMatch(/Não é exame nem diagnóstico\.$/)
   })
@@ -82,6 +83,60 @@ describe('o peso que vale', () => {
   })
   it('sem altura, leva ao perfil', () => {
     expect(L.idadeBio(completo({ perfil: { alturaCm: null } })).faltam.find(f => f.id === 'imc')).toMatchObject({ pede: 'falta a altura', abrir: 'perfil' })
+  })
+})
+
+describe('de quando é a medida', () => {
+  /** O VO₂ máx medido uma vez só, há `ha` dias. */
+  const medidoHa = (ha, vo2 = 44) => completo({ mudar: (o, _, __, faltam) => { if (faltam === ha) o.vo2max = vo2 } })
+  const vo2De = estado => L.idadeBio(estado).fatores.find(f => f.id === 'vo2max')
+  const imcDe = estado => L.idadeBio(estado).fatores.find(f => f.id === 'imc')
+
+  it('a data do VO₂ máx fica à vista sem abrir o fator, e também na resposta', () => {
+    const e1 = medidoHa(5)
+    expect(vo2De(e1)).toMatchObject({ quandoTxt: 'medido em 15 dez', aviso: false, baseTxt: 'Medida de 15 dez.' })
+    expect(R.idade(e1).fatos[2]).toEqual(['VO₂ máx', 'medido em 15 dez'])
+    expect(textoDe(desenhar(e1))).toContain('medido em 15 dez')
+  })
+  it('avisa a partir de 14 dias, e depois de 30 diz quanto a medida ainda conta', () => {
+    expect(vo2De(medidoHa(13))).toMatchObject({ quandoTxt: 'medido em 7 dez', aviso: false })
+    expect(vo2De(medidoHa(14))).toMatchObject({ quandoTxt: 'medido há 14\u00a0dias', aviso: true, baseTxt: 'Medida de 6 dez.' })
+    expect(vo2De(medidoHa(45))).toMatchObject({ quandoTxt: 'medido há 45\u00a0dias, conta 75%', aviso: true })
+    expect(vo2De(medidoHa(45)).baseTxt).toBe('Medida de 5 nov: antiga, conta 75%. Aos 90\u00a0dias sai da conta.')
+    expect(R.idade(medidoHa(45)).fatos[2]).toEqual(['VO₂ máx', 'medido há 45\u00a0dias, conta 75%'])
+  })
+  it('várias medidas no mês: vale a mediana, e a data é a da última', () => {
+    const e1 = completo({ mudar: (o, _, __, faltam) => { if ([3, 10, 17].includes(faltam)) o.vo2max = 40 + faltam } })
+    expect(vo2De(e1)).toMatchObject({ valor: 50, quandoTxt: 'medido em 17 dez' })
+    expect(vo2De(e1).baseTxt).toBe('Mediana de 3 medidas em 30\u00a0dias; a última é de 17 dez.')
+  })
+  it('sem VO₂ máx em 90 dias: estimativa parcial, aqui e em "Sobre mim"', () => {
+    const e1 = medidoHa(100)
+    expect(L.idadeBio(e1)).toMatchObject({ estado: 'pronto', parcial: true })
+    const r = R.idade(e1)
+    expect(r.por).toMatch(/ Estimativa parcial: falta um VO₂ máx dos últimos 90 dias\.$/)
+    expect(r.fatos[2]).toEqual(['VO₂ máx', 'sem medida em 90 dias'])
+    expect(P.numeros(e1).find(x => x.nome === 'Idade biológica').nota).toBe('estimativa parcial, sem VO₂ máx')
+    expect(L.idadeBio(completo()).parcial).toBe(false)
+    expect(R.idade(completo()).por).not.toContain('parcial')
+    expect(P.numeros(completo()).find(x => x.nome === 'Idade biológica').nota).toBe('estimativa')
+  })
+  it('o ponto do mês a mês diz quando saiu sem VO₂ máx', () => {
+    const h = L.historico(medidoHa(100))
+    expect(h[h.length - 1]).toMatchObject({ dia: DIA, parcial: true })
+    expect(L.historico(completo()).every(p => !p.parcial)).toBe(true)
+  })
+  it('peso das metas: conta pela metade e aparece sem data', () => {
+    const e1 = completo({ n: 200, diario: { pesos: [], metas: { pesoKg: 90 } } })
+    expect(pesoEm(e1, DIA)).toMatchObject({ valor: 90, dia: null, fixo: true })
+    expect(imcDe(e1)).toMatchObject({ quandoTxt: 'peso das metas, sem data', aviso: true, baseTxt: 'Peso das metas, sem data: conta pela metade.' })
+    const medido = imcDe(completo({ n: 200, diario: { pesos: [{ dia: '2026-12-10', kg: 90 }] } }))
+    expect(imcDe(e1).anos).toBeCloseTo(medido.anos / 2, 5)
+    expect(medido).toMatchObject({ quandoTxt: 'medido em 10 dez', aviso: false, baseTxt: 'Medida de 10 dez.' })
+  })
+  it('peso medido há mais de 90 dias: a linha fechada já diz que conta metade', () => {
+    const velho = imcDe(completo({ n: 200, diario: { pesos: [{ dia: '2026-08-01', kg: 90 }] } }))
+    expect(velho).toMatchObject({ quandoTxt: 'medido há 141\u00a0dias, conta 50%', aviso: true })
   })
 })
 
