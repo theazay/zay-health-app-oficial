@@ -317,6 +317,33 @@ describe('o treino como ele chega do servidor', () => {
     expect(z.map(k => k.n)).toEqual([5, 4, 3, 2, 1])
     expect(z.filter(k => k.tempo)).toHaveLength(1)
   })
+  it('as zonas dizem que a conta é do app e sugerem o que pôr no relógio', () => {
+    const serieFc = Array.from({ length: 40 }, (_, i) => [i * 60, 140, 150, 160])
+    const treinos = [corrida(1, { serieFc })]
+    const e = comTreinos(treinos)
+    const x = L.treino(e, treinos[0].id)
+    const hoje = M.zonasDe(e.dados, e.hoje, e.perfil.nascimento).zonas
+    expect(x.zonasTxt.origem).toContain('Zonas calculadas pelo app; as do relógio não entram.')
+    expect(x.zonasTxt.origem).toContain('pela sua idade')
+    expect(x.zonasTxt.relogio).toContain('app Watch > Exercício > Zonas de Batimentos Cardíacos > Manual')
+    expect(x.zonasTxt.relogio).toContain(`zona 2 de ${hoje[1].de} a ${hoje[1].ate - 1}, zona 3 de ${hoje[2].de} a ${hoje[2].ate - 1} e zona 4 de ${hoje[3].de} a ${hoje[3].ate - 1}.`)
+    const tela = janelaDe(e, treinos[0].id)
+    expect(tela).toContain('as do relógio não entram')
+    expect(tela).toContain('Para o relógio usar as zonas do app')
+    expect(tela).toContain('Com os dados de hoje: zona 2 de')
+  })
+  it('a sugestão para o relógio é a de hoje, mesmo num treino antigo; sem nascimento, pede a data', () => {
+    const serieFc = Array.from({ length: 40 }, (_, i) => [i * 60, 140, 150, 160])
+    const treinos = [corrida(40, { serieFc }), corrida(1, { serieFc })]
+    const e = comTreinos(treinos, { mudar: (o, _, __, faltam) => { if (faltam < 28) o.fcRepouso = 70 } })
+    const [velho, novo] = treinos.map(t => L.treino(e, t.id))
+    expect(velho.zonasFc.zonas[1].de).not.toBe(novo.zonasFc.zonas[1].de)
+    expect(velho.zonasTxt.relogio).toBe(novo.zonasTxt.relogio)
+    expect(novo.zonasTxt.relogio).toContain(`zona 2 de ${novo.zonasFc.zonas[1].de} a`)
+    const semIdade = L.treino({ ...e, perfil: { ...e.perfil, nascimento: null } }, treinos[1].id)
+    expect(semIdade.zonasTxt.origem).toContain('a maior já vista em treino')
+    expect(semIdade.zonasTxt.origem).toContain('Com a data de nascimento em Sobre mim, as zonas ficam mais certas.')
+  })
   it('queda pequena depois do treino vem com o aviso que evita a conclusão errada', () => {
     const e = comTreinos([corrida(1, { queda1min: 8 })])
     expect(L.treino(e, e.dados.treinos[0].id).recuperacao.nota).toContain('seguiu andando')

@@ -40,8 +40,6 @@ function Curvas({ x }) {
 }
 
 function Zonas({ x }) {
-  const { nascimento } = useLoja().perfil
-  const z = x.zonasFc
   return (
     <>
       <ul className="z-zonas">
@@ -54,10 +52,8 @@ function Zonas({ x }) {
           </li>
         ))}
       </ul>
-      <p className="z-p z-fraco">
-        FC máxima {numero(z.fcMax)}, {z.origem === 'idade' ? 'pela sua idade' : 'a maior já vista em treino'}. Repouso {numero(z.fcRepouso)}.
-        {!nascimento && ' Com a data de nascimento em Sobre mim, as zonas ficam mais certas.'}
-      </p>
+      <p className="z-p z-fraco">{x.zonasTxt.origem}</p>
+      {x.zonasTxt.relogio && <p className="z-p z-fraco">{x.zonasTxt.relogio}</p>}
     </>
   )
 }

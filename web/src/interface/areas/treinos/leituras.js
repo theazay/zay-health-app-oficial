@@ -230,6 +230,18 @@ function zonasDoTreino(x, z) {
   const limites = k => (k.de === null ? `até ${k.ate - 1}` : k.ate === null ? `${k.de} ou mais` : `${k.de} a ${k.ate - 1}`)
   return [...tz].reverse().map(k => ({ n: k.n, nome: k.nome, fracao: k.fracao, tempo: k.seg ? relogio(k.seg) : null, limites: limites(k) }))
 }
+/** O que as zonas dizem de si: quem fez a conta e, com as zonas de HOJE (as de um treino antigo podem ser outras), o que pôr no relógio.
+ *  O caminho é o da página de ajuda da Apple; no modo manual o relógio só pede as zonas 2, 3 e 4. */
+export function zonasEmTexto(z, hoje, temNascimento) {
+  if (!z) return null
+  const faixa = k => `zona ${k.n} de ${k.de} a ${k.ate - 1}`
+  const [z2, z3, z4] = hoje ? hoje.zonas.slice(1, 4) : []
+  return {
+    origem: `Zonas calculadas pelo app; as do relógio não entram. FC máxima ${numero(z.fcMax)}, ${z.origem === 'idade' ? 'pela sua idade' : 'a maior já vista em treino'}. `
+      + `Repouso ${numero(z.fcRepouso)}.${temNascimento ? '' : ' Com a data de nascimento em Sobre mim, as zonas ficam mais certas.'}`,
+    relogio: hoje ? `Para o relógio usar as zonas do app: no iPhone, app Watch > Exercício > Zonas de Batimentos Cardíacos > Manual. Com os dados de hoje: ${faixa(z2)}, ${faixa(z3)} e ${faixa(z4)}.` : null,
+  }
+}
 /** Quilômetro a quilômetro. O mais rápido só se escolhe entre quilômetros inteiros, e com dois ou mais. */
 export function quilometros(parciais) {
   const ritmos = parciais.map(p => p.ritmoS).filter(ok)
@@ -269,6 +281,7 @@ export function treino(e, id) {
     const contra = contraAnteriores(e.dados, x.cru)
     return {
       ...x, quando: quando(x), numeros: numerosDe(x), zonasFc: z, zonas: zonasDoTreino(x, z), quilometros: quilometros(x.parciais), recuperacao: recuperacaoDe(x),
+      zonasTxt: zonasEmTexto(z, zonasNoDia(e, e.hoje), !!e.perfil.nascimento),
       curvas: curvasDe(x.cru).map(c => ({ ...c, media: x[jaDita[c.id]] === null || !jaDita[c.id] ? c.media : null })), percurso: rotaEmMetros(x.cru.rota),
       contra: contra && { n: contra.n, medidas: linhas(contra.medidas, x.codigo) }, anterior: ts[i + 1] ? ts[i + 1].id : null, proximo: ts[i - 1] ? ts[i - 1].id : null,
     }

@@ -109,6 +109,7 @@
 .p-perguntas .z-curva { display: grid; gap: 12px; min-width: 0; }
 
 .p-perguntas .z-zonas, .p-perguntas .z-parciais { display: grid; gap: 9px; margin-bottom: 10px; }
+.p-perguntas .z-zonas ~ .z-p + .z-p { margin-top: 6px; }
 .p-perguntas .z-zonas li, .p-perguntas .z-parciais li { display: grid; align-items: center; gap: 2px 10px; font-variant-numeric: tabular-nums; }
 .p-perguntas .z-zonas li { grid-template-columns: 90px 1fr 60px 84px; }
 .p-perguntas .z-parciais li { grid-template-columns: 58px 1fr 44px 124px; }
