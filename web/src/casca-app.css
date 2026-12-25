@@ -15,7 +15,7 @@ html:hover { scrollbar-color: color-mix(in srgb, var(--zh-luz, #b99cff) 46%, tra
   color: #e9eff4; font: 15px/1.5 'Inter Tight', system-ui, sans-serif;
 }
 .fora-caixa { max-width: 520px; text-align: center; }
-.fora-caixa .marca-zay { color: #b99cff; }
+.fora-caixa .marca-zay { color: #eef3f5; }   /* a ida, clara; a volta já vem no roxo do Health */
 .fora-marca { margin: 6px 0 18px; font: 600 12px/1 'Rajdhani', system-ui, sans-serif; letter-spacing: .24em; color: #b99cff; }
 .fora-marca span { color: #7f8e9d; }
 .fora h1 { margin: 0 0 8px; font: 600 22px/1.25 'Rajdhani', system-ui, sans-serif; letter-spacing: .02em; }

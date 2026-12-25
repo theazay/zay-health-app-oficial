@@ -54,7 +54,8 @@
   background: linear-gradient(180deg, color-mix(in srgb, var(--breu) 92%, transparent), var(--vacuo));
   box-shadow: inset -1px 0 0 var(--fio); }
 .p-fusao .lockup { display: flex; align-items: center; gap: 9px; padding: 0 8px 26px; }
-.p-fusao .lockup-marca { color: var(--acento); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--acento) 55%, transparent)); }
+/* a ida da marca é clara, como o ZAY ao lado; a volta leva a tinta do Health (marca.jsx). O brilho segue o tema. */
+.p-fusao .lockup-marca { color: var(--claro); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--acento) 55%, transparent)); }
 .p-fusao .lockup-zay { font: 700 17px/1 var(--voz); letter-spacing: 0.2em; color: var(--claro); text-shadow: 0 0 12px color-mix(in srgb, var(--acento) 60%, transparent); }
 .p-fusao .lockup-sub { font: 500 11px/1 var(--voz); letter-spacing: 0.14em; color: var(--tinta-3); white-space: nowrap; }
 .p-fusao .trilho-grupo { display: flex; flex-direction: column; gap: 2px; }

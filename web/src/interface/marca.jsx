@@ -1,23 +1,51 @@
-/* MARCA — o símbolo da família Zay, "Fluxo Contínuo": um Z desenhado como UMA
- * fita. Caminhos copiados verbatim de zay-track-app/src/console/pecas/Marca.jsx
- * (não redesenhar aqui; recalibrar é mexer só na espessura). A cor vem por
- * currentColor, então a marca segue o tema sozinha. */
+/* MARCA — o símbolo do Zay Health: o "Pulso".
+ *
+ * A base é a marca da família, "Fluxo Contínuo": um Z desenhado como UMA fita, com ida (a barra
+ * de cima e a descida) e volta (o gancho embaixo e a subida). Desde 24/12/2026 cada app da família
+ * põe o SEU gesto sobre essa fita, na linha das "duas canetas" do Zay Lens: fundo preto, a ida
+ * clara por cima e a volta na tinta do app. O do Health é o PULSO: a barra de cima bate como um
+ * coração, e a volta vai no roxo de sempre.
+ *
+ * Este é o único arquivo que conhece o desenho. `src/favicon.svg` é a cópia em arquivo (o teste
+ * confere que é igual), e dele saem o ícone do aplicativo e o do iPhone, com
+ * `python ferramentas/gerar_icone.py`. No app a ida vem por currentColor e a tinta é fixa. */
 import React from 'react'
 
-export const MARCA_IDA = 'M18 32H72C80 32 82 38 76 42L24 72'
+/* a volta é verbatim do material de identidade; a ida é a da família com o batimento na barra:
+   sobe a 19, desce a 41 e volta para a linha (32). O batimento não desce mais que isso porque
+   logo abaixo passa a volta. */
+export const MARCA_IDA = 'M18 32H30L35.5 19L43 41L47.5 32H72C80 32 82 38 76 42L24 72'
 export const MARCA_VOLTA = 'M24 72C18 76 15 69 20 65L72 35'
 export const MARCA_VIEWBOX = '0 0 96 96'
 export const TRACO_APP = 5.5
 export const TRACO_MIUDO = 7.5
+
+/* cores do ícone da aba, fixas (favicon não herda tema): o preto e o claro da família, e o roxo
+   do Health. */
+export const FAVICON_FUNDO = '#0a0d10'
+export const FAVICON_COR = '#eef3f5'
+export const FAVICON_TINTA = '#b99cff'
+
+/** O símbolo como texto SVG, para o que não monta JSX (o favicon). Um desenho, duas saídas. */
+export function marcaSvgTexto({
+  cor = FAVICON_COR, tinta = FAVICON_TINTA, fundo = FAVICON_FUNDO, traco = TRACO_MIUDO,
+} = {}) {
+  const moldura = fundo ? `<rect x="0" y="0" width="96" height="96" rx="20" fill="${fundo}"/>` : ''
+  const fita = (d, tom) => `<path d="${d}" fill="none" stroke="${tom}"`
+    + ` stroke-width="${traco}" stroke-linecap="round" stroke-linejoin="round"/>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${MARCA_VIEWBOX}">`
+    + moldura + fita(MARCA_VOLTA, tinta) + fita(MARCA_IDA, cor) + '</svg>'
+}
 
 export default function Marca({ tamanho = 40, className = 'marca-zay' }) {
   const traco = tamanho < 32 ? TRACO_MIUDO : TRACO_APP
   return (
     <svg className={className} viewBox={MARCA_VIEWBOX} role="img" aria-label="Zay"
       width={tamanho} height={tamanho}>
-      <path d={MARCA_IDA} fill="none" stroke="currentColor"
+      {/* a tinta é fixa, a do Health; `--marca-tinta` é a porta para um tema que precise de outra */}
+      <path d={MARCA_VOLTA} fill="none" stroke={`var(--marca-tinta, ${FAVICON_TINTA})`}
         strokeWidth={traco} strokeLinecap="round" strokeLinejoin="round" />
-      <path d={MARCA_VOLTA} fill="none" stroke="currentColor"
+      <path d={MARCA_IDA} fill="none" stroke="currentColor"
         strokeWidth={traco} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
