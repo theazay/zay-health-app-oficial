@@ -3,7 +3,7 @@ import React, { useState } from 'react'
 import { B, Mes } from '../../controles.jsx'
 import { ReguaZonas } from '../../graficos/base.jsx'
 import { GUIA, reguaDe, zonaDe } from '../../guia.js'
-import { CAMPOS, colado, dataCurta, faixaDe, faixaEscrita, numero, ok, ultimo, vivo } from '../../leituras/base.js'
+import { CAMPOS, colado, dataCurta, faixaDe, faixaEscrita, idadeEm, numero, ok, ultimo, vivo, vo2Esperado } from '../../leituras/base.js'
 import { avulsas, comUnidade, formatar, medida, medidaDe } from '../../leituras/medidas.js'
 import { PARTIDA, prontidao } from '../../leituras/prontidao.js'
 import { acoes, useLoja } from '../../loja.js'
@@ -46,6 +46,11 @@ function leituraNaRegua(regua, zona, valor, x, somando) {
   const faixa = somando && zona !== regua.zonas[regua.zonas.length - 1] ? 'o dia ainda não acabou' : zona.nome
   return valor === x.valor && (x.lado === 'acima' || x.lado === 'abaixo') ? `${faixa}. ${x.lado === 'acima' ? 'Acima' : 'Abaixo'} do seu normal` : faixa
 }
+/** O típico da idade e do sexo de quem olha, onde a régua é feita dele (o VO₂ máx): o mesmo número da idade biológica. */
+function tipicoDe(e, campo) {
+  const idade = campo === 'vo2max' ? idadeEm(e.perfil.nascimento, e.dia) : null
+  return idade === null ? null : vo2Esperado(idade, e.perfil.sexo)
+}
 /** "O que é isso?": o que a medida diz, a régua com o dia e o seu normal, e como ler. `regra`: a de medida(), e `regra.valor`,
  *  o número que a tela mostra quando ele vem de outra conta (o anel conta os minutos de exercício do jeito dele). */
 function GuiaMedida({ campo, regra }) {
@@ -53,7 +58,8 @@ function GuiaMedida({ campo, regra }) {
   const g = GUIA[campo]
   const m = medidaDe(campo)
   const x = m ? medida(e, campo, e.dia, regra) : null
-  const regua = reguaDe(campo, x ? x.base : null)
+  const regua = reguaDe(campo, x ? x.base : null, tipicoDe(e, campo))
+  const doTipico = !!(regua && regua.ler)
   const valor = regra && ok(regra.valor) ? regra.valor : x ? x.valor : null
   const f = v => (m ? formatar(m, v) : numero(v))
   // os dois limites do seu normal se escrevem na régua como no resto do app; o desenho não muda
@@ -72,9 +78,12 @@ function GuiaMedida({ campo, regra }) {
           </p>}
         </>
       )}
-      <ul>{g.ler.map(t => <li key={t}>{colado(t)}</li>)}</ul>
-      {g.exemplo && <p className="z-p">{colado(g.exemplo)}</p>}
-      <p className="z-p z-fraco">{regua ? (regua.pessoal ? 'Faixas feitas do seu normal, não de uma tabela geral.' : 'Faixas: referência geral para adultos.') : ''} Orienta, não diagnostica.</p>
+      <ul>{(doTipico ? regua.ler : g.ler).map(t => <li key={t}>{colado(t)}</li>)}</ul>
+      {g.exemplo && !doTipico && <p className="z-p">{colado(g.exemplo)}</p>}
+      <p className="z-p z-fraco">
+        {regua ? regua.nota || (regua.pessoal ? 'Faixas feitas do seu normal, não de uma tabela geral.' : 'Faixas: referência geral para adultos.') : ''}
+        {regua && g.tipico && !doTipico && ' Com a data de nascimento em Sobre mim, passam a ser as da sua idade.'} Orienta, não diagnostica.
+      </p>
       {tem && <B depois="dir" onClick={() => { acoes.sub('tendencias', { medida: campo }); acoes.ir('mudou') }}>Ver o histórico</B>}
     </div>
   )

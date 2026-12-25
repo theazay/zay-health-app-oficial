@@ -2,6 +2,7 @@
 // Cada entrada: o que é (uma ou duas frases), como ler, e uma régua com faixas
 // e valores de exemplo. Duas origens de faixa:
 //   geral   — referência comum para adultos (fontes de saúde pública / sociedades médicas);
+//   típico  — a referência da sua idade e sexo, onde ela existe (VO₂ máx); sem a data de nascimento vale a geral;
 //   pessoal — feita do SEU normal (a faixa que a tela desenha: ver `corte` em leituras/medidas.js), para medidas
 //             que variam tanto de pessoa para pessoa que uma régua geral enganaria (HRV, temperatura).
 // Nada aqui é diagnóstico: a régua orienta, o médico decide.
@@ -176,6 +177,13 @@ export const GUIA = {
     exemplo: 'Ex.: 28 é baixo; 38 é médio; 48 é bom.',
     dominio: [15, 60],
     zonas: [z(30, 'baixo', 'atencao'), z(40, 'médio', 'ok'), z(50, 'bom', 'bom'), z(Infinity, 'excelente', 'bom')],
+    // com idade e sexo a régua é a da idade biológica: o típico (motor/idade.js, vo2Esperado) e 1 MET, 3,5 ml/kg·min, para cada lado
+    tipico: t => ({
+      dominio: [15, 60],
+      zonas: [z(t - 3.5, 'abaixo do típico', 'atencao'), z(t + 3.5, 'típico da sua idade', 'ok'), z(t + 7, 'acima do típico', 'bom'), z(Infinity, 'bem acima do típico', 'bom')],
+      ler: ['O típico é a mediana de quem usa Apple Watch, na sua idade e sexo. A faixa do meio vai de 3,5 abaixo a 3,5 acima dele.', 'Sobe com treino aeróbico regular: é uma das medidas que mais respondem a exercício.'],
+      nota: 'Faixas pela sua idade e sexo, as mesmas da idade biológica.',
+    }),
   },
   recuperacaoFc: {
     oque: 'Quanto a FC cai no primeiro minuto depois de parar o exercício. Coração condicionado desacelera rápido.',
@@ -230,10 +238,12 @@ export const GUIA = {
   pesoKg: { oque: 'Peso do app Saúde (balança ou à mão) ou registrado por você.', ler: ['Uma medida avulsa não diz muito; a tendência ao longo de semanas, sim.'] },
 }
 
-/** A régua a usar para esta medida (geral ou feita do seu normal), ou null. */
-export function reguaDe(campo, base) {
+/** A régua a usar para esta medida (geral, feita do seu normal ou, onde existe, do típico da sua idade e sexo), ou null.
+ *  A do típico leva o texto que a explica (`ler`, `nota`), no lugar do geral. */
+export function reguaDe(campo, base, tipico = null) {
   const g = GUIA[campo]
   if (!g) return null
+  if (g.tipico && Number.isFinite(tipico)) return { ...g.tipico(tipico), pessoal: false }
   if (g.pessoal) {
     const r = g.pessoal(base)
     return r ? { ...r, pessoal: true } : null

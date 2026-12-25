@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { fazerEstado, fingirNavegador, textoDe } from './apoio.js'
 
-let M, P, N, E, B, G, central, janelas, e0
+let M, P, N, E, B, G, I, central, janelas, e0
 vi.mock('../src/interface/loja.js', async original => ({ ...(await original()), useLoja: () => e0 }))
 beforeAll(async () => {
   fingirNavegador(vi)
@@ -14,6 +14,7 @@ beforeAll(async () => {
   E = await import('../src/interface/leituras/eventos.js')
   B = await import('../src/interface/leituras/base.js')
   G = await import('../src/interface/guia.js')
+  I = await import('../src/interface/leituras/idade.js')
   central = await import('../src/interface/areas/central/respostas.js')
   janelas = (await import('../src/interface/areas/central/janelas.jsx')).default
 }, 30000)
@@ -242,12 +243,38 @@ describe('o guia das medidas', () => {
   it('medida tirada outro dia leva a data dela, no texto e na régua', () => {
     const vo2 = (dia, ultimo) => fazerEstado({ n: 60, dia, mudar: (o, d) => { o.vo2max = d === ultimo ? 42.7 : null } })
     const velha = guia('vo2max', vo2('2026-12-20', '2026-12-10'))
-    expect(velha).toContain('Em 10 dez: 42,7 ml/kg·min, bom.')
+    expect(velha).toContain('Em 10 dez: 42,7 ml/kg·min, bem acima do típico.')
     expect(velha).toContain('10 dez 42,7')
     expect(velha).not.toMatch(/hoje/i)
-    expect(velha).not.toContain('abaixo')
-    expect(guia('vo2max', vo2('2026-12-20', '2026-12-20'))).toContain('Hoje: 42,7 ml/kg·min, bom.')
-    expect(guia('vo2max', vo2('2026-12-10', '2026-12-10'))).toContain('Neste dia: 42,7 ml/kg·min, bom.')
+    expect(velha).not.toContain('do seu normal')
+    expect(guia('vo2max', vo2('2026-12-20', '2026-12-20'))).toContain('Hoje: 42,7 ml/kg·min, bem acima do típico.')
+    expect(guia('vo2max', vo2('2026-12-10', '2026-12-10'))).toContain('Neste dia: 42,7 ml/kg·min, bem acima do típico.')
+  })
+  it('o VO₂ máx se lê contra o típico da idade e do sexo, a mesma régua da idade biológica', () => {
+    const com = (v, perfil = {}) => fazerEstado({ n: 60, perfil, mudar: (o, _, __, faltam) => { o.vo2max = faltam ? null : v } })
+    const lido = (v, perfil) => guia('vo2max', com(v, perfil)).match(/Hoje: [^.]+\./)[0]
+    expect(lido(23)).toBe('Hoje: 23,0 ml/kg·min, abaixo do típico.')
+    expect(lido(27)).toBe('Hoje: 27,0 ml/kg·min, típico da sua idade.')
+    expect(lido(33)).toBe('Hoje: 33,0 ml/kg·min, acima do típico.')
+    expect(lido(38)).toBe('Hoje: 38,0 ml/kg·min, bem acima do típico.')
+    expect(lido(38, { sexo: 'M' })).toBe('Hoje: 38,0 ml/kg·min, típico da sua idade.')
+    const e = com(38)
+    const tipico = B.vo2Esperado(B.idadeEm(e.perfil.nascimento, e.dia), e.perfil.sexo)
+    expect(I.idadeCrua(e).fatores.find(f => f.id === 'vo2max').ref).toBeCloseTo(tipico, 6)
+    expect(G.reguaDe('vo2max', null, tipico).zonas.map(z => z.ate)).toEqual([tipico - 3.5, tipico + 3.5, tipico + 7, Infinity])
+    const tela = guia('vo2max', e)
+    expect(tela).toContain('mediana de quem usa Apple Watch')
+    expect(tela).toContain('as mesmas da idade biológica')
+    expect(tela).not.toContain('28 é baixo')
+    expect(tela).not.toContain('referência geral para adultos')
+  })
+  it('sem a data de nascimento, o VO₂ máx fica com a régua geral e diz como ganhar a da idade', () => {
+    const e = fazerEstado({ n: 60, perfil: { nascimento: null }, mudar: (o, _, __, faltam) => { o.vo2max = faltam ? null : 42.7 } })
+    const tela = guia('vo2max', e)
+    expect(tela).toContain('Hoje: 42,7 ml/kg·min, bom.')
+    expect(tela).toContain('Ex.: 28 é baixo; 38 é médio; 48 é bom.')
+    expect(tela).toContain('Faixas: referência geral para adultos. Com a data de nascimento em Sobre mim, passam a ser as da sua idade.')
+    expect(G.reguaDe('vo2max', null).zonas.map(z => z.ate)).toEqual([30, 40, 50, Infinity])
   })
   it('o que ainda soma não ganha faixa antes de o dia acabar; a última faixa já é certa', () => {
     const passos = (v, extra) => fazerEstado({ mudar: (o, _, __, faltam) => { o.passos = faltam ? 8000 : v }, ...extra })
