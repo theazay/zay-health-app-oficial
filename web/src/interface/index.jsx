@@ -19,6 +19,7 @@ import { Janelas, Recado, VersaoVelha } from './janelas.jsx'
 import { cabecalho, colado, ultimo } from './leituras/base.js'
 import { TEMAS, acoes, estado, useLoja } from './loja.js'
 import Marca from './marca.jsx'
+import Nome from './nome.jsx'
 import { BotoesDaJanela, pintarBorda, propsDeArrasto } from './moldura/Moldura.jsx'
 import { useUmGesto } from './movimento.js'
 import { responder } from './respostas.js'
@@ -199,7 +200,7 @@ function PC({ R }) {
   return (
     <div className="mesa-q" ref={raiz}>
       <aside ref={lado} {...foco}>
-        <header {...propsDeArrasto}><div className="mk"><Marca tamanho={30} /><span><b>ZAY</b> status window</span></div></header>
+        <header {...propsDeArrasto}><div className="mk"><Marca tamanho={30} /><Nome /></div></header>
         <div className="as-d"><DiaNav completo /><Hoje /></div>
         <ul ref={lista} onKeyDown={tecla} className="rola" aria-label="Perguntas">
           {R.map(r => (

@@ -71,7 +71,7 @@ export default function Entrar() {
   const naJanela = casa.indo && !!pelo && noAplicativo()
   const qual = CASAS.find(c => c.id === pelo)
   return (
-    <Porta titulo="Entre no Zay Health" texto="Na primeira vez, a sua conta é criada aqui mesmo. Não existe senha para lembrar.">
+    <Porta titulo="Entre na sua conta" texto="Na primeira vez, a sua conta é criada aqui mesmo. Não existe senha para lembrar.">
       {aviso && <p className="z-nota-aviso" role="status">{aviso}</p>}
       {naoTerminou && (
         <p className="z-nota-aviso" role="status">

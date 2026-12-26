@@ -6,7 +6,7 @@
 }
 .p-perguntas .z-entrada-c { width: min(380px, 100%); }
 .p-perguntas .z-entrada-m { display: grid; gap: 16px; min-width: 0; align-content: start; }
-.p-perguntas .z-entrada .marca-zay { margin: 0 0 12px -6px; }
+.p-perguntas .z-entrada .mk { margin: 0 0 12px -6px; font-size: 17px; }
 .p-perguntas .z-entrada h1 { font-size: 30px; line-height: 1.12; letter-spacing: -.02em; }
 .p-perguntas .z-entrada .z-p { overflow-wrap: anywhere; text-wrap: pretty; }
 .p-perguntas .z-entrada .z-form { margin-top: 6px; }

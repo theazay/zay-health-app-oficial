@@ -26,8 +26,8 @@ html {
 }
 .fora-caixa { display: grid; justify-items: center; gap: 14px; max-width: 520px; text-align: center; }
 .fora-caixa .marca-zay { color: var(--tinta); }   /* a ida, clara; a volta já vem no roxo do Health (marca.jsx) */
-.fora-marca { margin-bottom: 10px; font-size: 14px; color: var(--tinta-3); }
-.fora-marca b { color: var(--tinta); }
+.fora-marca { margin-bottom: 10px; font-size: 17px; }
+.fora-marca .nome-app { justify-items: center; }
 .fora h1 { font-size: 34px; line-height: 1.1; letter-spacing: -.03em; }
 .fora p { color: var(--tinta-2); }
 .fora-erro {

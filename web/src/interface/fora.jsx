@@ -2,6 +2,7 @@
 // (o aplicativo não tem a barra do Windows: sem os botões daqui, não haveria como fechar nem arrastar).
 import React from 'react'
 import Marca from './marca.jsx'
+import Nome from './nome.jsx'
 import { BotoesDaJanela, propsDeArrasto } from './moldura/Moldura.jsx'
 import { useMedidas } from './tela.js'
 
@@ -22,7 +23,7 @@ export default function Fora({ titulo, texto, children }) {
       <div className="fora" style={{ '--z': z, zoom: z === 1 ? undefined : z }} {...propsDeArrasto}>
         <div className="fora-caixa">
           <Marca tamanho={44} />
-          <p className="fora-marca"><b>ZAY</b> status window</p>
+          <p className="fora-marca"><Nome /></p>
           <h1>{titulo}</h1>
           {texto && <p>{texto}</p>}
           {children}

@@ -17,7 +17,7 @@ ele pergunta o endereço do seu servidor; sem um servidor montado, ele não tem 
 | Saber o que está protegido e o que não está | [docs/seguranca.md](docs/seguranca.md) |
 | Entender ou mudar o código | [docs/arquitetura.md](docs/arquitetura.md) e [CLAUDE.md](CLAUDE.md) |
 
-**Estado:** 0.9.0, feito para rodar num container do Proxmox.
+**Estado:** 0.9.1, feito para rodar num container do Proxmox.
 
 ## Desenvolver
 

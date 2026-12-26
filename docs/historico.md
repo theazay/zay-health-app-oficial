@@ -6,6 +6,10 @@ versão de um computador só tem a etiqueta `local-v1.5.0`.
 
 ## Versão com contas
 
+### 0.9.1 · 26/12/2026 · O nome do app ao lado da logo
+
+- Ao lado da logo agora está escrito “ZAY HEALTH”, com “status window” embaixo, como nos outros apps da casa. A tela de entrar também leva o nome.
+
 ### 0.9.0 · 25/12/2026 · Um treino de cada vez
 
 - A conversa e os agentes agora veem os seus números um a um: cada treino, cada noite, cada dia e cada pesagem, e o que você comeu em calorias e nutrientes. O treino mais novo já vem comparado com os anteriores iguais a ele.

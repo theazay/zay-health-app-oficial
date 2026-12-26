@@ -6,8 +6,9 @@
 .p-perguntas .mesa-q { position: absolute; inset: 0; display: grid; grid-template-columns: 384px minmax(0, 1fr); }
 .p-perguntas.media .mesa-q { grid-template-columns: 320px minmax(0, 1fr); }
 .p-perguntas aside { display: flex; flex-direction: column; min-height: 0; padding: 14px 0 12px 20px; }
-.p-perguntas .mk { display: flex; gap: 10px; align-items: center; color: var(--tinta-3); font-size: 14px; }
-.p-perguntas .mk svg, .p-perguntas .mk b { color: var(--tinta); }
+.p-perguntas .mk { display: flex; gap: 10px; align-items: center; font-size: 14px; }
+.p-perguntas .mk svg { flex: none; color: var(--tinta); }
+.p-perguntas .mk .nome-app { margin-block: -2px; }   /* quem dá a altura da linha é a logo: as duas linhas não empurram a lista */
 .p-perguntas .as-d {
   display: flex; justify-content: space-between; align-items: center; padding: 8px 16px 6px 0; margin-left: -8px;
 }

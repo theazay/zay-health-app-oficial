@@ -1,9 +1,15 @@
 // Versão do Zay Health e o HISTÓRICO (quem mostra é Ajustes · Sobre).
 // Regra da família: funcionalidade nova visível = bump aqui + entrada no TOPO do histórico.
 // A versão do servidor (servidor/zay/__init__.py) anda junto: servidor/teste/test_app.py confere.
-export const ZAY_HEALTH_VERSAO = '0.9.0'
+export const ZAY_HEALTH_VERSAO = '0.9.1'
 
 export const HISTORICO = [
+  {
+    versao: '0.9.1', data: '26/12/2026', titulo: 'O nome do app ao lado da logo',
+    itens: [
+      'Ao lado da logo agora está escrito “ZAY HEALTH”, com “status window” embaixo, como nos outros apps da casa. A tela de entrar também leva o nome.',
+    ],
+  },
   {
     versao: '0.9.0', data: '25/12/2026', titulo: 'Um treino de cada vez',
     itens: [

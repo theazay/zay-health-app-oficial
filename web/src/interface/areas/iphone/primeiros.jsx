@@ -9,6 +9,7 @@ import { FundoDeFora } from '../../fora.jsx'
 import { Janelas, Recado } from '../../janelas.jsx'
 import { useLoja } from '../../loja.js'
 import Marca from '../../marca.jsx'
+import Nome from '../../nome.jsx'
 import { propsDeArrasto } from '../../moldura/Moldura.jsx'
 import { Tela, useMedidas } from '../../tela.js'
 import { comoFrase, useAcao } from '../../acao.js'
@@ -40,7 +41,7 @@ export default function PrimeirosPassos() {
       <Tela.Provider value={t}>
         <div className="primeiros" data-tela="primeiros" style={{ '--z': t.z, zoom: t.z === 1 ? undefined : t.z }}>
           <header {...propsDeArrasto}>
-            <div className="mk"><Marca tamanho={30} /><span><b>ZAY</b> status window</span></div>
+            <div className="mk"><Marca tamanho={30} /><Nome /></div>
             <B icone="sair" disabled={s.indo} onClick={() => rodar(sair)}>Sair</B>
           </header>
           <Erro>{s.erro}</Erro>

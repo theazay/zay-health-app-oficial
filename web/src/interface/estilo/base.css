@@ -52,6 +52,12 @@
 .p-perguntas .z-p b { color: var(--tinta); }
 .p-perguntas .z-lead { font-size: 1.07em; line-height: 1.55; }
 .p-perguntas .z-fraco { color: var(--tinta-3); font-size: 14px; }
+/* o nome ao lado da marca (interface/nome.jsx): ZAY HEALTH em cima, status window embaixo; o tamanho é o de quem o põe */
+.p-perguntas .nome-app {
+  display: inline-grid; gap: 3px; justify-items: start; line-height: 1.1; white-space: nowrap; letter-spacing: .14em; text-transform: uppercase; color: var(--tinta-3);
+}
+.p-perguntas .nome-app b { font-weight: 700; color: var(--tinta); }
+.p-perguntas .nome-app small { font-size: max(11.5px, .76em); letter-spacing: .06em; text-transform: none; }
 @keyframes z-pisca { 50% { opacity: .2; } }
 @keyframes z-ap { from { opacity: 0; } }
 @keyframes z-lado { from { transform: translateX(40px); opacity: 0; } }

@@ -19,7 +19,7 @@ Leia `docs/arquitetura.md` e `docs/seguranca.md` antes de mudar o servidor, e `d
 - O bruto nunca é apagado, a não ser com a conta.
 - Mudou o que o termo do cadastro diz (`web/src/interface/termo.jsx`)? Mude a data em `VERSAO_DO_TERMO`, ali, e em `TERMO` (`web.py`), e
   diga em `NOVIDADES` o que entrou: quem já tem conta é perguntado de novo. A página manda a versão do texto que mostrou.
-- No PC é aplicativo com janela própria, não atalho de navegador. A marca na tela é "ZAY status window".
+- No PC é aplicativo com janela própria, não atalho de navegador. A marca na tela é "ZAY HEALTH", com "status window" embaixo.
 
 ## Antes de dizer que está pronto
 

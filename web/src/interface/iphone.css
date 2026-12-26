@@ -83,7 +83,7 @@
   .p-perguntas .z-entrada { padding-block: 16px; }
   .p-perguntas .z-entrada-c { width: min(460px, 100%); }
   .p-perguntas .z-entrada-m { gap: 10px; }
-  .p-perguntas .z-entrada .marca-zay { display: none; }
+  .p-perguntas .z-entrada .mk { display: none; }
   /* na conversa as abas sobem para o lado do X: o título diria o mesmo que a primeira delas, e o lugar é das falas */
   .p-perguntas .z-jan-j:has(.z-conv-t) > header { position: absolute; z-index: 1; top: 0; right: 0; padding: 8px calc(var(--dir) + 10px) 0 0; }
   .p-perguntas .z-jan-j:has(.z-conv-t) h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
