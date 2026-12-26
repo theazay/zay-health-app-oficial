@@ -1,9 +1,15 @@
 // Versão do Zay Health e o HISTÓRICO (quem mostra é Ajustes · Sobre).
 // Regra da família: funcionalidade nova visível = bump aqui + entrada no TOPO do histórico.
 // A versão do servidor (servidor/zay/__init__.py) anda junto: servidor/teste/test_app.py confere.
-export const ZAY_HEALTH_VERSAO = '0.9.3'
+export const ZAY_HEALTH_VERSAO = '0.9.4'
 
 export const HISTORICO = [
+  {
+    versao: '0.9.4', data: '26/12/2026', titulo: 'O toque com o teclado aberto',
+    itens: [
+      'No iPhone, com o teclado aberto, o toque em “Enviar”, em “Corrigir peso” e no X das janelas vale na primeira vez. Na 0.9.3 esse primeiro toque podia se perder.',
+    ],
+  },
   {
     versao: '0.9.3', data: '26/12/2026', titulo: 'O campo de perguntar no pé da tela',
     itens: [

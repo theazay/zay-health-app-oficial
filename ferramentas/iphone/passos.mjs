@@ -125,11 +125,22 @@ async function fingirTeclado(pagina) {
     window.__teclado = px => { coberto = px; vv.dispatchEvent(new Event('resize')) }
   })
 }
-/** O pé de `seletor` tem de estar a `quanto` px do pé da tela. */
-async function noPe(pagina, seletor, quanto, quando) {
-  await pagina.waitForTimeout(200)
+/** O pé de `seletor` tem de estar a `quanto` px do pé da tela, `espera` ms depois. */
+async function noPe(pagina, seletor, quanto, quando, espera = 200) {
+  await pagina.waitForTimeout(espera)
   const d = await pagina.evaluate(s => Math.round(window.innerHeight - document.querySelector(s).getBoundingClientRect().bottom), seletor)
   if (d !== quanto) throw new Error(`${quando}: ${seletor} ficou a ${d} px do pé da tela, e não a ${quanto}`)
+}
+/** O toque como o dedo o faz: desce e sobe no mesmo ponto. O clique pronto do Playwright rola a tela e espera ela parar, e esconderia
+ *  o botão que sai de baixo do dedo entre o descer e o subir. Devolve `false` se o alvo não está inteiro na parte que se vê. */
+async function tocar(pagina, alvo, ate) {
+  const r = await alvo.boundingBox()
+  if (!r || r.y < 0 || r.y + r.height > ate) return false
+  await pagina.mouse.move(r.x + r.width / 2, r.y + r.height / 2)
+  await pagina.mouse.down()
+  await pagina.waitForTimeout(60)
+  await pagina.mouse.up()
+  return true
 }
 
 const JANELAS = [
@@ -255,7 +266,8 @@ const JANELAS = [
     await encolher(teclado)
     await noPe(pagina, '.fo-p', teclado, 'campo de perguntar em edição')
     await pagina.evaluate(() => document.activeElement.blur())        // largado o campo, a área continua encolhida e o iPhone não avisa nada
-    await noPe(pagina, '.fo-p', 0, 'campo largado sem aviso da área visível')
+    await noPe(pagina, '.fo-p', teclado, 'campo recém-largado: o pé ainda não desce', 60)
+    await noPe(pagina, '.fo-p', 0, 'campo largado sem aviso da área visível', 600)
     await campo.focus()
     await noPe(pagina, '.fo-p', teclado, 'campo de perguntar em edição outra vez')
     await pagina.evaluate(() => {                                     // sai do app com o teclado aberto e volta
@@ -267,6 +279,29 @@ const JANELAS = [
     await noPe(pagina, '.fo-p', 0, 'volta ao app com a área ainda encolhida')
     if (await pagina.evaluate(() => document.activeElement !== document.body)) throw new Error('saiu do app com o teclado aberto e o campo continuou em edição')
     await encolher(0)
+    // O toque num botão com o teclado aberto: o campo perde o foco antes de o clique sair, e o botão tem de continuar debaixo do
+    // dedo. Sem texto no campo, o botão ao lado dele só abre a conversa; o X fecha a folha: nenhum dos dois grava nada.
+    await campo.focus()
+    await encolher(teclado)
+    await noPe(pagina, '.fo-p', teclado, 'campo de perguntar em edição, antes do toque')
+    if (await tocar(pagina, pagina.locator('.fo-p .perg button'), A - teclado)) {
+      await pagina.locator(JANELA).waitFor({ timeout: 3000 }).catch(() => { throw new Error('com o teclado aberto, o toque no botão ao lado do campo de perguntar se perdeu') })
+    }
+    await encolher(0)
+    await fechar(pagina)
+    await abrirPor(pagina, pagina.locator('.fo-r'))
+    await abrirPor(pagina, botao(pagina, 'Registrar peso'))
+    await pagina.locator(`${JANELA} input:not([type=checkbox]):not([type=radio])`).first().focus()
+    await encolher(teclado)
+    await pagina.waitForTimeout(300)
+    const titulo = await tituloDaJanela(pagina)
+    if (await tocar(pagina, pagina.locator(JANELA).last().locator('.z-fechar').first(), A - teclado)) {
+      await pagina.waitForFunction(a => { const j = document.querySelector('.z-jan-j'); return !j || (j.getAttribute('aria-label') || '') !== a }, titulo, { timeout: 3000 })
+        .catch(() => { throw new Error('com o teclado aberto, o toque no X da folha se perdeu') })
+    }
+    await encolher(0)
+    await pagina.waitForTimeout(300)
+    await fechar(pagina)
   } },
   conversa('-exagero', 'exagero'),
   treino('-exagero', 'exagero'),

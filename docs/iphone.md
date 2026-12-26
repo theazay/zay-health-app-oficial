@@ -88,6 +88,8 @@ A conferência automática usa o motor do Safari no computador. Isto aqui só o 
 20. **Mandar um teste, deitado:** com o iPhone deitado, a resposta do teste aparece sem precisar rolar.
 21. **Voltar de outro app:** digite alguma coisa em outro app e volte para o Health pela troca de apps. O campo
     "Perguntar outra coisa" e o "+" continuam no pé da tela, também depois de rolar a lista.
+22. **Tocar com o teclado aberto:** escreva uma pergunta e toque no botão de enviar (não na tecla do teclado): a
+    conversa abre no primeiro toque. Em Registrar > Registrar peso, com o teclado aberto, o X fecha no primeiro toque.
 
 ## O que ficou de fora
 
@@ -131,7 +133,8 @@ Regras que os testes cobram (`web/teste/iphone.test.js`, `web/teste/sw.test.js`,
   lugar do título dela.
 - O teclado só conta com um campo em edição (`web/teste/teclado.test.js`): o iPhone às vezes devolve o app com a área
   visível encolhida do tamanho de um teclado que não está na tela, e o pé não sobe por isso. A conta é refeita quando o
-  foco muda e quando a pessoa volta ao app; quem sai com o teclado aberto larga o campo.
+  foco muda e quando a pessoa volta ao app; quem sai com o teclado aberto larga o campo. Largar o campo não desce nada na
+  hora (300 ms): o toque num botão tira o foco do campo antes de o clique sair, e o botão tem de continuar debaixo do dedo.
 - O `sw.js` só responde pela página e por `/assets/`. `/api/`, `/hae`, `/entrar/` e qualquer gravação passam direto para a rede.
 - Os ícones saem do mesmo desenho da marca (`node ferramentas/iphone/icones.mjs`, a partir de `web/src/favicon.svg`); não
   se redesenha. Mudou a marca, rode de novo.
@@ -172,7 +175,8 @@ do endereço inventado diz o que o serviço de mentira responde, e assim a tela 
 morta, ao religado e ao desligado pela lista. Em todo teste o botão é posto no pé da tela antes do toque, e o roteiro
 falha se a resposta nascer fora do que se vê. Teclado ele também não tem: num passo a área visível é trocada por uma de
 mentira, que encolhe sem nada em foco, com o campo em edição e na volta ao app, e o roteiro falha se o pé da lista sair
-do pé da tela quando não há teclado. O que um passo cria ele desfaz (o gole de água, o vínculo novo, o aparelho
+do pé da tela quando não há teclado. No mesmo passo, com o teclado aberto, o dedo desce e sobe num botão ao lado do campo
+e no X de uma folha, e o roteiro falha se o toque não chegar. O que um passo cria ele desfaz (o gole de água, o vínculo novo, o aparelho
 ligado), para todo aparelho ver os mesmos dados. As fotos saem fora do repositório.
 
 Os oito aparelhos do conferidor têm um só deitado, o maior. `15-deitado` (852 × 393) e `se-deitado` (667 × 375) são

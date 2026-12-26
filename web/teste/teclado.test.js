@@ -1,11 +1,12 @@
 // O TECLADO DO IPHONE (interface/teclado.js): o que fica preso no pé da tela sobe a altura dele, e só com um campo em edição.
 // O iPhone às vezes devolve o app com a área visível encolhida do tamanho de um teclado que não está na tela (WebKit 323322):
 // sem a conferência do foco, o campo de perguntar e o botão de registrar ficavam parados no meio da tela.
-// A página, a área visível e o foco são de mentira: o teste roda sem navegador.
+// Largar o campo não desce nada na hora: o botão tocado com o teclado aberto tem de continuar debaixo do dedo até o clique sair.
+// A página, a área visível, o foco e o relógio são de mentira: o teste roda sem navegador.
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { chamaTeclado, teclado, vigiarTeclado } from '../src/interface/teclado.js'
+import { ESPERA, chamaTeclado, teclado, vigiarTeclado } from '../src/interface/teclado.js'
 
 /** Quem ouve e avisa, como a janela, o documento e a área visível. */
 function alvo() {
@@ -29,7 +30,12 @@ function iphone({ altura = 956, comArea = true } = {}) {
   const vv = Object.assign(alvo(), { height: altura, offsetTop: 0, scale: 1 })
   const doc = Object.assign(alvo(), { documentElement: raiz, activeElement: null, visibilityState: 'visible' })
   const quadros = []
-  const janela = Object.assign(alvo(), { innerHeight: altura, visualViewport: comArea ? vv : undefined, requestAnimationFrame: f => quadros.push(f) })
+  const relogios = new Map()
+  let marcados = 0
+  const janela = Object.assign(alvo(), {
+    innerHeight: altura, visualViewport: comArea ? vv : undefined, requestAnimationFrame: f => quadros.push(f),
+    setTimeout: (f, ms) => { relogios.set(++marcados, { f, ms }); return marcados }, clearTimeout: id => { relogios.delete(id) },
+  })
   const t = {
     vv, doc, janela, vars, classes,
     campo(tagName = 'INPUT', type = 'text', naJanela = false) {
@@ -49,6 +55,10 @@ function iphone({ altura = 956, comArea = true } = {}) {
     sair() { doc.visibilityState = 'hidden'; doc.avisar('visibilitychange') },
     voltar() { doc.visibilityState = 'visible'; doc.avisar('visibilitychange'); janela.avisar('pageshow') },
     quadros() { while (quadros.length) quadros.shift()() },
+    /** As esperas marcadas, em ms. */
+    espera: () => [...relogios.values()].map(r => r.ms),
+    /** O tempo passa: cada espera marcada acontece. */
+    passar() { for (const [id, r] of [...relogios]) { relogios.delete(id); r.f() } },
     pe: () => vars['--teclado'],
   }
   t.parar = vigiarTeclado(janela, doc)
@@ -104,13 +114,44 @@ describe('o pé da tela e o teclado do iPhone', () => {
     expect(outro.pe()).toBe('0px')
   })
 
-  it('com a área encolhida de mentira, o teclado de verdade ainda sobe o pé, e largar o campo o desce sem aviso nenhum', () => {
+  it('com a área encolhida de mentira, o teclado de verdade ainda sobe o pé, e largar o campo o desce sem aviso nenhum da área', () => {
     const t = iphone()
     t.encolher(367)
     t.focar(t.campo())                                       // a área não muda de tamanho: o iPhone não avisa
     expect(t.pe()).toBe('367px')
     t.largar()
+    t.passar()
     expect([t.pe(), t.classes.has('zh-teclado')]).toEqual(['0px', false])
+  })
+
+  it('largar o campo não desce o pé na hora: o botão tocado com o teclado aberto fica debaixo do dedo até o clique sair', () => {
+    const t = iphone()
+    const c = t.campo()
+    t.focar(c)
+    t.encolher(336)
+    t.largar()                                               // o dedo desceu num botão: o campo perdeu o foco e o clique ainda não saiu
+    expect([t.pe(), t.classes.has('zh-teclado'), t.espera()]).toEqual(['336px', true, [ESPERA]])
+    t.passar()
+    expect([t.pe(), t.classes.has('zh-teclado'), t.espera()]).toEqual(['0px', false, []])
+    // o foco que vai para o botão também espera, e as duas notícias (saiu, chegou) marcam uma espera só
+    t.focar(c)
+    expect(t.pe()).toBe('336px')
+    t.largar({ tagName: 'BUTTON' })
+    expect([t.pe(), t.espera()]).toEqual(['336px', [ESPERA]])
+    // o teclado que desce de verdade avisa pela área visível: aí é na hora, e a espera se desfaz
+    t.encolher(0)
+    expect([t.pe(), t.espera()]).toEqual(['0px', []])
+    // quem volta a um campo antes do fim da espera continua com o pé no alto
+    t.focar(c)
+    t.encolher(336)
+    t.largar()
+    t.focar(c)
+    expect([t.pe(), t.espera()]).toEqual(['336px', []])
+    // sem teclado nenhum (o computador), largar o campo não marca espera
+    const pc = iphone()
+    pc.focar(pc.campo())
+    pc.largar()
+    expect([pc.pe(), pc.espera()]).toEqual(['0px', []])
   })
 
   it('de um campo para outro o teclado segue aberto e o pé não desce no meio do caminho', () => {
@@ -122,8 +163,9 @@ describe('o pé da tela e o teclado do iPhone', () => {
     t.doc.avisar('focusout', { relatedTarget: b })           // o foco já saiu de `a` e ainda não chegou em `b`
     expect(t.pe()).toBe('336px')
     t.focar(b)
-    expect(t.pe()).toBe('336px')
+    expect([t.pe(), t.espera()]).toEqual(['336px', []])      // a chegada em `b` desfez a espera
     t.largar(t.campo('INPUT', 'checkbox'))                   // para uma chave: o teclado fecha
+    t.passar()
     expect(t.pe()).toBe('0px')
   })
 
@@ -133,7 +175,7 @@ describe('o pé da tela e o teclado do iPhone', () => {
     t.focar(c)
     t.encolher(336)
     t.sair()
-    expect([t.doc.activeElement, t.pe()]).toEqual([null, '0px'])
+    expect([t.doc.activeElement, t.pe(), t.espera()]).toEqual([null, '0px', []])     // ninguém está tocando: desce na hora
     t.voltar()
     expect([t.pe(), t.classes.has('zh-teclado')]).toEqual(['0px', false])
     // sem teclado na tela (o computador, o teclado de fora) o campo continua com o foco
@@ -183,14 +225,16 @@ describe('o pé da tela e o teclado do iPhone', () => {
     expect(fora.vistas).toBe(0)
   })
 
-  it('parar de vigiar tira todos os ouvintes e a classe; sem área visível (navegador antigo) nada é vigiado', () => {
+  it('parar de vigiar tira todos os ouvintes, a espera marcada e a classe; sem área visível (navegador antigo) nada é vigiado', () => {
     const t = iphone()
     t.focar(t.campo())
     t.encolher(336)
     expect(t.vv.ouvindo() + t.doc.ouvindo() + t.janela.ouvindo()).toBe(7)
+    t.largar()
+    expect(t.espera()).toEqual([ESPERA])
     t.parar()
     expect(t.vv.ouvindo() + t.doc.ouvindo() + t.janela.ouvindo()).toBe(0)
-    expect(t.classes.has('zh-teclado')).toBe(false)
+    expect([t.classes.has('zh-teclado'), t.espera()]).toEqual([false, []])
     const velho = iphone({ comArea: false })
     expect(velho.doc.ouvindo() + velho.janela.ouvindo()).toBe(0)
     expect(velho.pe()).toBeUndefined()
