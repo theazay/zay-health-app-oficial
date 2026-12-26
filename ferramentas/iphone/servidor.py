@@ -300,7 +300,7 @@ class Semeador:
             __import__("time").sleep(0.01)
         self.post(n, "/api/entrar/codigo", {"codigo": codigos.pop(email)})
         if cadastro:
-            self.post(n, "/api/cadastro", {**cadastro, "aceite": web.TERMO})
+            self.post(n, "/api/cadastro", {**cadastro, "termoLido": web.TERMO})
         return n
 
     def enviar(self, n, corpos):

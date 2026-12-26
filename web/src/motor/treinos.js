@@ -17,16 +17,40 @@ export function idadeEm(nascimento, dia) {
 
 /* ------------------------------ zonas ------------------------------ */
 
-/** FC máxima de referência: pela idade (Tanaka: 208 − 0,7 × idade) ou, sem ela, a maior vista em
- *  treino no último ano. O que o relógio já MEDIU acima da fórmula vale mais que a fórmula. */
+// Treinos em que ir ao limite quer dizer coração perto da máxima. Ficam de fora a força (o músculo cansa antes do coração), a
+// natação (na água o coração bate menos e o pulso lê mal), a caminhada e a trilha (as pernas e o terreno seguram antes), o
+// treino cruzado (mistura força) e o que é de equilíbrio ou alongamento.
+const AEROBICOS = new Set([6, 8, 13, 16, 23, 25, 30, 35, 36, 37, 41, 43, 44, 48, 49, 60, 63, 64, 65, 68, 69, 71, 73, 74, 77, 82])
+/**
+ * A prova para baixar a FC máxima. `limite`: a nota de esforço, de 10, a partir da qual o treino foi "no limite" (9 e 10 no
+ * relógio). Só vale a nota DADA PELA PESSOA: a estimada pelo relógio sai da própria FC, e seria a medida provando a si mesma.
+ * Nota 8 não serve: é treino forte, com o coração ainda longe da máxima, e baixaria a FC de quem nunca foi ao limite.
+ * `treinos`: quantos desses no ano. `folga`: por quanto a fórmula pode errar.
+ */
+export const FC_MAX = { limite: 9, treinos: 3, folga: 20 }
+
+/**
+ * FC máxima de referência → { bpm, origem, formula?, vista?, noLimite? }.
+ *   'idade'    a fórmula (Tanaka: 208 − 0,7 × idade);
+ *   'vista'    a maior vista em treino no último ano: passou da fórmula, ou não há nascimento. O que o relógio já MEDIU acima
+ *              da fórmula vale mais que a fórmula;
+ *   'treinos'  abaixo da fórmula, e só com prova: quem foi ao limite em `FC_MAX.treinos` treinos aeróbicos no ano (`noLimite`)
+ *              e nunca chegou nela tem a máxima mais baixa. Vale a maior vista, no máximo `FC_MAX.folga` abaixo da fórmula
+ *              (ela erra uns 10 bpm para cada lado). Sem essa prova fica a fórmula: quem não vai ao limite não mostra a máxima.
+ */
 export function fcMaximaDe(dados, dia, nascimento = null) {
   const de = somarDias(dia, -365)
-  const vistas = (dados.treinos || []).filter(t => diaT(t) >= de && diaT(t) <= dia).map(t => t.fcMax).filter(ok)
-  const vista = vistas.length ? Math.max(...vistas) : null
+  const ts = (dados.treinos || []).filter(t => diaT(t) >= de && diaT(t) <= dia && ok(t.fcMax))
+  const vista = ts.length ? Math.round(Math.max(...ts.map(t => t.fcMax))) : null
   const idade = idadeEm(nascimento, dia)
-  if (idade === null) return vista ? { bpm: Math.round(vista), origem: 'vista' } : null
+  if (idade === null) return vista ? { bpm: vista, origem: 'vista' } : null
   const formula = Math.round(208 - 0.7 * idade)
-  return vista > formula ? { bpm: Math.round(vista), origem: 'vista' } : { bpm: formula, origem: 'idade' }
+  if (vista > formula) return { bpm: vista, origem: 'vista' }
+  const noLimite = ts.filter(t => AEROBICOS.has(Number(t.tipoCodigo)) && t.esforco >= FC_MAX.limite && t.duracaoS >= 600).length
+  if (vista !== null && vista < formula && noLimite >= FC_MAX.treinos) {
+    return { bpm: Math.max(vista, formula - FC_MAX.folga), origem: 'treinos', formula, vista, noLimite }
+  }
+  return { bpm: formula, origem: 'idade' }
 }
 
 export function fcRepousoDe(dados, dia) {
@@ -44,7 +68,7 @@ export function zonasDe(dados, dia, nascimento = null) {
   if (!max || !ok(rep) || max.bpm - rep < 40) return null
   const c = [0.6, 0.7, 0.8, 0.9].map(p => Math.round(rep + p * (max.bpm - rep)))
   return {
-    fcMax: max.bpm, origem: max.origem, fcRepouso: rep,
+    fcMax: max.bpm, origem: max.origem, formula: max.formula, vista: max.vista, noLimite: max.noLimite, fcRepouso: rep,
     zonas: NOMES_ZONAS.map((nome, i) => ({ n: i + 1, nome, de: i ? c[i - 1] : null, ate: i < 4 ? c[i] : null })),
   }
 }

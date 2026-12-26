@@ -144,10 +144,28 @@ export async function mudar(preferencias) {
   return montar(await ponte.postar('/api/avisos/preferencias', preferencias), await assinatura().catch(() => null))
 }
 
-/** "Mandar um teste": { enviados, falhas, estado }. */
+/** "Mandar um teste": { enviados, falhas, motivo, estado }. `motivo` é por que não chegou a ESTE aparelho ('' se chegou). */
 export async function testar() {
   const r = await ponte.postar('/api/avisos/teste', {})
-  return { enviados: r.enviados, falhas: r.falhas, estado: await montar(r.estado, await assinatura().catch(() => null)) }
+  let sub = await assinatura().catch(() => null)
+  const motivo = r.motivo || (r.enviados ? '' : 'falhou')
+  const meu = sub && motivo === 'sumiu' ? await idDoAparelho(sub.endpoint) : ''
+  if (meu && !r.estado.aparelhos.some(a => a.id === meu)) {      // a assinatura morreu no serviço: guardada, "Ligar avisos" religaria a morta
+    try { await sub.unsubscribe() } catch { /* o servidor já a tirou */ }
+    lembrar('')
+    sub = null
+  }
+  return { enviados: r.enviados, falhas: r.falhas, motivo, estado: await montar(r.estado, sub) }
+}
+
+/** O que a tela diz depois do teste: { recado } se saiu para este aparelho, { erro } se não. Falha nunca é recado, que sai em
+ *  verde e com um certo do lado. */
+export const depoisDoTeste = r => (r.motivo ? { recado: '', erro: TESTE[r.motivo] || TESTE.falhou } : { recado: TESTE.saiu, erro: '' })
+const TESTE = {
+  saiu: 'Teste enviado. Ele chega em alguns segundos.',
+  recusado: 'O teste não saiu: o serviço de avisos do aparelho recusou o pedido. Desligue e ligue os avisos neste aparelho e teste de novo. Se continuar, o registro do servidor diz o código da recusa.',
+  sumiu: 'O teste não saiu: este aparelho deixou de receber os avisos. Toque em "Ligar avisos" de novo.',
+  falhou: 'O teste não saiu: o servidor não conseguiu falar com o serviço de avisos do aparelho. Tente de novo daqui a pouco.',
 }
 
 /** A pessoa está com o app aberto: o número no ícone zera. */

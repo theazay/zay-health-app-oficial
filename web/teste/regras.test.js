@@ -28,8 +28,8 @@ describe('o que não existe em arquivo nenhum', () => {
 })
 
 describe('o que só existe onde se combinou', () => {
-  it('localStorage: o rascunho das preferências de tela, a ligação entre fala e agente, e de quem é a assinatura dos avisos', () => {
-    expect(quemUsa(/\blocalStorage\b/)).toEqual(['avisos/avisos.js', 'nucleo/agentes-loja.js', 'nucleo/ponte.js'])
+  it('localStorage: o rascunho das preferências de tela, a ligação entre fala e agente, de quem é a assinatura dos avisos, e quem deixou o termo para depois', () => {
+    expect(quemUsa(/\blocalStorage\b/)).toEqual(['avisos/avisos.js', 'nucleo/agentes-loja.js', 'nucleo/ponte.js', 'nucleo/sessao.js'])
   })
   // as três frases que reconhecem a rede caída citam a palavra dentro de uma expressão: 'failed to fetch', 'fetch|'
   it('fetch: a ponte, a sessão (antes de haver conta) e a casca que fica no aparelho', () => {

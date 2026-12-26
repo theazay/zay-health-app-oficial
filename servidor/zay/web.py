@@ -36,7 +36,7 @@ from .motor import diario, marcas
 from .pessoa import Pessoas, SemEspaco, abrir_gzip
 
 COOKIE, COOKIE_FLUXO = "__Host-zh", "__Host-zh-fluxo"
-TERMO = "2026-12-25.1"                                     # mudou o texto do aceite (web/src/interface/areas/entrada/termo.jsx): muda aqui
+TERMO = "2026-12-25.2"                                     # mudou o texto do aceite (web/src/interface/termo.jsx): muda aqui e lá
 MB = 1024 * 1024
 MAX_CORPO, MAX_ENVIO, MAX_EXPORT = 1 * MB, 32 * MB, 2048 * MB    # o maior envio real visto tem 1 MB
 _RE_DESAFIO = re.compile(r"^[A-Za-z0-9_-]{43}$")
@@ -129,7 +129,8 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
     host = config.endereco.split("://", 1)[1]
 
     # Os agentes (zay/agentes.py, igual em todos os apps Zay): moram no diario.db de cada pessoa, que é cifrado, e falam com a IA
-    # só por zay/ia.py. O que eles leem é o que zay/agentes_app.py deixa: resumo em números. A agenda liga em `servir`, nunca aqui.
+    # só por zay/ia.py. O que eles leem é o que zay/agentes_app.py deixa: só números, e um a um só para quem aceitou o termo que
+    # fala disso. A agenda liga em `servir`, nunca aqui.
     def _ia_do_agente(p, system, usuario):
         if not agentes_app.sistema_permitido(system, agentes.REGRAS.format(app=agentes_app.NOME)):
             raise ia.ErroIA("aqui, o que você escreve não vai para a IA")
@@ -258,6 +259,12 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
         except ValueError as e:
             raise Recusa(400, str(e)) from None
 
+    def _leu_o_termo(d):
+        """A página manda a versão do texto que ela MOSTROU, e não a que o servidor informa em /api/sessao: uma página aberta antes de
+        uma atualização aceitaria, só pelo nome, um termo que a pessoa não leu. (O campo já se chamou `aceite`: página antiga é recusada.)"""
+        if d.get("termoLido") != TERMO:
+            raise Recusa(400, "o termo mudou depois que esta página abriu: recarregue a página, ou feche e abra o app, e leia de novo")
+
     def _dona(request):
         return pessoas.de(_sessao(request)["pessoa_id"])
 
@@ -291,7 +298,7 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
         return {"versao": VERSAO, "termo": TERMO,
                 "logins": {"google": "google" in logins, "apple": "apple" in logins, "email": config.email()},
                 "pessoa": s and {"etiqueta": _etiqueta(s["pessoa_id"]), "nome": s["nome"], "email": s["email"], "estado": s["estado"],
-                                 "dono": bool(s["dono"])}}
+                                 "dono": bool(s["dono"]), "termo": s["aceite_versao"]}}
 
     @app.get("/entrar/{provedor}")
     def comecar(request: Request, provedor: str, porta: int = 0, desafio: str = "", estado: str = "", vincular: int = 0):
@@ -443,11 +450,22 @@ def criar(config, http=None, mandar=correio.mandar_codigo, mandar_convite=correi
         def gravar():
             s = _sessao(request, "nova")
             nome, perfil = _cadastro(d)
-            if d.get("aceite") != TERMO:
-                raise Recusa(400, "sem o seu consentimento não dá para guardar dado de saúde")
+            _leu_o_termo(d)
             diario.agir(pessoas.de(s["pessoa_id"]), "perfil", perfil)
             contas.ativar(s["pessoa_id"], nome, TERMO)
             return {"ok": True}
+        return await run_in_threadpool(gravar)
+
+    @app.post("/api/conta/termo")
+    async def aceitar_termo(request: Request):
+        """O termo mudou depois do cadastro. Quem não aceita segue usando o app: só o que o termo novo libera fica de fora."""
+        d = await _json(request)
+
+        def gravar():
+            s = _sessao(request)
+            _leu_o_termo(d)
+            contas.aceitar(s["pessoa_id"], TERMO)
+            return {"ok": True, "termo": TERMO}
         return await run_in_threadpool(gravar)
 
     # ---------------------------------------------------------------- conta ---

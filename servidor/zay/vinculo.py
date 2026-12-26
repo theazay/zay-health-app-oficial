@@ -11,7 +11,11 @@ Escolhas de configuração:
 - uma automação por tipo de dado (o app exige);
 - intervalos curtos: o iOS só deixa ler o app Saúde com o iPhone DESBLOQUEADO e decide quando roda em segundo plano.
   Pedir a cada 5 min aproveita cada desbloqueio; pedir a cada hora perdia a vez e esperava a próxima. Envio repetido
-  não ocupa espaço (mesmo sha), e a hora que veio pela metade é corrigida pelo envio seguinte.
+  não ocupa espaço (mesmo sha), e a hora que veio pela metade é corrigida pelo envio seguinte;
+- o reforço das medidas raras: "ontem + hoje" perde para sempre o que foi medido num vão de mais de dois dias sem envio.
+  Passos e FC ganham medida nova no dia seguinte; o VO₂ máx e o peso podem levar semanas. Por isso há uma automação só com
+  os dois, com os 7 dias anteriores (`previous7days`, o maior período que o link aceita), no mesmo resumo por hora das
+  métricas: cai nas mesmas linhas do banco e não duplica. Os nomes em `metrics` são os da lista do app, letra por letra.
 """
 from urllib.parse import quote
 
@@ -27,6 +31,13 @@ AUTOMACOES = [
       ("period", "none"), ("requesttimeout", "120"), ("batchrequests", "true"),
       ("aggregatedata", "true"), ("interval", "hours"), ("aggregatesleep", "true"),
       ("syncinterval", "minutes"), ("syncquantity", "5")]),
+    ("VO₂ máx e peso (reforço)",
+     "As duas medidas dos últimos 7 dias, a cada 6 horas. Recupera a que foi feita num dia em que o envio falhou.", True,
+     [("datatype", "healthMetrics"), ("format", "json"), ("exportversion", "v2"),
+      ("period", "previous7days"), ("requesttimeout", "120"), ("batchrequests", "true"),
+      ("metrics", "VO2 Max,Weight & Body Mass"), ("aggregatedata", "true"), ("interval", "hours"),
+      ("aggregatesleep", "true"),
+      ("syncinterval", "hours"), ("syncquantity", "6")]),
     ("Treinos",
      "Cada treino com FC, energia, distância e a rota de GPS. Tenta a cada 15 min.", True,
      [("datatype", "workouts"), ("format", "json"), ("exportversion", "v2"),

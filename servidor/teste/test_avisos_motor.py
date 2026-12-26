@@ -87,7 +87,8 @@ class ServicoFalso:
         falta = dito["exp"] - self.mundo.agora.timestamp()
         assert 0 < falta <= 24 * 3600                    # a Apple recusa assinatura que vale mais de um dia
         assert cabecalhos["Content-Encoding"] == "aes128gcm" and int(cabecalhos["TTL"]) > 0
-        assert re.fullmatch(r"[A-Za-z0-9_-]{1,32}", cabecalhos["Topic"])
+        # sem `Topic`: o teste que o levava voltou da Apple com 400 (ver o começo de avisos.py)
+        assert set(cabecalhos) == {"Authorization", "TTL", "Urgency", "Content-Encoding", "Content-Type"} and cabecalhos["Urgency"] == "high"
         chave, auth = self.chaves[endereco]
         self.recebidos.append({"endereco": endereco, "sub": dito["sub"], "k": m.group(2), "cabecalhos": cabecalhos, **json.loads(decifrar(corpo, chave, auth))})
         return r
@@ -291,6 +292,20 @@ def test_a_rede_de_verdade_nao_segue_redirecionamento_e_nao_conta_a_falha(mundo,
         avisos.Rede(httpx.MockTransport(servico))("https://web.push.apple.com/cai", {}, b"x")
     assert str(e.value) == ""                            # a mensagem da biblioteca levaria o endereço
     assert "push.apple.com" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("corpo, dito", [
+    (b'{"reason":"BadWebPushTopic"}', "aviso recusado pelo serviço de push: 400 BadWebPushTopic"),
+    (b'{"reason":"https://web.push.apple.com/segredo"}', "aviso recusado pelo serviço de push: 400"),
+    (b'{"reason":"Bad\\nlinha inventada"}', "aviso recusado pelo serviço de push: 400"),
+    (b'{"reason":["BadJwtToken"]}', "aviso recusado pelo serviço de push: 400"),
+    (b'["BadJwtToken"]', "aviso recusado pelo serviço de push: 400"),
+    (b"\xff<html>", "aviso recusado pelo serviço de push: 400"), (b"", "aviso recusado pelo serviço de push: 400")])
+def test_o_registro_leva_o_motivo_da_recusa_so_se_for_uma_palavra(mundo, capsys, corpo, dito):
+    motor = mundo.novo_motor(rede=avisos.Rede(httpx.MockTransport(lambda req: httpx.Response(400, content=corpo))))
+    motor.ligar(mundo.ana, "s-ana", "site · iPhone", mundo.push.aparelho())
+    motor.testar(mundo.ana, "s-ana")
+    assert [x for x in capsys.readouterr().out.splitlines() if x.startswith("aviso")] == [dito]
 
 
 # ------------------------------------------------------- ligar e desligar ---
@@ -636,6 +651,32 @@ def test_mandar_um_teste_vai_para_os_aparelhos_da_pessoa_mesmo_no_silencio(mundo
     assert {x["texto"] for x in mundo.push.recebidos} == {"Aviso de teste: está funcionando."}
     assert {x["cabecalhos"]["TTL"] for x in mundo.push.recebidos} == {"120"} and mundo.push.recebidos[0]["naoLidos"] == 0
     assert mundo.motor.estado(mundo.ana, "s-ana")["naoLidos"] == 0 and mundo.linhas("ana", "SELECT COUNT(*) FROM avisos_historico") == [(0,)]
+
+
+@pytest.mark.parametrize("resposta, motivo, fica", [
+    (201, "", 1), (400, "recusado", 1), (403, "recusado", 1), (413, "recusado", 1), (307, "recusado", 1), (404, "sumiu", 0), (410, "sumiu", 0),
+    (429, "falhou", 1), (500, "falhou", 1), (503, "falhou", 1), (avisos.Falha(), "falhou", 1)])
+def test_o_teste_diz_por_que_nao_chegou(mundo, resposta, motivo, fica):
+    a = mundo.ligar()
+    mundo.push.responde[a["endpoint"]] = resposta
+    r = mundo.motor.testar(mundo.ana, "s-ana")
+    assert (r["enviados"], r["falhas"], r["motivo"]) == ((0, 1) if motivo else (1, 0)) + (motivo,)
+    assert len(r["estado"]["aparelhos"]) == fica
+
+
+def test_o_motivo_do_teste_e_o_do_aparelho_que_a_pessoa_tem_na_mao(mundo):
+    mundo.sessoes["ana"] = {"s-ana", "s-pc"}
+    a = mundo.ligar()
+    b = mundo.ligar(sessao="s-pc")
+    mundo.push.responde[b["endpoint"]] = 400
+    assert mundo.motor.testar(mundo.ana, "s-ana")["motivo"] == ""            # chegou a este; o outro recusou
+    r = mundo.motor.testar(mundo.ana, "s-pc")
+    assert (r["enviados"], r["falhas"], r["motivo"]) == (1, 1, "recusado")   # saiu para o outro, e não para este
+    mundo.sessoes["ana"].add("s-nova")                                       # uma sessão que não ligou nenhum aparelho
+    mundo.push.responde[b["endpoint"]] = 410
+    assert mundo.motor.testar(mundo.ana, "s-nova")["motivo"] == ""           # o que sumiu é outro: não é motivo para ela desfazer o seu
+    mundo.push.responde[a["endpoint"]] = 400
+    assert mundo.motor.testar(mundo.ana, "s-nova")["motivo"] == "recusado"   # não chegou a nenhum
 
 
 def test_teste_sem_aparelho_ligado_diz_e_nao_manda(mundo):

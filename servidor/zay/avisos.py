@@ -19,7 +19,12 @@ O que o motor garante, seja qual for o app:
 - O APARELHO VALE ENQUANTO VALE A SESSÃO QUE O LIGOU: sair, encerrar a sessão por outro aparelho, suspender a conta ou a sessão
   vencer desliga os avisos dele. Resposta 404 ou 410 do serviço apaga o aparelho. Até MAX_APARELHOS por pessoa.
 - Aparelho, preferências e histórico moram no banco da pessoa (o que `Ambiente.banco` abrir). O registro do servidor leva só o
-  tipo do erro e o código da resposta: nunca endereço, texto ou chave.
+  tipo do erro, o código da resposta e o motivo que o serviço deu, se for uma palavra só ("BadJwtToken"): nunca endereço, texto
+  ou chave.
+- SEM `Topic`, que é opcional: em 25/12/2026 o teste, que levava "teste" ali, voltou da Apple com 400, sem o motivo registrado.
+  Outros projetos mediram 400 BadWebPushTopic quando o valor não decodifica como base64, e 5 letras nunca decodificam. O `tag`,
+  no aparelho, troca um aviso por outro onde o navegador deixa (no iPhone, por enquanto, eles se somam).
+- `Urgency: high`: é o que a Apple pede para tentar entregar na hora. Sem ele o aviso pode esperar, e o de teste vence antes.
 - O envio roda em threads do motor, fora de qualquer pedido e fora da trava da pessoa: serviço de push lento ou fora do ar não
   atrasa nem derruba o app. O relógio e a rede são injetáveis: teste não espera nem sai do computador.
 """
@@ -74,6 +79,7 @@ _RE_ID = re.compile(r"^[0-9a-f]{16}$")
 _RE_TIPO = re.compile(r"^[a-z][a-z0-9_]{0,29}$")
 _RE_FUSO = re.compile(r"^[A-Za-z_]+(/[A-Za-z0-9_+-]+){1,2}$")
 _RE_CONTROLE = re.compile(r"[\x00-\x1f\x7f]")
+_RE_MOTIVO = re.compile(r"[A-Za-z]{3,40}")               # "BadJwtToken": uma palavra. Qualquer outra coisa não vai para o registro
 _RE_VALOR = re.compile(r"R\$|\d,\d{2}(?!\d)")              # "R$ 10" ou "1.234,56": dinheiro não vai na tela bloqueada
 
 SCHEMA = """
@@ -116,7 +122,8 @@ class Ambiente:
     despachar(p, trabalho)    roda `trabalho()` fora da agenda. Padrão: os trabalhadores do motor. O app que exige a pessoa no
                               contexto (Track) passa o seu.
     rede(endereco, cabecalhos, corpo)
-                              o POST ao serviço de push: devolve o código da resposta, sem seguir redirecionamento. Padrão: `Rede()`.
+                              o POST ao serviço de push: devolve o código da resposta (um int, ou uma `Resposta`, que também leva o
+                              motivo da recusa), sem seguir redirecionamento. Padrão: `Rede()`.
                               Só os testes trocam.
     """
     banco: Callable
@@ -278,6 +285,23 @@ class Vapid:
         return f"vapid t={pronta}, k={self.publica}"
 
 
+class Resposta(int):
+    """O código que o serviço de push respondeu e, na recusa, o motivo que ele deu ("" se não deu ou se não é uma palavra só)."""
+    motivo = ""
+
+    @classmethod
+    def de(cls, r):
+        eu = cls(r.status_code)
+        if not 200 <= eu < 300:
+            try:
+                dito = json.loads(r.content[:2000])
+            except ValueError:
+                dito = None
+            motivo = dito.get("reason") if isinstance(dito, dict) else None      # a Apple: {"reason": "BadWebPushTopic"}
+            eu.motivo = motivo if isinstance(motivo, str) and _RE_MOTIVO.fullmatch(motivo) else ""
+        return eu
+
+
 class Rede:
     """A única saída deste arquivo para a internet. Nunca segue redirecionamento, não usa proxy nem .netrc do sistema e tem
     prazo. Toda falha de rede vira `Falha`, sem a mensagem da biblioteca."""
@@ -287,7 +311,7 @@ class Rede:
 
     def __call__(self, endereco, cabecalhos, corpo):
         try:
-            return self._c.post(endereco, headers=cabecalhos, content=corpo).status_code
+            return Resposta.de(self._c.post(endereco, headers=cabecalhos, content=corpo))
         except (httpx.HTTPError, httpx.InvalidURL, OSError):
             raise Falha() from None
 
@@ -541,7 +565,8 @@ class Motor:
 
     def testar(self, p, sessao):
         """"Mandar um teste": um aviso fixo, agora, para os aparelhos da própria pessoa. Não espera o silêncio (ela está olhando) e
-        não conta como não lido."""
+        não conta como não lido. `motivo` diz à tela por que não chegou ao aparelho desta sessão, que é o que ela tem na mão ("" se
+        chegou): "recusado", "sumiu" ou "falhou", como em `_mandar`."""
         agora, vivas = self.relogio(), self._vivas(p.id)
         with self._con(p, gravar=True) as con:
             self._tirar_sem_sessao(con, vivas)
@@ -552,7 +577,12 @@ class Motor:
                                          "caminho": getattr(self.app, "CAMINHO", "/"), "tag": "teste", "naoLidos": nao_lidos}, agora, TTL_TESTE)
         with self._con(p, gravar=True) as con:
             self._anotar(con, feito, agora)
-        return {"enviados": sum(r == "ok" for _, r in feito), "falhas": sum(r != "ok" for _, r in feito), "estado": self.estado(p, sessao)}
+        deste = [como for (aid, como), a in zip(feito, aparelhos, strict=True) if a[4] == sessao]
+        if not deste and all(como != "ok" for _, como in feito):         # sem aparelho nesta sessão, só interessa se não chegou a nenhum
+            deste = [como for _, como in feito]
+        motivo = next((como for como in deste if como != "ok"), "")
+        return {"enviados": sum(r == "ok" for _, r in feito), "falhas": sum(r != "ok" for _, r in feito), "motivo": motivo,
+                "estado": self.estado(p, sessao)}
 
     def exportar(self, p):
         """Para o "Baixar tudo": preferências, os aparelhos (nome e datas) e o que foi avisado. Endereço e chave de aparelho não
@@ -629,8 +659,10 @@ class Motor:
     # ---- mandar ----
 
     def _mandar(self, aparelhos, carga, agora, ttl=TTL):
-        """Um aviso para cada aparelho: [(id, "ok" | "sumiu" | "falhou")]. É a parte que depende da internet: roda sem trava e sem
-        banco aberto. "sumiu": o serviço disse que o aparelho não existe mais (404, 410), ou o que está guardado não serve."""
+        """Um aviso para cada aparelho: [(id, "ok" | "sumiu" | "recusado" | "falhou")]. É a parte que depende da internet: roda sem
+        trava e sem banco aberto. "sumiu": o serviço disse que o aparelho não existe mais (404, 410), ou o que está guardado não
+        serve. "recusado": o serviço respondeu e não aceitou o pedido (o defeito é daqui). "falhou": ele não atendeu, ou pediu para
+        esperar (429, 5xx)."""
         corpo = json.dumps({"v": CONTRATO, **carga, "quando": _iso(agora)}, ensure_ascii=False, separators=(",", ":")).encode()
         feito, limite = [], time.monotonic() + PRAZO_TOTAL
         for a in aparelhos:
@@ -644,14 +676,15 @@ class Motor:
                 feito.append((a[0], "falhou"))
                 continue
             try:
-                codigo = self.rede(a[1], {"Authorization": self.vapid.cabecalho(a[1], agora), "TTL": str(ttl), "Urgency": "normal", "Topic": carga["tag"],
+                codigo = self.rede(a[1], {"Authorization": self.vapid.cabecalho(a[1], agora), "TTL": str(ttl), "Urgency": "high",
                                           "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream"}, cifrado)
             except Exception as e:  # noqa: BLE001 — sem a mensagem: ela pode levar o endereço do aparelho
                 print(f"aviso não saiu: {type(e).__name__}", flush=True)
                 codigo = 0
             if codigo and not 200 <= codigo < 300 and codigo not in (404, 410):
-                print(f"aviso recusado pelo serviço de push: {int(codigo)}", flush=True)
-            feito.append((a[0], "ok" if 200 <= codigo < 300 else "sumiu" if codigo in (404, 410) else "falhou"))
+                print(f"aviso recusado pelo serviço de push: {int(codigo)} {getattr(codigo, 'motivo', '')}".rstrip(), flush=True)
+            feito.append((a[0], "ok" if 200 <= codigo < 300 else "sumiu" if codigo in (404, 410)
+                          else "recusado" if 300 <= codigo < 500 and codigo != 429 else "falhou"))
         return feito
 
     @staticmethod
@@ -703,7 +736,7 @@ class Motor:
             agora_valem = {f["chave"] for f in fatos}
             velhos = [r[0] for r in con.execute("SELECT chave FROM avisos_enviados WHERE quando < ?", (_iso(agora - timedelta(seconds=ESQUECER)),))]
             con.executemany("DELETE FROM avisos_enviados WHERE chave = ?", [(k,) for k in velhos if k not in agora_valem])
-        if mandar and not saiu and any(como == "falhou" for _, como in feito):     # nenhum serviço atendeu: tenta de novo, cada vez mais devagar
+        if mandar and not saiu and any(como in ("falhou", "recusado") for _, como in feito):     # nenhum aceitou: tenta de novo, cada vez mais devagar
             with self._trava:
                 n = self._tentativas[pid] = self._tentativas.get(pid, 0) + 1
             return agora + timedelta(seconds=min(CADA * 2 ** n, 3600))

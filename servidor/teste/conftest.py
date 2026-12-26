@@ -84,7 +84,7 @@ class Mundo:
 
     def cadastrar(self, n, **mais):
         r = n.post("/api/cadastro", headers=CAB, json={"nome": "Ana", "nascimento": "1990-05-10", "sexo": "F", "alturaCm": 170,
-                                                       "aceite": TERMO, **mais})
+                                                       "termoLido": TERMO, **mais})
         assert r.status_code == 200, r.text
 
     def comecar(self, n, provedor="google", consulta=""):

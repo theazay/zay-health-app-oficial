@@ -7,8 +7,8 @@ import { CampoData } from '../../campo-data.jsx'
 import { B, Campo, Chave, Confirmar, Fichas, Texto } from '../../controles.jsx'
 import { useAcao } from '../../acao.js'
 import { soDigitos } from '../../leituras/texto.js'
+import Termo, { ACEITE, VERSAO_DO_TERMO } from '../../termo.jsx'
 import Porta from './porta.jsx'
-import Termo, { ACEITE } from './termo.jsx'
 import { CADASTRO_VAZIO, diaLocal, faltaNoCadastro, paraEnviar } from './textos.js'
 
 const TABELAS = [{ id: 'F', nome: 'Feminina' }, { id: 'M', nome: 'Masculina' }]
@@ -38,7 +38,7 @@ function QuemEVoce({ f, mudar, falta }) {
 }
 
 export default function Cadastro() {
-  const { pessoa, termo } = useSessao()
+  const { pessoa } = useSessao()
   const [f, setF] = useState({ ...CADASTRO_VAZIO, nome: (pessoa && pessoa.nome) || '' })
   const [aceite, setAceite] = useState(false)
   const [falta, setFalta] = useState(null)
@@ -57,7 +57,7 @@ export default function Cadastro() {
     ev.preventDefault()
     const oque = faltaNoCadastro(f, aceite)
     setFalta(oque)
-    if (!oque) rodar(() => cadastrar({ ...paraEnviar(f), aceite: termo }))
+    if (!oque) rodar(() => cadastrar({ ...paraEnviar(f), termoLido: VERSAO_DO_TERMO }))
   }
   const desistir = () => rodar(async () => {
     await postar('/api/conta/apagar', { email })

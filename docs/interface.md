@@ -29,6 +29,7 @@ Os endereços antigos (`#/sono`, `#/habitos`, `#/sistema`...) continuam valendo:
 | `leituras/` | Dos dados para o que a tela diz, sem desenho: medidas, noite, prontidão, água, idade, textos |
 | `controles.jsx`, `campo-data.jsx`, `pecas.jsx`, `graficos/` | Botão, campo, escolha, data, medida, gráfico. Nenhum controle nativo do navegador |
 | `acao.js` | Um pedido feito por um botão: esperar, e dizer a recusa com as palavras do servidor |
+| `termo.jsx` | O termo do cadastro, a versão dele e o que se diz a quem aceitou uma versão anterior |
 | `janelas.jsx` | Janela no PC, folha no telefone, e o recado de baixo |
 | `estilo/`, `iphone.css` | A base do desenho e, sempre por último, o que é só do celular |
 | `moldura/` | A barra da janela do aplicativo do PC |

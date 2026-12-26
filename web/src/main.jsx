@@ -4,11 +4,12 @@ import { createRoot } from 'react-dom/client'
 import Interface from './interface/index.jsx'
 import Barreira from './interface/barreira.jsx'
 import Fora from './interface/fora.jsx'
-import { Cadastro, Entrar } from './interface/areas/entrada/index.jsx'
+import { Cadastro, Entrar, TermoNovo } from './interface/areas/entrada/index.jsx'
 import PrimeirosPassos from './interface/areas/iphone/primeiros.jsx'
 import { useEstadoPonte } from './nucleo/ponte.js'
 import { conferirSessao, useSessao, vigiarVolta } from './nucleo/sessao.js'
 import { registrarCasca } from './nucleo/instalado.js'
+import { useToqueForaDaInterface } from './nucleo/toque-aviso.js'
 import './casca-app.css'
 import './interface/iphone.css'          // por último: as regras do iPhone vencem as de mesma força
 
@@ -33,6 +34,7 @@ function App() {
     const largar = vigiarVolta()
     return () => { window.removeEventListener('hashchange', f); window.removeEventListener('popstate', f); largar() }
   }, [])
+  useToqueForaDaInterface(s.fase !== 'dentro' || e.fase !== 'pronto' || !e.dias.length)
   const erro = s.fase === 'dentro' && e.erro
   if (s.fase === 'fora-do-ar' || (s.fase === 'dentro' && e.fase === 'erro')) {
     return (
@@ -46,6 +48,7 @@ function App() {
   }
   if (s.fase === 'entrar') return <Entrar />
   if (s.fase === 'cadastro') return <Cadastro />
+  if (s.fase === 'termo') return <TermoNovo />
   if (s.fase !== 'dentro' || e.fase !== 'pronto') return <Fora titulo="Abrindo…" />
   if (!e.dias.length) return <PrimeirosPassos />
   return <Barreira quebrou={quebrou}><Interface rota={rota.split('?')[0]} /></Barreira>

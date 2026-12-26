@@ -5,13 +5,15 @@ import React, { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { MAX_CONSULTAS, MAX_INSTRUCAO, ORDEM_DA_SEMANA, SEMANA, alternarConsulta, conferir, diaEmTexto, escolherCondicao, proximaVez, quandoEmTexto } from '../../../nucleo/agentes.js'
 import { lerRascunho, useRascunho } from '../../../nucleo/rascunho.js'
+import { useSessao } from '../../../nucleo/sessao.js'
 import { B, Campo, CampoHora, Chave, Escolha, Fichas, Seg, Texto } from '../../controles.jsx'
 import Icone from '../../icones.jsx'
 import { fecharEsta } from '../../acao.js'
 import { acoes, useLoja } from '../../loja.js'
 import { useTela } from '../../tela.js'
+import { semDetalhe } from '../../termo.jsx'
 import { desistir, salvar } from './gravacoes.js'
-import { FRASES, NOME_DO_ICONE, fraseDoServidor } from './leituras.js'
+import { FRASES, NOME_DO_ICONE, UM_A_UM, fraseDoServidor } from './leituras.js'
 
 /* ------------------------------------------------ peças dos campos */
 /** Um número inteiro: menos e mais para acertar, ou digitar direto. Vazio vira null, e a conferência diz a faixa. No fim da faixa o botão se diz desligado e guarda o foco. */
@@ -81,11 +83,19 @@ function Pedido({ r, mudar, erros, aberto }) {
     </Campo>
   )
 }
-function Consultas({ r, por, mudar, erros, catalogo }) {
+function Consultas({ r, por, mudar, erros, catalogo, indo }) {
   const cheias = r.consultas.length >= MAX_CONSULTAS
+  const falta = semDetalhe(useSessao().pessoa)
   return (
     <Campo rotulo="O que ele pode olhar" erro={erros.consultas}>
       <p className="z-nota">{FRASES.consultas}</p>
+      {falta && (
+        <div className="z-nota-aviso">
+          <span>{FRASES.semDetalhe}</span>
+          {/* salvando: com o termo por cima, o formulário não se fecharia, e salvar de novo criaria outro agente igual */}
+          <B disabled={indo} onClick={() => acoes.abrir('termo', { empilha: true })}>Ler o termo novo</B>
+        </div>
+      )}
       <ul className="z-marcar">
         {Object.entries(catalogo.consultas).map(([id, c]) => {
           const minha = r.consultas.find(x => x.id === id)
@@ -93,7 +103,7 @@ function Consultas({ r, por, mudar, erros, catalogo }) {
           return (
             <li key={id}>
               <button type="button" role="checkbox" aria-checked={!!minha} disabled={!minha && cheias} onClick={() => por(alternarConsulta(r, id, catalogo))}>
-                <i aria-hidden="true">{minha && <Icone n="certo" t={16} e={2.6} />}</i><span><b>{c.nome}</b><small>{c.descricao}</small></span>
+                <i aria-hidden="true">{minha && <Icone n="certo" t={16} e={2.6} />}</i><span><b>{c.nome}</b><small>{c.descricao}</small>{falta && UM_A_UM.includes(id) && <small className="z-falta">Precisa do termo novo</small>}</span>
               </button>
               {minha && <Parametros regras={c.params} valores={minha.params} erros={erros} onde={`consulta.${id}`} onChange={params} />}
             </li>
@@ -176,7 +186,7 @@ export default function Formulario({ j }) {
   const mudar = m => por(v => ({ ...v, ...m }))             // sobre o que está no campo agora: a resposta do servidor pode chegar no meio da digitação
   const faltas = conferir(r, est.catalogo, { textoLivre: aberto })
   const erros = tentou ? Object.fromEntries(Object.entries(faltas).map(([k, x]) => [k, fraseDoServidor(x)])) : {}
-  const campo = { r, por, mudar, erros, catalogo: est.catalogo }
+  const campo = { r, por, mudar, erros, catalogo: est.catalogo, indo: envio.indo }
   const cancelar = () => { largar(); desistir(chave); acoes.fechar() }
   const guardar = async () => {
     if (envio.indo) return

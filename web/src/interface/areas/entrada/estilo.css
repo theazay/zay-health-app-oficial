@@ -26,19 +26,15 @@
 .p-perguntas .z-casa-google { background: #fff; color: #1f1f1f; }
 .p-perguntas .z-casa-apple { background: #000; color: #fff; box-shadow: inset 0 0 0 1px var(--tinta-3); }
 
-/* o termo: nove itens que se leem, com respiro */
-.p-perguntas .z-termo { display: grid; gap: 18px; min-width: 0; }
-.p-perguntas .z-termo h2 { font-size: 20px; line-height: 1.2; }
-.p-perguntas .z-termo ul { display: grid; gap: 12px; }
-.p-perguntas .z-termo li { color: var(--tinta-2); font-size: 15px; line-height: 1.5; }
-.p-perguntas .z-termo li b { color: var(--tinta); font-weight: 600; }
+/* o termo mora em estilo/pecas.css: também abre numa janela */
 .p-perguntas .c-aceite { display: grid; gap: 6px; padding-top: 14px; border-top: 1px solid var(--fio-2); }
 .p-perguntas .c-aceite .z-chave b { line-height: 1.4; }
+.p-perguntas .z-entrada h1:focus { outline: 0; }
 
 .p-perguntas .z-entrada-2 { display: grid; gap: 40px; width: min(460px, 100%); }
 @media (min-width: 940px) {
   .p-perguntas .z-entrada-2 { grid-template-columns: minmax(0, 360px) minmax(0, 560px); gap: 72px; width: auto; align-items: start; }
-  .p-perguntas .z-termo { padding-top: 12px; }
+  .p-perguntas .z-entrada-2 .z-termo { padding-top: 12px; }
 }
 @media (hover: hover) {
   .p-perguntas .z-casa-google:hover:not(:disabled) { background: #eef1f6; }

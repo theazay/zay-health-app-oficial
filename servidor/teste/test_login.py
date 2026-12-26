@@ -8,6 +8,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 from zay import contas as mod_contas
 from zay.identidades import desafio_de
+from zay.web import TERMO
 
 VERIFICADOR = "v" * 50
 
@@ -22,9 +23,9 @@ def test_primeiro_uso_exige_cadastro(mundo):
     assert n.get("/api/sessao").json()["pessoa"]["estado"] == "nova"
     r = n.get("/api/retrato")
     assert (r.status_code, r.json()["motivo"]) == (403, "sem-cadastro")
-    for ruim in ({"aceite": "nao"}, {"aceite": True}, {"nome": " "}, {"nascimento": "2020-01-01"}, {"sexo": "x"}):
+    for ruim in ({"termoLido": "nao"}, {"termoLido": True}, {"termoLido": None, "aceite": TERMO}, {"nome": " "}, {"nascimento": "2020-01-01"}, {"sexo": "x"}):
         assert n.post("/api/cadastro", headers=CAB, json={"nome": "Ana", "nascimento": "1990-05-10", "sexo": "F", "alturaCm": 170,
-                                                          "aceite": "2026-12-15", **ruim}).status_code == 400, ruim
+                                                          "termoLido": TERMO, **ruim}).status_code == 400, ruim
     mundo.cadastrar(n)
     assert n.get("/api/retrato").status_code == 200
     assert n.get("/api/diario").json()["perfil"]["nascimento"] == "1990-05-10"

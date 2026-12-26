@@ -52,3 +52,6 @@
   .p-perguntas .ia-empresas [aria-checked=true]:hover i { box-shadow: inset 0 0 0 6px var(--acento); }
   .p-perguntas .ia-abrir:hover { color: var(--tinta); }
 }
+
+/* a janela do termo que mudou: as duas respostas em cima, o termo inteiro embaixo */
+.p-perguntas .ia-termo { display: grid; gap: 30px; }

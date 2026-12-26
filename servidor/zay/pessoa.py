@@ -26,7 +26,7 @@ from .motor import banco_saude, diario, importador, ingestao, retrato
 _RE_ID = re.compile(r"^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
 _SINONIMOS = {"second": "seconds", "minute": "minutes", "hour": "hours", "day": "days", "week": "weeks",
               "month": "months", "year": "years"}
-VERSAO_RETRATO = 1                    # mudou o formato do retrato: sobe, e os caches velhos são ignorados
+VERSAO_RETRATO = 2                    # mudou o formato do retrato: sobe, e os caches velhos são ignorados (2: HRV por hora)
 MAX_XML = 4 * 1024 ** 3               # o zip aberto: acima disto é bomba, não histórico (quatro anos reais: 0,3 GB)
 RESERVA = 1024 ** 3                   # disco que ninguém usa: o banco e o backup precisam de folga para trabalhar
 MAX_TENTATIVAS = 2                    # envio que derrubou o servidor duas vezes não ganha a terceira
@@ -62,10 +62,11 @@ def _finitos(o):
 
 
 class Pessoa:
-    def __init__(self, raiz, pessoa_id, dek, limite_bytes):
+    def __init__(self, raiz, pessoa_id, dek, limite_bytes, termo=lambda: None):
+        """`termo()`: a versão do termo que ela aceitou, lida na hora (as contas é que sabem); sem as contas à mão, nenhuma."""
         if not _RE_ID.match(pessoa_id):
             raise ErroCofre("id inválido")
-        self.id, self.cofre, self._limite = pessoa_id, CofrePessoa(dek), limite_bytes
+        self.id, self.cofre, self._limite, self.termo = pessoa_id, CofrePessoa(dek), limite_bytes, termo
         self.pasta = Path(raiz) / pessoa_id
         self.pasta.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.trava = threading.RLock()
@@ -315,7 +316,7 @@ class Pessoas:
         with self._trava:
             p = self._abertas.get(pessoa_id)
             if p is None:
-                p = Pessoa(self._raiz, pessoa_id, self._contas.dek(pessoa_id), self._limite)
+                p = Pessoa(self._raiz, pessoa_id, self._contas.dek(pessoa_id), self._limite, lambda: self._contas.termo_aceito(pessoa_id))
                 self._abertas[pessoa_id] = p
                 if len(self._abertas) > self.ABERTAS:
                     self._abertas.popitem(last=False)

@@ -5,17 +5,20 @@ import { tokensEmTexto } from '../../../nucleo/agentes.js'
 import { comoFrase } from '../../acao.js'
 import { numero, plural } from '../../leituras/base.js'
 import { num } from '../../controles.jsx'
+import { SO_O_RESUMO } from '../../termo.jsx'
 
 export const TEXTOS = {
   subtitulo: 'Opcional. Explica em texto o alerta do corpo e o seu dia de alimentação e água.',
   vai: 'Quando você toca em “Explicar com IA”, o servidor manda à empresa escolhida abaixo um resumo do dia em números arredondados: os sinais do corpo e a chance dos 7\u00a0dias anteriores; ou água, horários e porções das refeições, sono e metas.',
   semChave: 'Escolha a empresa e guarde a sua chave abaixo. Depois ligue aqui.',
-  nunca: 'Nunca vão o seu nome, o seu e-\u2060mail, o que você escreveu que comeu, nem as medidas completas.',
+  nunca: 'Nunca vão o seu nome, o seu e-\u2060mail, o lugar dos treinos, o que você escreveu que comeu, nem a medição minuto a minuto.',
+  conversaManda: 'A conversa e os agentes mandam só os números de que precisam: totais, médias ou, um a um, os seus treinos, noites e dias.',
+  soResumo: `A conversa e os agentes mandam ${SO_O_RESUMO}. Para a IA ver cada treino, cada noite e cada dia, aceite o termo novo.`,
   chave: 'A chave é sua: fica cifrada na sua conta e só o servidor a usa.',
   agentes: 'Tarefas que você cria na conversa: olham os seus números no horário combinado e deixam um recado.',
-  sozinhos: 'Ligado, cada agente roda no horário dele, mesmo com o app fechado, e manda à empresa de IA escolhida acima o pedido que você escreveu nele e o resumo em números das consultas que você marcou. Desligado, só o “Testar agora” chama a IA.',
+  sozinhos: 'Ligado, cada agente roda no horário dele, mesmo com o app fechado, e manda à empresa de IA escolhida acima o pedido que você escreveu nele e os números das consultas que você marcou. Desligado, só o “Testar agora” chama a IA.',
   sozinhosSemIA: 'Para ligar, a IA precisa estar ligada e com chave. Sem ela, só os agentes com condição avisam, com um texto fixo do app.',
-  conversa: 'O que você escreve na conversa ou num agente também vai a essa empresa. Nunca vão o seu nome, o seu e-\u2060mail, o que você escreveu que comeu, nem as medidas completas. O recado fica dentro do app: não vai para o Discord.',
+  conversa: 'O que você escreve na conversa ou num agente também vai a essa empresa. Nunca vão o seu nome, o seu e-\u2060mail, o lugar dos treinos, o que você escreveu que comeu, nem a medição minuto a minuto. O recado fica dentro do app: não vai para o Discord.',
 }
 
 /** Ligada e com chave: dá para chamar a empresa agora. */

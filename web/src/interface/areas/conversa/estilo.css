@@ -131,6 +131,7 @@
 .p-perguntas .z-marcar [aria-checked=true] i { background: var(--acento); color: var(--sobre-acento); box-shadow: none; }
 .p-perguntas .z-marcar span { display: grid; }
 .p-perguntas .z-marcar small { color: var(--tinta-3); }
+.p-perguntas .z-marcar .z-falta { color: var(--tinta-2); font-weight: 600; }
 .p-perguntas .z-marcar .z-campo { padding: 4px 0 12px 36px; }
 .p-perguntas .z-num input {
   width: 72px; height: var(--alto); padding: 0; border: 0; background: none; outline: none; text-align: center; font: 600 16px/1 var(--fonte-num); font-variant-numeric: tabular-nums;

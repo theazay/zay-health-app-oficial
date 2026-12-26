@@ -12,6 +12,13 @@ export const CATALOGO = {
     recuperacao: { nome: 'Recuperação', descricao: 'HRV e coração em repouso contra o seu normal, e o exercício da semana contra o seu costume.', params: {} },
     peso: { nome: 'Peso', descricao: 'O primeiro e o último peso do período e para onde ele está indo.', params: { dias: n('Quantos dias olhar', 14, 180, 30) } },
     atividade: { nome: 'Movimento', descricao: 'Passos, minutos de exercício e calorias ativas, e quanto já fez nesta semana.', params: { dias: n('Quantos dias olhar', 3, 28, 7) } },
+    treino_a_treino: { nome: 'Treino a treino', descricao: 'Cada treino do período: dia, hora, tipo, tempo, distância, ritmo, calorias, batimentos, subida e esforço. O mais novo já vem comparado com os anteriores iguais a ele.', params: { dias: n('Quantos dias olhar', 1, 28, 14) } },
+    noite_a_noite: { nome: 'Noite a noite', descricao: 'Cada noite do período: a hora de deitar e de acordar, o tempo dormido, o profundo, o REM e o acordado.', params: { dias: n('Quantos dias olhar', 1, 28, 7) } },
+    coracao_dia_a_dia: { nome: 'Coração dia a dia', descricao: 'Em cada dia: HRV, batimento em repouso, oxigênio e respiração. Traz também as últimas medidas de VO₂ máx.', params: { dias: n('Quantos dias olhar', 1, 28, 7) } },
+    movimento_dia_a_dia: { nome: 'Movimento dia a dia', descricao: 'Em cada dia: passos, minutos de exercício e calorias ativas.', params: { dias: n('Quantos dias olhar', 1, 28, 7) } },
+    agua_dia_a_dia: { nome: 'Água dia a dia', descricao: 'Em cada dia com registro: quanto você bebeu.', params: { dias: n('Quantos dias olhar', 1, 28, 7) } },
+    comida_dia_a_dia: { nome: 'Comida dia a dia', descricao: 'Em cada dia com alimentos detalhados: calorias, proteína, carboidrato e gordura. Nunca o que você escreveu.', params: { dias: n('Quantos dias olhar', 1, 28, 7) } },
+    pesagens: { nome: 'Cada pesagem', descricao: 'Cada peso medido no período, com o dia.', params: { dias: n('Quantos dias olhar', 1, 180, 30) } },
   },
   condicoes: {
     agua_abaixo: { nome: 'Água abaixo da meta', descricao: 'Avisa se, na hora combinada, você bebeu menos que uma parte da meta do dia.', params: { percentual: n('Parte da meta que já devia ter bebido (%)', 10, 100, 50) } },

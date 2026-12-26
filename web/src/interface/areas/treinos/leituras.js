@@ -2,7 +2,7 @@
 // vazio é [] e o nome pode estar em inglês. O motor (motor/treinos.js) recebe sempre o treino ORIGINAL (`cru`); a tela, o arrumado.
 // Regra da casa: número que não existe não aparece. Zero medido aparece.
 import {
-  MEDIDAS_EVOLUCAO, ambienteDe, asHoras, cargaDeTreino, chaveDe, colado, comSinal, contraAnteriores, dataCurta, derivaCardiaca, diaDe, diaLongo, diasDe, duracaoH, evolucaoDe,
+  FC_MAX, MEDIDAS_EVOLUCAO, ambienteDe, asHoras, cargaDeTreino, chaveDe, colado, comSinal, contraAnteriores, dataCurta, derivaCardiaca, diaDe, diaLongo, diasDe, duracaoH, evolucaoDe,
   guardar, hora, juntar, maiuscula, metrosPorBatimento, mmss, numero, ok, plural, recordesDe, ritmoS, semanasDeTreino, somarDias, tempoPorZona,
   tiposComparaveis, ultimo, zonasDe,
 } from '../../leituras/base.js'
@@ -57,6 +57,12 @@ export function ateQuando(e) {
 
 /** As cinco zonas de FC no dia. O nascimento muda a conta: entra na memória dela. */
 const zonasNoDia = (e, dia) => guardar(e, `tr-zonas-${dia}`, () => zonasDe(e.dados, dia, e.perfil.nascimento), e.perfil.nascimento)
+/** O dia das zonas "de agora", para o que se põe no relógio: o último com dado. O "hoje" do app é o último dia com HRV ou FC em
+ *  repouso; um treino que chegou depois dele já conta. Não depende do dia que se olha. */
+export function diaDasZonas(e) {
+  const novo = todos(e).find(x => x.dia <= e.real)
+  return novo && novo.dia > e.hoje ? novo.dia : e.hoje
+}
 
 /* ------------------------------------------------ a semana */
 /** Os últimos `n` dias, contados de verdade (não a semana do calendário) → { treinos, minutos }. */
@@ -230,16 +236,28 @@ function zonasDoTreino(x, z) {
   const limites = k => (k.de === null ? `até ${k.ate - 1}` : k.ate === null ? `${k.de} ou mais` : `${k.de} a ${k.ate - 1}`)
   return [...tz].reverse().map(k => ({ n: k.n, nome: k.nome, fracao: k.fracao, tempo: k.seg ? relogio(k.seg) : null, limites: limites(k) }))
 }
-/** O que as zonas dizem de si: quem fez a conta e, com as zonas de HOJE (as de um treino antigo podem ser outras), o que pôr no relógio.
- *  O caminho é o da página de ajuda da Apple; no modo manual o relógio só pede as zonas 2, 3 e 4. */
-export function zonasEmTexto(z, hoje, temNascimento) {
+/** De onde vem a FC máxima das zonas. Quando ela fica abaixo da fórmula, a frase diz a prova: os treinos em que a pessoa foi ao
+ *  limite. `ano`: de que ano se fala ("no último ano"; num treino antigo, "no ano até o dia deste treino"). */
+function fcMaximaEmTexto(z, ano) {
+  const bpm = `FC máxima ${numero(z.fcMax)}`
+  if (z.origem === 'idade') return `${bpm}, pela sua idade.`
+  if (z.origem === 'vista') return `${bpm}, a maior vista em treino ${ano}.`
+  const prova = `Pela idade seria ${numero(z.formula)}, mas você marcou esforço ${FC_MAX.limite} ou 10 em ${numero(z.noLimite)} treinos aeróbicos`
+  return z.fcMax === z.vista
+    ? `${bpm}, a maior vista em treino ${ano}. ${prova} e o coração não chegou lá.`
+    : `${bpm}. ${prova} ${ano} e o coração não passou de ${numero(z.vista)}. O app baixa no máximo ${FC_MAX.folga} bpm.`
+}
+/** O que as zonas dizem de si: quem fez a conta e, com as zonas de AGORA (as de um treino antigo podem ser outras), o que pôr no relógio.
+ *  `ate`: de quando são os dados de agora ("de hoje", "até 10 nov"). `ano`: o ano da FC máxima de `z`, que é contado até o dia
+ *  do treino. O caminho é o da página de ajuda da Apple; no modo manual o relógio só pede as zonas 2, 3 e 4. */
+export function zonasEmTexto(z, hoje, temNascimento, ate = 'de hoje', ano = 'no último ano') {
   if (!z) return null
   const faixa = k => `zona ${k.n} de ${k.de} a ${k.ate - 1}`
   const [z2, z3, z4] = hoje ? hoje.zonas.slice(1, 4) : []
   return {
-    origem: `Zonas calculadas pelo app; as do relógio não entram. FC máxima ${numero(z.fcMax)}, ${z.origem === 'idade' ? 'pela sua idade' : 'a maior já vista em treino'}. `
+    origem: `Zonas calculadas pelo app; as do relógio não entram. ${fcMaximaEmTexto(z, ano)} `
       + `Repouso ${numero(z.fcRepouso)}.${temNascimento ? '' : ' Com a data de nascimento em Sobre mim, as zonas ficam mais certas.'}`,
-    relogio: hoje ? `Para o relógio usar as zonas do app: no iPhone, app Watch > Exercício > Zonas de Batimentos Cardíacos > Manual. Com os dados de hoje: ${faixa(z2)}, ${faixa(z3)} e ${faixa(z4)}.` : null,
+    relogio: hoje ? `Para o relógio usar as zonas do app: no iPhone, app Watch > Exercício > Zonas de Batimentos Cardíacos > Manual. Com os dados ${ate}: ${faixa(z2)}, ${faixa(z3)} e ${faixa(z4)}.` : null,
   }
 }
 /** Quilômetro a quilômetro. O mais rápido só se escolhe entre quilômetros inteiros, e com dois ou mais. */
@@ -275,15 +293,17 @@ export function treino(e, id) {
   const ts = todos(e)
   const i = ts.findIndex(t => t.id === id)
   if (i < 0) return null
+  const ate = diaDasZonas(e)
   return guardar(e, `tr-treino-${id}`, () => {
     const x = ts[i]
     const z = zonasNoDia(e, x.dia)
     const contra = contraAnteriores(e.dados, x.cru)
     return {
       ...x, quando: quando(x), numeros: numerosDe(x), zonasFc: z, zonas: zonasDoTreino(x, z), quilometros: quilometros(x.parciais), recuperacao: recuperacaoDe(x),
-      zonasTxt: zonasEmTexto(z, zonasNoDia(e, e.hoje), !!e.perfil.nascimento),
+      zonasTxt: zonasEmTexto(z, zonasNoDia(e, ate), !!e.perfil.nascimento, ate === e.real ? 'de hoje' : `até ${dataCurta(ate, e.real)}`,
+        x.dia === ate && diasDe(ate, e.real) <= 7 ? 'no último ano' : 'no ano até o dia deste treino'),
       curvas: curvasDe(x.cru).map(c => ({ ...c, media: x[jaDita[c.id]] === null || !jaDita[c.id] ? c.media : null })), percurso: rotaEmMetros(x.cru.rota),
       contra: contra && { n: contra.n, medidas: linhas(contra.medidas, x.codigo) }, anterior: ts[i + 1] ? ts[i + 1].id : null, proximo: ts[i - 1] ? ts[i - 1].id : null,
     }
-  }, e.perfil.nascimento)
+  }, e.perfil.nascimento, ate, e.real)
 }

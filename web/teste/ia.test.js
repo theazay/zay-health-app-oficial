@@ -8,9 +8,16 @@ import { fingirNavegador, textoDe } from './apoio.js'
 let ia = null              // o que o servidor disse sobre a IA (null: ainda não respondeu)
 let tela = { agentes: null, conversaErro: '' }
 vi.mock('../src/interface/loja.js', async original => ({ ...await original(), useLoja: () => tela }))
+let sessao = { pessoa: null, termo: '' }
+vi.mock('../src/nucleo/sessao.js', async original => ({ ...await original(), useSessao: () => sessao }))
+const { desenhados } = vi.hoisted(() => ({ desenhados: [] }))
+vi.mock('react/jsx-dev-runtime', async original => {
+  const r = await original()
+  return { ...r, jsxDEV: (tipo, props, ...x) => { desenhados.push([tipo, props]); return r.jsxDEV(tipo, props, ...x) } }
+})
 vi.mock('../src/nucleo/ia-loja.js', () => ({ useEstadoIA: () => ia, lerIA() {}, guardarIA() {} }))
 
-let L, Aba, agentesLoja
+let L, Aba, agentesLoja, loja
 const queixas = []
 beforeAll(async () => {
   fingirNavegador(vi)
@@ -18,6 +25,7 @@ beforeAll(async () => {
   L = await import('../src/interface/areas/ia/leituras.js')
   Aba = (await import('../src/interface/areas/ia/index.jsx')).default.abas.ia
   agentesLoja = await import('../src/nucleo/agentes-loja.js')
+  loja = await import('../src/interface/loja.js')
 })
 afterAll(() => expect(queixas).toEqual([]))
 
@@ -33,11 +41,11 @@ const texto = () => textoDe(html())
 /** O HTML do controle com este nome (chave, botão). */
 const controle = nome => (html().match(new RegExp(`<button[^>]*>(?:(?!</button>).)*${nome}.*?</button>`)) || [''])[0]
 const travado = nome => { const c = controle(nome); if (!c) throw new Error(`não achei "${nome}"`); return / (?:disabled=""|aria-disabled="true")/.test(c.slice(0, c.indexOf('>') + 1)) }
-beforeEach(() => { ia = estado(); tela = { agentes: AGENTES(), conversaErro: '' } })
+beforeEach(() => { sessao = { pessoa: { termo: '2026-12-25.2' }, termo: '2026-12-25.2' }; ia = estado(); tela = { agentes: AGENTES(), conversaErro: '' } })
 
 describe('o que se diz sobre o que sai daqui', () => {
   const VAI = 'Quando você toca em “Explicar com IA”, o servidor manda à empresa escolhida abaixo um resumo do dia em números arredondados: os sinais do corpo e a chance dos 7 dias anteriores; ou água, horários e porções das refeições, sono e metas.'
-  const NUNCA = 'Nunca vão o seu nome, o seu e-\u2060mail, o que você escreveu que comeu, nem as medidas completas.'
+  const NUNCA = 'Nunca vão o seu nome, o seu e-\u2060mail, o lugar dos treinos, o que você escreveu que comeu, nem a medição minuto a minuto.'
   it('os textos de obrigação aparecem inteiros, com a IA desligada ou ligada', () => {
     for (const x of [estado(), estado(COM_CHAVE), estado({ ...COM_CHAVE, ligada: true })]) {
       ia = x
@@ -47,6 +55,26 @@ describe('o que se diz sobre o que sai daqui', () => {
         expect(texto()).toContain(t)
       }
     }
+  })
+  it('diz se o um a um vai junto, conforme o termo que a pessoa aceitou', () => {
+    expect(texto()).toContain(L.TEXTOS.conversaManda)
+    expect(texto()).not.toContain('Ler o termo novo')
+    sessao = { pessoa: { termo: '2026-12-25.1' }, termo: '2026-12-25.2' }
+    expect(L.TEXTOS.soResumo).toBe('A conversa e os agentes mandam só o resumo: totais, médias, a noite mais curta, as medidas mais recentes, a água e a meta dela, e o primeiro e o último peso do período. Para a IA ver cada treino, cada noite e cada dia, aceite o termo novo.')
+    expect(texto()).toContain(L.TEXTOS.soResumo)
+    expect(texto()).not.toContain(L.TEXTOS.conversaManda)
+    expect(travado('Ler o termo novo')).toBe(false)
+    desenhados.length = 0
+    html()
+    const { acoes } = loja
+    const abrir = vi.spyOn(acoes, 'abrir').mockImplementation(() => {})
+    desenhados.find(([, p]) => p && p.children === 'Ler o termo novo')[1].onClick()
+    expect(abrir).toHaveBeenCalledWith('termo')
+    abrir.mockRestore()
+    // um termo novo sobre outro assunto não tira o um a um de quem já o aceitou
+    sessao = { pessoa: { termo: '2026-12-25.2' }, termo: '2027-01-02.1' }
+    expect(texto()).toContain(L.TEXTOS.conversaManda)
+    expect(travado('Ler o termo novo')).toBe(false)
   })
   it('"e-mail" e "7 dias" não se partem no fim da linha', () => {
     for (const t of Object.values(L.TEXTOS)) expect(t).not.toMatch(/e-mail|\d (dias|minutos|horas)/)
@@ -74,7 +102,7 @@ describe('o que cada controle deixa fazer', () => {
     ia = estado(COM_CHAVE); expect(travado(nome)).toBe(true)
     expect(texto()).toContain('Para ligar, a IA precisa estar ligada e com chave. Sem ela, só os agentes com condição avisam, com um texto fixo do app.')
     ia = estado({ ...COM_CHAVE, ligada: true }); expect(travado(nome)).toBe(false)
-    expect(texto()).toContain('Ligado, cada agente roda no horário dele, mesmo com o app fechado, e manda à empresa de IA escolhida acima o pedido que você escreveu nele e o resumo em números das consultas que você marcou. Desligado, só o “Testar agora” chama a IA.')
+    expect(texto()).toContain('Ligado, cada agente roda no horário dele, mesmo com o app fechado, e manda à empresa de IA escolhida acima o pedido que você escreveu nele e os números das consultas que você marcou. Desligado, só o “Testar agora” chama a IA.')
     ia = estado(); tela = { agentes: AGENTES({ sozinhos: true }), conversaErro: '' }; expect(travado(nome)).toBe(false)
   })
   it('tudo se configura com a IA desligada: empresa, chave, modelo e limites', () => {

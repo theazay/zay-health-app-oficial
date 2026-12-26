@@ -1,6 +1,7 @@
 // ENTRAR e CADASTRO (interface/areas/entrada): o que se confere antes de mandar, a recusa como frase, as formas de entrar
 // que o servidor oferece e o termo, que não pode mudar uma vírgula sem mudar a versão dele no servidor.
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import React from 'react'
 import { renderToString } from 'react-dom/server'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,7 +9,7 @@ import { fingirNavegador, textoDe } from './apoio.js'
 import { CADASTRO_VAZIO, diaLocal, faltaNoCadastro, paraEnviar } from '../src/interface/areas/entrada/textos.js'
 import { emailInteiro, soDigitos } from '../src/interface/leituras/texto.js'
 
-const sessao = { logins: {}, aviso: '', pessoa: null, termo: '2026-12-25.1' }
+const sessao = { logins: {}, aviso: '', pessoa: null, termo: '2026-12-25.2' }
 const { desenhados, pedidos } = vi.hoisted(() => ({ desenhados: [], pedidos: { codigo: null, casa: null } }))
 vi.mock('../src/nucleo/sessao.js', async original => ({ ...await original(), useSessao: () => sessao, pedirCodigo: x => pedidos.codigo(x), entrarCom: x => pedidos.casa(x) }))
 // o que a tela desenhou, com as funções que o HTML não mostra: [tipo, props]
@@ -19,12 +20,12 @@ vi.mock('react/jsx-dev-runtime', async original => {
 vi.mock('../src/interface/tela.js', async original => ({ ...await original(), useMedidas: () => ({ z: 1 }) }))
 vi.mock('../src/interface/fora.jsx', () => ({ FundoDeFora: ({ children }) => children }))
 
-let Entrar, Cadastro, Codigo, TERMO, ACEITE, mensagemDe, SEM_REDE
+let Entrar, Cadastro, Codigo, TERMO, ACEITE, VERSAO_DO_TERMO, mensagemDe, SEM_REDE
 beforeAll(async () => {
   fingirNavegador(vi);
   ({ Entrar, Cadastro } = await import('../src/interface/areas/entrada/index.jsx'));
   ({ default: Codigo } = await import('../src/interface/areas/entrada/codigo.jsx'));
-  ({ TERMO, ACEITE } = await import('../src/interface/areas/entrada/termo.jsx'));
+  ({ TERMO, ACEITE, VERSAO_DO_TERMO } = await import('../src/interface/termo.jsx'));
   ({ mensagemDe, SEM_REDE } = await import('../src/interface/acao.js'))
 })
 beforeEach(() => Object.assign(sessao, { logins: { email: true, google: true, apple: true }, aviso: '', pessoa: null }))
@@ -101,10 +102,15 @@ describe('entrar', () => {
 })
 
 describe('o termo', () => {
-  it('tem os nove itens, palavra por palavra (mudou aqui: mude TERMO em servidor/zay/web.py e este resumo)', () => {
-    expect(TERMO.map(t => t[0])).toEqual(['O que guardamos', 'Para quê', 'IA', 'Agentes', 'Avisos no aparelho', 'Zay Hub', 'Onde', 'Quem pode ver', 'Você manda'])
-    expect(createHash('sha256').update(JSON.stringify(TERMO)).digest('hex')).toBe('ce3c2c0f4cb39bcd285eccd25ca7445f52e7faa00602f7dc8b8f727496c229cd')
+  it('tem os dez itens, palavra por palavra (mudou aqui: mude VERSAO_DO_TERMO, TERMO em servidor/zay/web.py e este resumo)', () => {
+    expect(TERMO.map(t => t[0])).toEqual(['O que guardamos', 'Para quê', 'IA', 'Agentes', 'O que a conversa e os agentes mandam', 'Avisos no aparelho', 'Zay Hub', 'Onde', 'Quem pode ver', 'Você manda'])
+    expect(createHash('sha256').update(JSON.stringify(TERMO)).digest('hex')).toBe('22dae86a53acf1b3b2f17cc57a06c9e8729ccb170cc9c7cf12656fa3bf53924d')
     expect(ACEITE).toBe('Li e concordo em guardar os meus dados de saúde neste servidor, para as finalidades acima.')
+  })
+  it('a versão deste texto é a que o servidor pede, e o cadastro manda ela, e não a que o servidor informou', () => {
+    expect(readFileSync(new URL('../../servidor/zay/web.py', import.meta.url), 'utf8')).toContain(`\nTERMO = "${VERSAO_DO_TERMO}"`)
+    const fonte = readFileSync(new URL('../src/interface/areas/entrada/cadastro.jsx', import.meta.url), 'utf8')
+    expect(fonte).toContain('cadastrar({ ...paraEnviar(f), termoLido: VERSAO_DO_TERMO })')
   })
   it('está inteiro na tela do cadastro, com o aceite desligado e a saída para quem não concorda', () => {
     sessao.pessoa = { nome: '', email: 'ana@exemplo.com' }

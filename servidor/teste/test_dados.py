@@ -6,7 +6,7 @@ import shutil
 import tarfile
 import zipfile
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 from conftest import AQUI, BASE, CAB
@@ -100,7 +100,8 @@ XML = """<?xml version="1.0"?>{dtd}<HealthData locale="pt_BR">
 def export(v="120", dtd=""):
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("apple_health_export/export.xml", XML.format(v=v, dtd=dtd))
+        # hora fixa: com a do momento, dois zips iguais podiam sair com bytes diferentes e o repetido não era visto
+        z.writestr(zipfile.ZipInfo("apple_health_export/export.xml", (2026, 1, 1, 0, 0, 0)), XML.format(v=v, dtd=dtd), zipfile.ZIP_DEFLATED)
     return b.getvalue()
 
 
@@ -289,7 +290,149 @@ def test_automacoes_pedem_envio_frequente(mundo):
     link = {a["titulo"]: a["link"] for a in r["automacoes"]}
     assert "syncinterval=minutes&syncquantity=5&" in link["Métricas de saúde"]
     assert "syncinterval=minutes&syncquantity=15&" in link["Treinos"] and "syncinterval=minutes&syncquantity=15&" in link["Fases do sono (detalhe)"]
+    reforco = link.pop("VO₂ máx e peso (reforço)")
     assert all("period=none" in x for x in link.values())        # ontem e hoje: o relógio entrega atrasado
+    # o reforço busca só as duas medidas raras, nos 7 dias anteriores, no mesmo resumo por hora das métricas
+    assert "&period=previous7days&" in reforco and "&metrics=VO2%20Max,Weight%20%26%20Body%20Mass&" in reforco
+    assert "&aggregatedata=true&interval=hours&" in reforco and "&syncinterval=hours&syncquantity=6&" in reforco
+    assert [a["titulo"] for a in r["automacoes"] if a["recomendada"]] == ["Métricas de saúde", "VO₂ máx e peso (reforço)", "Treinos"]
+
+
+def test_o_reforco_recupera_a_medida_perdida_sem_duplicar(mundo):
+    """O VO₂ máx de 5 dias atrás não veio no envio de "ontem e hoje". O reforço manda os 7 dias anteriores no mesmo resumo
+    por hora: entra, e quando a mesma hora chega de novo vale a última, sem virar duas medidas."""
+    n = mundo.por_email("ana@exemplo.com")
+    token = mundo.token(n)
+    dia = f"{datetime.now() - timedelta(days=5):%Y-%m-%d}"
+
+    def vo2(valor, fonte="Apple Watch"):
+        ponto = {"date": f"{dia} 07:00:00 -0300", "qty": valor, "source": fonte}
+        corpo = {"data": {"metrics": [{"name": "vo2_max", "units": "ml/(kg·min)", "data": [ponto]}]}}
+        cab = {"automation-aggregation": "hours", "automation-period": "previous7days"}
+        assert mundo.enviar(token, json.dumps(corpo).encode(), **cab).status_code == 200
+        return n.get("/api/retrato").json()["dias"][dia]["vo2max"]
+    assert [vo2(v) for v in (41.3, 41.3, 42.0)] == [41.3, 41.3, 42.0]
+    # o app muda a lista de fontes da mesma hora ("Apple Watch" vira "Apple Watch|iPhone"): continua uma medida só,
+    # e não a média das duas
+    assert vo2(43.0, "Apple Watch|iPhone") == 43.0
+    assert n.get("/api/resumo").json()["totais"]["amostras"] == 1
+
+
+def test_corpo_ja_visto_e_repetido_mesmo_com_outro_no_meio(mundo):
+    """A mesma automação pode mandar o período em partes (ontem, hoje, ontem, hoje), e ferramentas/levar.py pode rodar de novo.
+    O corpo já visto não se grava outra vez, nem passa por cima do que chegou depois dele."""
+    n = mundo.por_email("ana@exemplo.com")
+    token = mundo.token(n)
+    dias = [f"{datetime.now() - timedelta(days=k):%Y-%m-%d}" for k in (1, 0)]
+
+    def passos(dia, valor, automacao="metricas"):
+        corpo = {"data": {"metrics": [{"name": "step_count", "units": "count", "data": [{"date": f"{dia} 08:00:00 -0300", "qty": valor}]}]}}
+        cab = {"automation-aggregation": "hours", "automation-id": automacao}
+        r = mundo.enviar(token, json.dumps(corpo).encode(), **cab)
+        assert r.status_code == 200
+        return bool(r.json().get("duplicado"))
+    assert [passos(d, v) for d, v in [(dias[0], 300), (dias[1], 200)] * 3] == [False, False, True, True, True, True]
+    assert passos(dias[0], 820, "outra") is False and passos(dias[0], 300) is True          # o velho, de novo, não vence o novo
+    assert n.get("/api/retrato").json()["dias"][dias[0]]["passos"] == 820
+
+
+def test_retrato_guardado_pela_versao_anterior_nao_e_servido(mundo, monkeypatch):
+    """O formato do retrato mudou (a HRV por hora). O que a versão anterior guardou não tem ela, e quem só importou o
+    histórico não manda envio novo que o refaça: a versão do retrato sobe e o guardado deixa de valer."""
+    from zay import pessoa as modulo
+    from zay.motor import retrato
+    n = mundo.por_email("ana@exemplo.com")
+    hoje = f"{datetime.now():%Y-%m-%d}"
+    corpo = {"data": {"metrics": [{"name": "heart_rate_variability", "units": "ms", "data": [{"date": f"{hoje} 02:00:00 -0300", "qty": 61.0}]}]}}
+    assert mundo.enviar(mundo.token(n), json.dumps(corpo).encode(), **{"automation-aggregation": "hours"}).status_code == 200
+    atual, montar = modulo.VERSAO_RETRATO, retrato.montar
+
+    def sem_hrv_por_hora(con):                    # o retrato como a versão 1 o montava
+        obj = montar(con)
+        for horas in obj["horas"].values():
+            for h in horas:
+                h.pop("vfc", None)
+        return obj
+    monkeypatch.setattr(modulo, "VERSAO_RETRATO", 1)
+    monkeypatch.setattr(retrato, "montar", sem_hrv_por_hora)
+    velho = n.get("/api/retrato").json()
+    assert velho["marca"].startswith("1.") and "vfc" not in velho["horas"][hoje][2]
+    monkeypatch.setattr(modulo, "VERSAO_RETRATO", atual)
+    monkeypatch.setattr(retrato, "montar", montar)
+    novo = n.get("/api/retrato").json()
+    assert atual >= 2 and novo["marca"].startswith(f"{atual}.") and novo["horas"][hoje][2]["vfc"] == 61.0
+    assert n.get("/api/marca").json()["marca"] == novo["marca"]        # o site pergunta a marca e, vendo outra, busca de novo
+
+
+def test_a_hrv_chega_por_hora_para_separar_a_da_noite(mundo):
+    """A idade biológica compara a HRV da noite: o retrato leva a de cada hora, e a do dia todo continua a média."""
+    n = mundo.por_email("ana@exemplo.com")
+    hoje = f"{datetime.now():%Y-%m-%d}"
+    pontos = [{"date": f"{hoje} {h:02d}:00:00 -0300", "qty": v} for h, v in ((2, 61.26), (4, 58.0), (15, 30.0))]
+    corpo = {"data": {"metrics": [{"name": "heart_rate_variability", "units": "ms", "data": pontos}]}}
+    assert mundo.enviar(mundo.token(n), json.dumps(corpo).encode(), **{"automation-aggregation": "hours"}).status_code == 200
+    d = n.get("/api/retrato").json()
+    assert d["dias"][hoje]["vfc"] == 49.75
+    assert [d["horas"][hoje][h].get("vfc") for h in (2, 3, 4, 15)] == [61.3, None, 58.0, 30.0]
+
+
+def _importar_hrv(mundo, n, leituras):
+    """Importa um export do app Saúde só com leituras de HRV: [(dia, "hh:mm", ms)]."""
+    xml = "".join(
+        f'<Record type="HKQuantityTypeIdentifierHeartRateVariabilitySDNN" sourceName="Watch" unit="ms" value="{v}"'
+        f' startDate="{dia} {hm}:00 -0300" endDate="{dia} {hm}:59 -0300"/>' for dia, hm, v in leituras)
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("apple_health_export/export.xml", f'<?xml version="1.0"?><HealthData locale="pt_BR">{xml}</HealthData>')
+    assert n.post("/api/importar", content=b.getvalue(), headers=CAB).json()["recebimento"]
+    mundo.pessoas.fila.join()
+
+
+def _enviar_por_hora(mundo, token, metrica, unidade, pontos):
+    """Um envio do Health Auto Export resumido por hora: [(dia, hora, valor)]."""
+    dados = [{"date": f"{dia} {h:02d}:00:00 -0300", "qty": v} for dia, h, v in pontos]
+    corpo = {"data": {"metrics": [{"name": metrica, "units": unidade, "data": dados}]}}
+    assert mundo.enviar(token, json.dumps(corpo).encode(), **{"automation-aggregation": "hours"}).status_code == 200
+
+
+def test_a_hrv_por_hora_tambem_sai_do_historico_importado(mundo):
+    """No export do app Saúde a HRV vem leitura a leitura: vira a média de cada hora, onde o Health Auto Export não cobre."""
+    n = mundo.por_email("ana@exemplo.com")
+    hoje = f"{datetime.now():%Y-%m-%d}"
+    _importar_hrv(mundo, n, [(hoje, "03:10", 50), (hoje, "03:40", 60), (hoje, "16:05", 28)])
+    d = n.get("/api/retrato").json()
+    assert d["dias"][hoje]["vfc"] == 46.0
+    assert [d["horas"][hoje][h].get("vfc") for h in (3, 4, 16)] == [55.0, None, 28.0]
+
+
+def test_no_dia_que_o_health_auto_export_cobre_o_historico_nao_entra_na_hrv(mundo):
+    """As leituras do export e o resumo por hora do Health Auto Export são a mesma medida. No dia em que há o resumo, o export
+    não entra por cima dele nem ao lado; no dia que só o export tem, vale o export."""
+    n = mundo.por_email("ana@exemplo.com")
+    hoje, ontem = f"{datetime.now():%Y-%m-%d}", f"{datetime.now() - timedelta(days=1):%Y-%m-%d}"
+    _enviar_por_hora(mundo, mundo.token(n), "heart_rate_variability", "ms", [(hoje, 2, 61.0)])
+    _importar_hrv(mundo, n, [(hoje, "02:20", 20), (hoje, "03:10", 50), (ontem, "03:10", 44)])
+    d = n.get("/api/retrato").json()
+    assert d["dias"][hoje]["vfc"] == 61.0 and [d["horas"][hoje][h].get("vfc") for h in (2, 3)] == [61.0, None]
+    assert d["dias"][ontem]["vfc"] == 44.0 and d["horas"][ontem][3]["vfc"] == 44.0
+
+
+def test_a_hrv_por_hora_comeca_na_mesma_data_das_outras_medidas(mundo):
+    """O retrato leva hora a hora só de 30/09/2025 em diante; antes disso vai o resumo do dia. A HRV segue a regra dos passos,
+    venha do Health Auto Export ou do histórico importado."""
+    n = mundo.por_email("ana@exemplo.com")
+    token = mundo.token(n)
+    antes, limite, sem_resumo = "2025-09-29", "2025-09-30", ("2025-09-27", "2025-10-02")
+    _enviar_por_hora(mundo, token, "heart_rate_variability", "ms", [(antes, 2, 61.0), (limite, 2, 62.0)])
+    _enviar_por_hora(mundo, token, "step_count", "count", [(antes, 2, 300), (limite, 2, 310)])
+    _importar_hrv(mundo, n, [(sem_resumo[0], "03:10", 40), (sem_resumo[1], "03:10", 42)])
+    d = n.get("/api/retrato").json()
+    assert [d["dias"][k]["vfc"] for k in (antes, limite, *sem_resumo)] == [61.0, 62.0, 40.0, 42.0]      # o resumo do dia vai sempre
+
+    def na_hora(dia, h):
+        return d["horas"].get(dia, [{}] * 24)[h]
+    assert na_hora(antes, 2) == {} and na_hora(limite, 2) == {"vfc": 62.0, "passos": 310}
+    assert na_hora(sem_resumo[0], 3) == {} and na_hora(sem_resumo[1], 3) == {"vfc": 42.0}
 
 
 def test_a_hora_que_veio_pela_metade_e_corrigida_pelo_envio_seguinte(mundo):

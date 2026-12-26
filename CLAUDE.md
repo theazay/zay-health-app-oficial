@@ -11,12 +11,14 @@ Leia `docs/arquitetura.md` e `docs/seguranca.md` antes de mudar o servidor, e `d
 - Nada pessoal em registro: nem e-mail, nem valor, nem token. Erro é anotado só pelo tipo.
 - Segredo, chave, `config.json`, banco e `app/servidor.json` ficam fora do git. Nenhum endereço real nos arquivos.
 - Um processo só (fila e limite de tentativas moram na memória).
-- Dado de saúde só sai do servidor por dois caminhos, os dois desligados até a pessoa ligar: `servidor/zay/ia.py`, como resumo validado
-  campo a campo, e `servidor/zay/hub.py`, só a água e só em números.
+- Dado de saúde só sai do servidor por dois caminhos, os dois desligados até a pessoa ligar: `servidor/zay/ia.py`, só números validados
+  campo a campo, e `servidor/zay/hub.py`, só a água e só em números. Uma linha por treino, noite, dia ou pesagem (`"detalhe": True` em
+  `agentes_app.py`) só sai para quem aceitou `TERMO_DO_DETALHE`; campo novo numa linha dessas pede termo novo.
 - O aviso no aparelho não é um terceiro caminho: leva só a frase fixa de `avisos_app.py` ("Um agente terminou."), sem número,
   medida, nome de agente nem título de recado, e sem a opção "Mostrar detalhes". Nasce desligado.
 - O bruto nunca é apagado, a não ser com a conta.
-- Mudou o que o termo do cadastro diz (`web/src/interface/areas/entrada/termo.jsx`)? Mude a data em `TERMO` (`web.py`).
+- Mudou o que o termo do cadastro diz (`web/src/interface/termo.jsx`)? Mude a data em `VERSAO_DO_TERMO`, ali, e em `TERMO` (`web.py`), e
+  diga em `NOVIDADES` o que entrou: quem já tem conta é perguntado de novo. A página manda a versão do texto que mostrou.
 - No PC é aplicativo com janela própria, não atalho de navegador. A marca na tela é "ZAY status window".
 
 ## Antes de dizer que está pronto

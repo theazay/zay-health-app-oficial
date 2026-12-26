@@ -66,6 +66,51 @@ describe('zonas, carga e parciais', () => {
     expect(M.zonasDe(base([], dias), dia(0))).toBeNull()
     expect(M.zonasDe(base([treino(1)]), dia(0))).toBeNull()
   })
+  it('a FC máxima só fica abaixo da fórmula com prova: três treinos aeróbicos no limite que não chegaram nela', () => {
+    const nasc = '1996-12-15'                                                        // fórmula: 187
+    const max = ts => M.fcMaximaDe(base(ts), dia(0), nasc)
+    const noLimite = (n, mais = {}) => treino(n, { tipoCodigo: '37', esforco: 9, fcMax: 172, ...mais })
+    const tres = mais => [1, 5, 9].map(n => noLimite(n, mais))
+    const FORMULA = { bpm: 187, origem: 'idade' }
+    expect(max(tres())).toEqual({ bpm: 172, origem: 'treinos', formula: 187, vista: 172, noLimite: 3 })
+    expect(max(tres({ esforco: 10 }))).toMatchObject({ bpm: 172, origem: 'treinos' })
+    expect(max([noLimite(1), noLimite(5)])).toEqual(FORMULA)                                          // dois não provam
+    // nota 8 é treino forte, não é limite: três corridas de nota 8 com pico de 168 não baixam a FC de quem nunca foi ao limite
+    expect(max(tres({ esforco: 8, fcMax: 168 }))).toEqual(FORMULA)
+    expect(max([noLimite(1), noLimite(5), noLimite(9, { esforco: 8 })])).toEqual(FORMULA)
+    // vale a maior vista em qualquer treino do ano, não só nos que foram ao limite
+    expect(max([...tres(), treino(3, { fcMax: 181 })])).toMatchObject({ bpm: 181, origem: 'treinos', noLimite: 3 })
+    // só a nota dada pela pessoa prova: a estimada pelo relógio sai da própria FC
+    expect(max(tres({ esforco: undefined, esforcoEstimado: 10 }))).toEqual(FORMULA)
+    expect(max(tres({ esforco: 5, esforcoEstimado: 9 }))).toEqual(FORMULA)
+    expect(max(tres({ esforco: 9, esforcoEstimado: 4 }))).toMatchObject({ bpm: 172, origem: 'treinos' })
+    // musculação, natação, caminhada, trilha e treino cruzado não provam: neles o limite não é o do coração
+    for (const tipoCodigo of ['50', '20', '46', '52', '24', '11', '57']) expect(max(tres({ tipoCodigo }))).toEqual(FORMULA)
+    for (const tipoCodigo of ['37', '13', '16', '35', '63', 37]) expect(max(tres({ tipoCodigo }))).toMatchObject({ bpm: 172, origem: 'treinos' })
+    expect(max(tres({ tipoCodigo: null }))).toEqual(FORMULA)                                          // treino sem tipo não prova
+    // 10 minutos ou mais, e dentro do último ano (365 dias, contando o de hoje)
+    expect(max(tres({ duracaoS: 599 }))).toEqual(FORMULA)
+    expect(max(tres({ duracaoS: 600 }))).toMatchObject({ bpm: 172, origem: 'treinos' })
+    expect(max([noLimite(0), noLimite(5), noLimite(365)])).toMatchObject({ bpm: 172, origem: 'treinos', noLimite: 3 })
+    expect(max([noLimite(0), noLimite(5), noLimite(366)])).toEqual(FORMULA)
+    expect(max([noLimite(1), noLimite(5), noLimite(-1)])).toEqual(FORMULA)                             // treino depois do dia não conta
+  })
+  it('a FC máxima baixa no máximo 20 abaixo da fórmula, e acima dela continua valendo a maior vista', () => {
+    const nasc = '1996-12-15'
+    const noLimite = fcMax => [1, 5, 9].map(n => treino(n, { tipoCodigo: '37', esforco: 9, fcMax }))
+    expect(M.fcMaximaDe(base(noLimite(150)), dia(0), nasc)).toEqual({ bpm: 167, origem: 'treinos', formula: 187, vista: 150, noLimite: 3 })
+    expect(M.fcMaximaDe(base(noLimite(167)), dia(0), nasc)).toMatchObject({ bpm: 167, vista: 167 })
+    expect(M.fcMaximaDe(base(noLimite(168)), dia(0), nasc)).toMatchObject({ bpm: 168, vista: 168 })
+    expect(M.fcMaximaDe(base(noLimite(186)), dia(0), nasc)).toMatchObject({ bpm: 186, origem: 'treinos' })
+    expect(M.fcMaximaDe(base(noLimite(187)), dia(0), nasc)).toEqual({ bpm: 187, origem: 'idade' })
+    expect(M.fcMaximaDe(base(noLimite(188)), dia(0), nasc)).toEqual({ bpm: 188, origem: 'vista' })
+    expect(M.FC_MAX).toEqual({ limite: 9, treinos: 3, folga: 20 })
+    const dias28 = Object.fromEntries(Array.from({ length: 28 }, (_, i) => [dia(i), { fcRepouso: 60 }]))
+    expect(M.zonasDe(base(noLimite(172), dias28), dia(0), nasc)).toMatchObject({ fcMax: 172, origem: 'treinos', formula: 187, vista: 172, noLimite: 3 })
+    // quem nunca foi ao limite fica com a fórmula, e a mesma corrida não vai parar na zona 5
+    const forte = [1, 5, 9].map(n => treino(n, { tipoCodigo: '37', esforco: 8, fcMax: 168 }))
+    expect(M.zonasDe(base(forte, dias28), dia(0), nasc)).toMatchObject({ fcMax: 187, origem: 'idade' })
+  })
   it('o tempo nas zonas soma a duração', () => {
     const z = M.zonasDe(base([treino(1)], dias), dia(0), '1996-12-15')
     const t = treino(0, { duracaoS: 240, serieFc: [[0, 90, 100, 110], [60, 130, 140, 150], [120, 150, 155, 160], [180, 170, 180, 190]] })
@@ -88,8 +133,12 @@ describe('idade biológica', () => {
   const noites = h => Object.fromEntries(Array.from({ length: 32 }, (_, i) => [dia(i), {
     inicio: `${dia(i)} 0${i % 2 ? h : 0}:00:00 -0300`, fim: `${dia(i)} 0${7 + (i % 2 ? h : 0)}:00:00 -0300`, dormidoH: 7, cochilos: [],
   }]))
-  const dados = (m = {}) => base([1, 4, 7].map(n => treino(n, { queda1min: 22 })),
-    Object.fromEntries(Array.from({ length: 40 }, (_, i) => [dia(i), { fcRepouso: 65, vfc: 38, passos: 6000, exercicioMin: 16, vo2max: M.vo2Esperado(36, 'M'), pesoKg: 78, ...m }])))
+  /** A HRV chega por hora: aqui, a mesma em todas as horas da madrugada (0 h às 6 h), que é quando as noites de teste dormem. */
+  const horasDe = dias => Object.fromEntries(Object.entries(dias).map(([d, o]) => [d, Array.from({ length: 24 }, (_, h) => (h < 6 && Number.isFinite(o.vfc) ? { vfc: o.vfc } : {}))]))
+  const comHoras = d => ({ ...d, horas: horasDe(d.dias) })
+  const TIPICA = M.vfcEsperada(36, 'M')
+  const dados = (m = {}) => comHoras(base([1, 4, 7].map(n => treino(n, { queda1min: 22 })),
+    Object.fromEntries(Array.from({ length: 40 }, (_, i) => [dia(i), { fcRepouso: 65, vfc: TIPICA, passos: 6000, exercicioMin: 16, vo2max: M.vo2Esperado(36, 'M'), pesoKg: 78, ...m }]))))
   const bio = (m, p = perfil, n = noites(0)) => M.idadeBiologica(dados(m), n, dia(0), p)
 
   it('pessoa típica fica perto da idade do calendário', () => {
@@ -140,6 +189,8 @@ describe('idade biológica', () => {
     for (const [ha, v] of Object.entries(medidas)) d.dias[dia(Number(ha))] = { ...d.dias[dia(Number(ha))], vo2max: v }
     return d
   }
+  /** As mesmas medidas, vistas `depois` dias mais tarde sem nenhuma nova: tudo o mais continua medido todo dia. */
+  const maisTarde = (medidas, depois) => M.idadeBiologica(comVo2(Object.fromEntries(Object.entries(medidas).map(([ha, v]) => [Number(ha) + depois, v]))), noites(0), dia(0), perfil)
   const vo2Ha = (ha, v = 20) => M.idadeBiologica(comVo2({ [ha]: v }), noites(0), dia(0), perfil)
   const fator = (r, qual = 'vo2max') => r.fatores.find(f => f.id === qual)
 
@@ -177,7 +228,22 @@ describe('idade biológica', () => {
     expect(Math.abs(comPico.bio - tipico.bio)).toBeLessThan(0.5)
     expect(fator(comPico)).toMatchObject({ valor: 36, medidas: 4, medidoEm: dia(2) })
   })
-  it('a régua do VO₂ máx é a mediana de quem usa Apple Watch, por idade e sexo', () => {
+  it('a mediana é a do mês que termina na última medida: sem medida nova o valor não muda, só a força cai', () => {
+    // 36, 36, 36 e a última 52, uma por semana; depois nada. Antes, as velhas saíam da janela e sobrava a fora da curva
+    const medidas = { 0: 52, 7: 36, 14: 36, 21: 36 }
+    for (const depois of [0, 10, 17, 24, 30]) expect(fator(maisTarde(medidas, depois))).toMatchObject({ valor: 36, medidas: 4, forca: 1, ha: depois })
+    expect(fator(maisTarde(medidas, 60))).toMatchObject({ valor: 36, medidas: 4, forca: 0.5 })
+    expect(fator(maisTarde(medidas, 89))).toMatchObject({ valor: 36, medidas: 4 })
+    expect(fator(maisTarde(medidas, 90))).toBeUndefined()
+    const bios = Array.from({ length: 95 }, (_, k) => maisTarde(medidas, k).bio)
+    for (let k = 1; k < bios.length; k++) expect(Math.abs(bios[k] - bios[k - 1])).toBeLessThan(0.2)
+  })
+  it('a janela da mediana é de 30 dias: a medida de 45 dias atrás não entra com a de 5', () => {
+    expect(fator(M.idadeBiologica(comVo2({ 5: 30, 45: 50 }), noites(0), dia(0), perfil))).toMatchObject({ valor: 30, medidas: 1, medidoEm: dia(5) })
+    expect(fator(M.idadeBiologica(comVo2({ 5: 30, 35: 50 }), noites(0), dia(0), perfil))).toMatchObject({ valor: 40, medidas: 2 })
+    expect(fator(M.idadeBiologica(comVo2({ 5: 30, 36: 50 }), noites(0), dia(0), perfil))).toMatchObject({ valor: 30, medidas: 1 })
+  })
+  it('a régua do VO₂ máx é a mediana do estudo da Apple, medida com o relógio, por idade e sexo', () => {
     expect([18, 80].map(i => M.vo2Esperado(i, 'M'))).toEqual([39.9, 25.2])
     expect([18, 80].map(i => M.vo2Esperado(i, 'F'))).toEqual([29.9, 23.6])
     expect(M.vo2Esperado(30, 'F')).toBeCloseTo(28.7, 1)          // o exemplo da Apple: mulher de 30 anos, 38 é 9,3 acima
@@ -195,9 +261,78 @@ describe('idade biológica', () => {
   it('o mês a mês não repete uma medida velha de VO₂ máx', () => {
     const dias = Object.fromEntries(Array.from({ length: 220 }, (_, i) => [dia(i), { fcRepouso: 65, vfc: 38, passos: 6000, exercicioMin: 16, pesoKg: 78 }]))
     dias[dia(170)].vo2max = 30
-    const h = M.historicoDaIdade(base([], dias), {}, dia(0), perfil, () => null, 7)
+    const toda = Object.fromEntries(Object.keys(dias).map(d => [d, { inicio: `${d} 00:00:00 -0300`, fim: `${d} 07:00:00 -0300`, dormidoH: 7, cochilos: [] }]))
+    const h = M.historicoDaIdade(comHoras(base([], dias)), toda, dia(0), perfil, () => null, 7)
     const comVo2NoPonto = Object.fromEntries(h.map(p => [p.dia, !p.parcial]))
     expect(comVo2NoPonto).toEqual({ [dia(180)]: false, [dia(150)]: true, [dia(120)]: true, [dia(90)]: true, [dia(60)]: false, [dia(30)]: false, [dia(0)]: false })
+  })
+  /* ---- a HRV: a da noite, contra a mediana da noite ---- */
+  it('a régua da HRV é a mediana da noite do estudo da Apple, por idade e sexo', () => {
+    expect([18.1, 33.2, 58.8, 79.6].map(i => M.vfcEsperada(i, 'M'))).toEqual([51.2, 40.8, 28.9, 28.2])
+    expect([18.1, 26.8, 60.8, 71.1, 79.6].map(i => M.vfcEsperada(i, 'F'))).toEqual([43.6, 40.6, 27.3, 25, 24.1])
+    expect(M.vfcEsperada(36, 'M')).toBeCloseTo(39.5, 1)
+    expect([M.vfcEsperada(18, 'M'), M.vfcEsperada(95, 'F')]).toEqual([51.2, 24.1])
+    expect(fator(bio(), 'vfc')).toMatchObject({ n: 30, unN: 'noites', fonte: 'hillebrand', fonteRef: 'ahms' })
+    expect(fator(bio(), 'vfc').valor).toBeCloseTo(TIPICA, 9)
+    expect(fator(bio(), 'vfc').ref).toBeCloseTo(TIPICA, 2)
+    expect(fator(bio(), 'vfc').anos).toBeCloseTo(0, 2)
+    expect(fator(bio({ vfc: TIPICA * 1.5 }), 'vfc').anos).toBeCloseTo(-0.1 / 0.087, 2)          // 50% acima: um quinto disso em risco
+    expect(fator(bio({ vfc: 5 }), 'vfc').anos).toBe(1.5)
+  })
+  it('a HRV da noite é a média das horas cheias dormidas, e as leituras acordado ficam de fora', () => {
+    const d = dia(0)
+    const horas = { [d]: Array.from({ length: 24 }, (_, h) => ({ vfc: h < 8 ? 60 : 20 })), [dia(1)]: Array.from({ length: 24 }, () => ({ vfc: 90 })) }
+    const sono = (inicio, fim) => ({ [d]: { inicio, fim, dormidoH: 7, cochilos: [] } })
+    expect(M.vfcDaNoite({ horas }, sono(`${d} 00:00:00 -0300`, `${d} 07:00:00 -0300`), d)).toBe(60)
+    // deitou às 23h20 da véspera e acordou às 6h40: entram das 0 h às 6 h de hoje (a hora das 23 h não é inteira de sono)
+    expect(M.vfcDaNoite({ horas }, sono(`${dia(1)} 23:20:00 -0300`, `${d} 06:40:00 -0300`), d)).toBe(60)
+    // deitou às 22 h: a hora cheia das 23 h da véspera entra
+    expect(M.vfcDaNoite({ horas }, sono(`${dia(1)} 22:00:00 -0300`, `${d} 01:00:00 -0300`), d)).toBe(80)
+    expect(M.vfcDaNoite({ horas }, sono(`${d} 06:00:00 -0300`, `${d} 10:00:00 -0300`), d)).toBe(40)       // 6 h e 7 h a 60, 8 h e 9 h a 20
+    expect(M.vfcDaNoite({ horas }, sono(`${d} 02:10:00 -0300`, `${d} 02:50:00 -0300`), d)).toBeNull()    // nenhuma hora cheia
+    expect(M.vfcDaNoite({ horas }, {}, d)).toBeNull()
+    expect(M.vfcDaNoite({ horas }, { [d]: { inicio: `${d} 00:00:00 -0300`, fim: `${d} 07:00:00 -0300`, soNaCama: true } }, d)).toBeNull()
+    expect(M.vfcDaNoite({}, sono(`${d} 00:00:00 -0300`, `${d} 07:00:00 -0300`), d)).toBeNull()
+  })
+  it('a hora em que a pessoa ficou acordada 10 minutos ou mais não entra na HRV da noite', () => {
+    const d = dia(0)
+    // dormiu das 0 h às 7 h; a leitura das 3 h é a de quem levantou (80); as outras, 40
+    const horas = { [d]: Array.from({ length: 24 }, (_, h) => ({ vfc: h === 3 ? 80 : 40 })) }
+    const noite = fonte => ({ [d]: { inicio: `${d} 00:00:00 -0300`, fim: `${d} 07:00:00 -0300`, dormidoH: 6.5, cochilos: [], fonte } })
+    const acordado = (de, ate, fonte = 'Relógio') => ({ inicio: `${d} ${de}:00 -0300`, fim: `${d} ${ate}:00 -0300`, estagio: 'Awake', fonte })
+    const com = (trechosSono, fonte = 'Relógio') => M.vfcDaNoite({ horas, trechosSono }, noite(fonte), d)
+    expect(com([])).toBeCloseTo((6 * 40 + 80) / 7, 9)                                  // sem despertar, as sete horas entram
+    expect(com([acordado('03:10', '03:30')])).toBe(40)                                 // 20 min acordado às 3 h: a hora sai
+    expect(com([acordado('03:10', '03:20')])).toBe(40)                                 // 10 min já tiram
+    expect(com([acordado('03:10', '03:19')])).toBeCloseTo((6 * 40 + 80) / 7, 9)        // 9 min, não
+    expect(com([acordado('03:10', '03:15'), acordado('03:40', '03:45')])).toBe(40)     // dois despertares somam
+    expect(com([acordado('02:55', '03:05')])).toBeCloseTo((6 * 40 + 80) / 7, 9)        // 5 min em cada hora: nenhuma sai
+    expect(com([acordado('02:50', '03:10')])).toBe(40)                                 // 10 min em cada uma: saem as duas
+    expect(com([{ ...acordado('03:10', '03:30'), estagio: 'Core' }])).toBeCloseTo((6 * 40 + 80) / 7, 9)   // dormindo não tira
+    expect(com([acordado('03:10', '03:30', 'Outro app')])).toBeCloseTo((6 * 40 + 80) / 7, 9)             // só a fonte da noite vale
+    expect(com([acordado('00:00', '07:00')])).toBeNull()                               // acordado a noite toda: sem HRV da noite
+    // o relógio nem sempre escreve o despertar: o buraco sem trecho no meio do sono conta como acordado
+    const dormindo = (de, ate, fonte) => ({ ...acordado(de, ate, fonte), estagio: 'Core' })
+    for (const volta of ['03:10', '03:40', '04:09']) expect(com([dormindo('04:10', '07:00'), dormindo('00:00', '03:00')].map(t => (t.inicio.includes('04:10') ? dormindo(volta, '07:00') : t)))).toBe(40)
+    expect(com([dormindo('00:00', '03:00'), dormindo('03:09', '07:00')])).toBeCloseTo((6 * 40 + 80) / 7, 9)       // 9 min, não
+    expect(com([dormindo('00:00', '03:30'), dormindo('01:00', '02:00'), dormindo('03:30', '07:00')])).toBeCloseTo((6 * 40 + 80) / 7, 9)   // trecho dentro de outro não abre buraco
+    expect(com([dormindo('00:00', '03:00'), dormindo('03:00', '03:40', 'Outro app'), dormindo('03:40', '07:00')])).toBe(40)               // o outro app não tapa o buraco
+    expect(com([dormindo('00:00', '07:00'), { ...acordado('03:10', '03:12', 'iPhone'), estagio: 'In Bed' }, { ...acordado('05:00', '05:30', 'iPhone'), estagio: 'In Bed' }], 'iPhone')).toBeCloseTo((6 * 40 + 80) / 7, 9)   // na cama não é sono nem despertar
+    expect(M.ACORDADO_MIN).toBe(10)
+  })
+  it('a HRV do dia todo não entra: sem leitura dormindo, ou com menos de 7 noites, o fator falta', () => {
+    const d = dados()
+    const soDeDia = { ...d, horas: Object.fromEntries(Object.keys(d.dias).map(k => [k, Array.from({ length: 24 }, (_, h) => (h >= 9 ? { vfc: 80 } : {}))])) }
+    expect(M.idadeBiologica(soDeDia, noites(0), dia(0), perfil).faltam.map(f => f.id)).toContain('vfc')
+    const noitesDe = n => Object.fromEntries(Object.entries(noites(0)).filter(([k]) => k > dia(n)))
+    expect(fator(M.idadeBiologica(d, noitesDe(7), dia(0), perfil), 'vfc')).toMatchObject({ n: 7 })
+    expect(M.idadeBiologica(d, noitesDe(6), dia(0), perfil).faltam.map(f => f.id)).toContain('vfc')
+    // de dia baixa, de noite alta: vale a da noite
+    const mista = { ...d, horas: Object.fromEntries(Object.keys(d.dias).map(k => [k, Array.from({ length: 24 }, (_, h) => ({ vfc: h < 7 ? 60 : 25 }))])) }
+    expect(fator(M.idadeBiologica(mista, noites(0), dia(0), perfil), 'vfc').valor).toBe(60)
+    // uma noite fora da curva não puxa o número: vale a mediana das noites, não a média
+    const comPico = { ...d, horas: Object.fromEntries(Object.keys(d.dias).map(k => [k, Array.from({ length: 24 }, () => ({ vfc: k === dia(3) ? 300 : 40 }))])) }
+    expect(fator(M.idadeBiologica(comPico, noites(0), dia(0), perfil), 'vfc')).toMatchObject({ valor: 40, n: 30 })
   })
   it('dormir demais custa mais que dormir de menos, como no estudo', () => {
     const dormindo = horas => Object.fromEntries(Object.entries(noites(0)).map(([d, n]) => [d, { ...n, dormidoH: horas }]))
@@ -341,8 +476,58 @@ describe('o treino como ele chega do servidor', () => {
     expect(velho.zonasTxt.relogio).toBe(novo.zonasTxt.relogio)
     expect(novo.zonasTxt.relogio).toContain(`zona 2 de ${novo.zonasFc.zonas[1].de} a`)
     const semIdade = L.treino({ ...e, perfil: { ...e.perfil, nascimento: null } }, treinos[1].id)
-    expect(semIdade.zonasTxt.origem).toContain('a maior já vista em treino')
+    expect(semIdade.zonasTxt.origem).toContain('FC máxima 171, a maior vista em treino no ano até o dia deste treino. Repouso 70.')
     expect(semIdade.zonasTxt.origem).toContain('Com a data de nascimento em Sobre mim, as zonas ficam mais certas.')
+  })
+  it('com treinos aeróbicos no limite que não chegaram na fórmula, a FC máxima baixa e a frase diz a prova', () => {
+    const serieFc = Array.from({ length: 40 }, (_, i) => [i * 60, 140, 150, 160])
+    const noLimite = (fcMax, quando = [9, 5, 0]) => quando.map(n => corrida(n, { esforco: 9, fcMax, serieFc }))
+    const [vistos, baixos] = [noLimite(171), noLimite(150)]
+    const x = L.treino(comTreinos(vistos), vistos[2].id)
+    expect(x.zonasFc).toMatchObject({ fcMax: 171, origem: 'treinos', formula: 182, noLimite: 3 })
+    expect(x.zonasTxt.origem).toContain('FC máxima 171, a maior vista em treino no último ano. Pela idade seria 182, mas você marcou esforço 9 ou 10 em 3 treinos aeróbicos e o coração não chegou lá. Repouso')
+    // muito abaixo da fórmula, baixa só 20, e a frase diz até onde o coração foi
+    expect(L.treino(comTreinos(baixos), baixos[2].id).zonasTxt.origem)
+      .toContain('FC máxima 162. Pela idade seria 182, mas você marcou esforço 9 ou 10 em 3 treinos aeróbicos no último ano e o coração não passou de 150. O app baixa no máximo 20 bpm. Repouso')
+    // o primeiro dos três ainda não tinha a prova: as zonas dele são as da idade
+    expect(L.treino(comTreinos(vistos), vistos[0].id).zonasFc).toMatchObject({ fcMax: 182, origem: 'idade' })
+    expect(janelaDe(comTreinos(vistos), vistos[2].id)).toContain('você marcou esforço 9 ou 10 em 3 treinos aeróbicos e o coração não chegou lá')
+    // num treino que não é o de agora, o ano da FC máxima é contado até ele, e a frase diz isso
+    const antigos = noLimite(171, [30, 25, 20])
+    expect(L.treino(comTreinos(antigos), antigos[2].id).zonasTxt.origem)
+      .toContain('FC máxima 171, a maior vista em treino no ano até o dia deste treino. Pela idade seria 182, mas você marcou esforço 9 ou 10 em 3 treinos aeróbicos e o coração não chegou lá.')
+    const antigosBaixos = noLimite(150, [30, 25, 20])
+    expect(L.treino(comTreinos(antigosBaixos), antigosBaixos[2].id).zonasTxt.origem)
+      .toContain('mas você marcou esforço 9 ou 10 em 3 treinos aeróbicos no ano até o dia deste treino e o coração não passou de 150.')
+    // o último dado é o dia do treino, mas ele já ficou para trás: o ano da frase é o do treino, e não o de hoje
+    expect(L.treino({ ...comTreinos(vistos), real: '2027-02-18' }, vistos[2].id).zonasTxt.origem).toContain('a maior vista em treino no ano até o dia deste treino.')
+    expect(L.treino({ ...comTreinos(vistos), real: '2026-12-22' }, vistos[2].id).zonasTxt.origem).toContain('a maior vista em treino no último ano.')
+    // nota 8 não prova: a FC máxima fica a da idade, e a frase não inventa prova
+    const fortes = [9, 5, 0].map(n => corrida(n, { esforco: 8, fcMax: 171, serieFc }))
+    expect(L.treino(comTreinos(fortes), fortes[2].id).zonasTxt.origem).toContain('FC máxima 182, pela sua idade. Repouso')
+  })
+  it('a sugestão para o relógio usa o dia do último treino quando ele é mais novo que as medidas de repouso', () => {
+    // hoje (20 dez) já tem treino, com FC máxima acima da fórmula, mas ainda não tem HRV nem FC em repouso: o "hoje" do app é 19 dez
+    const t = corrida(0, { fcMax: 198, serieFc: Array.from({ length: 40 }, (_, i) => [i * 60, 140, 150, 160]) })
+    const e = comTreinos([t], { hoje: ha(1), sono: (d, _, faltam) => (faltam ? {} : null), mudar: (o, _, __, faltam) => { if (!faltam) o.vfc = o.fcRepouso = undefined } })
+    expect(L.diaDasZonas(e)).toBe(HOJE)
+    const x = L.treino(e, t.id)
+    expect(x.zonasFc).toMatchObject({ fcMax: 198, origem: 'vista' })
+    expect(x.zonasTxt.relogio).toContain(`Com os dados de hoje: zona 2 de ${x.zonasFc.zonas[1].de} a ${x.zonasFc.zonas[1].ate - 1},`)
+  })
+  it('a sugestão diz de quando são os dados se não são de hoje, e não segue o dia que se olha', () => {
+    const serieFc = Array.from({ length: 40 }, (_, i) => [i * 60, 140, 150, 160])
+    const t = corrida(1, { serieFc })
+    const parado = comTreinos([t], { real: '2026-12-30' })                             // as medidas pararam em 20 dez; hoje é 30 dez
+    expect(L.diaDasZonas(parado)).toBe(HOJE)
+    expect(L.treino(parado, t.id).zonasTxt.relogio).toContain('Com os dados até 20 dez: zona 2 de')
+    // olhando um dia antigo, em que o repouso era outro, a sugestão continua a de agora
+    const dois = [corrida(40, { serieFc }), corrida(1, { serieFc })]
+    const e = comTreinos(dois, { mudar: (o, _, __, faltam) => { if (faltam < 28) o.fcRepouso = 70 } })
+    const agora = L.treino(e, dois[1].id).zonasTxt.relogio
+    expect(agora).toContain('Com os dados de hoje: zona 2 de')
+    expect(L.treino({ ...e, dia: ha(35) }, dois[0].id).zonasTxt.relogio).toBe(agora)
+    expect(L.diaDasZonas({ ...e, dia: ha(35) })).toBe(HOJE)
   })
   it('queda pequena depois do treino vem com o aviso que evita a conclusão errada', () => {
     const e = comTreinos([corrida(1, { queda1min: 8 })])
@@ -502,6 +687,11 @@ describe('o dia que se olha', () => {
     const e = comTreinos([{ ...corrida(0), inicio: '2026-12-21 08:00:00 -0300' }], { real: '2026-12-21' })
     expect(L.ateQuando(e)).toBe('2026-12-21')
     expect(R.treinar(e).fatos[0][1]).toBe('1 treino, 40 min')
+    // treino com data depois de hoje (relógio do aparelho errado) não leva a lista nem as zonas para o futuro
+    const doFuturo = { ...corrida(0), id: 'do-futuro', inicio: '2026-12-25 08:00:00 -0300' }
+    const errado = comTreinos([doFuturo, { ...corrida(0), inicio: '2026-12-21 08:00:00 -0300' }], { real: '2026-12-22' })
+    expect([L.ateQuando(errado), L.diaDasZonas(errado)]).toEqual(['2026-12-21', '2026-12-21'])
+    expect([L.ateQuando(comTreinos([doFuturo], { real: '2026-12-22' })), L.diaDasZonas(comTreinos([doFuturo], { real: '2026-12-22' }))]).toEqual([HOJE, HOJE])
   })
   it('hoje sem a noite: a nota falta, os treinos contam, e nada quebra', () => {
     const ts = [corrida(0), ...rotina(56, 2)]

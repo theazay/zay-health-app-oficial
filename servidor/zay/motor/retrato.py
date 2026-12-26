@@ -5,8 +5,9 @@ no formato que o motor (src/motor/) espera. O servidor serve em GET /api/retrato
 (só local) e guarda em memória até chegar envio novo (ver Contexto.retrato).
 
   dias[AAAA-MM-DD]   um número por métrica por dia (somas, médias, mín/máx)
-  horas[AAAA-MM-DD]  24 baldes por dia desde o relógio (FC mín/méd/máx, passos, energia):
-                     do Health Auto Export quando houver, senão do export (amostra crua)
+  horas[AAAA-MM-DD]  24 baldes por dia desde o relógio (FC mín/méd/máx, passos, energia, HRV):
+                     do Health Auto Export quando houver, senão do export (amostra crua).
+                     A HRV por hora serve para separar a da noite (motor/idade.js, vfcDaNoite)
   trechosSono        trechos de sono (estágios) — as noites saem do motor
   treinos, eventos   treinos com rota simplificada; alertas, ECG, áudio, atenção plena
 
@@ -132,6 +133,10 @@ def _montar(con):
                 horas[d][h][chave] = round(horas[d][h].get(chave, 0) + v, 1)
         elif m in MEDIA:
             acum[(d, MEDIA[m])]["media"].append(v)
+            if m == "heart_rate_variability":
+                h = hora_local(r["inicio_local"])
+                if d >= limite_horas and h is not None:
+                    horas[d][h]["vfc"] = round(v, 1)
     for (d, campo), grupos in acum.items():
         if grupos.get("soma"):
             dias[d][campo] = round(sum(grupos["soma"]), 2)
@@ -173,12 +178,13 @@ def _montar(con):
         dias[d].setdefault("fcMax", max(vs))
         dias[d].setdefault("fcMed", round(sum(vs) / len(vs), 1))
 
-    # 2b) baldes por hora a partir do export cru (FC, passos, energia) nos dias sem HAE
+    # 2b) baldes por hora a partir do export cru (FC, passos, energia, HRV) nos dias sem HAE
     fc_hora = defaultdict(list)
+    vfc_hora = defaultdict(list)
     soma_hora = defaultdict(float)            # (dia, hora, campo, fonte) → soma
     for r in con.execute("SELECT metrica, inicio_local, unidade, valor, fonte FROM amostras"
                          " WHERE agrupamento = 'export' AND inicio_local >= ?"
-                         " AND metrica IN ('heart_rate', 'step_count', 'active_energy')",
+                         " AND metrica IN ('heart_rate', 'step_count', 'active_energy', 'heart_rate_variability')",
                          (limite_horas,)):
         d, h = dia_local(r["inicio_local"]), hora_local(r["inicio_local"])
         if d is None or h is None or r["valor"] is None:
@@ -186,11 +192,16 @@ def _montar(con):
         if r["metrica"] == "heart_rate":
             if not horas.get(d) or not any("fc" in b for b in horas[d]):
                 fc_hora[(d, h)].append(r["valor"])
+        elif r["metrica"] == "heart_rate_variability":
+            if d not in fontes_hours.get("heart_rate_variability", ()):
+                vfc_hora[(d, h)].append(r["valor"])
         else:
             campo = "passos" if r["metrica"] == "step_count" else "energia"
             soma_hora[(d, h, campo, r["fonte"])] += kcal(r["valor"], r["unidade"], r["metrica"])
     for (d, h), vs in fc_hora.items():
         horas[d][h]["fc"] = [min(vs), round(sum(vs) / len(vs), 1), max(vs)]
+    for (d, h), vs in vfc_hora.items():
+        horas[d][h]["vfc"] = round(sum(vs) / len(vs), 1)
     melhor_hora = {}
     for (d, h, campo, _), v in soma_hora.items():
         melhor_hora[(d, h, campo)] = max(melhor_hora.get((d, h, campo), 0), v)

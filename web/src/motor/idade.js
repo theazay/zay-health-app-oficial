@@ -11,7 +11,7 @@
 //
 // Medida rara não vale para sempre: cada fator pode dizer a sua `forca` (0 a 1). A medida antiga
 // leva só essa parte dos anos dela, e a margem de erro cresce na mesma proporção, até a de quem
-// não tem a medida. É o caso do VO₂ máx depois de um mês e do peso velho ou sem data.
+// não tem a medida. É o caso do VO₂ máx depois de um mês sem medir e do peso velho ou sem data.
 import { mediana } from './base.js'
 import { somarDias } from './tempo.js'
 import { idadeEm } from './treinos.js'
@@ -34,7 +34,7 @@ export const FONTES = {
   yin: ['Yin, JAHA 2017', 'https://pubmed.ncbi.nlm.nih.gov/28889101/'],
   windred: ['Windred, Sleep 2024', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10782501/'],
   bmi: ['Global BMI Mortality, Lancet 2016', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4995441/'],
-  hrv: ['HRV no Apple Watch, 2024', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC11478500/'],
+  hillebrand: ['Hillebrand, Europace 2013', 'https://pubmed.ncbi.nlm.nih.gov/23370966/'],
 }
 
 /** Interpola y em pontos [[x, y]] ordenados; fora deles, o valor da ponta. */
@@ -49,15 +49,29 @@ export function interpolar(pontos, x) {
 }
 
 /**
- * VO₂ máx mediano de quem usa Apple Watch, para a idade e o sexo: as duas retas da figura S1 de "Development of Health
- * Age" (Apple, dez/2026), lidas do desenho do PDF, dos 18 aos 80 anos. O relógio estima abaixo do teste de esteira, então
- * a tabela de laboratório envelhecia quem está na mediana: a régua tem de ser do mesmo aparelho que mede.
+ * VO₂ máx mediano para a idade e o sexo, medido com Apple Watch: as duas retas da figura S1 de "Development of Health Age"
+ * (Apple, dez/2026), lidas do desenho do PDF, dos 18 aos 80 anos. A mediana é a dos participantes do estudo da Apple que não
+ * relataram doença do coração nem do pulmão, com peso para imitar a população adulta dos EUA. O relógio estima abaixo do teste
+ * de esteira, então a tabela de laboratório envelhecia quem está na mediana: a régua tem de ser do mesmo aparelho que mede.
  */
 export function vo2Esperado(idade, sexo) {
   return interpolar(sexo === 'F' ? [[18, 29.9], [80, 23.6]] : [[18, 39.9], [80, 25.2]], idade)
 }
 
-/** VO₂ máx: até `janela` dias vale a mediana do que foi medido; daí a última medida perde força em linha reta e, em `fim`, sai. */
+/**
+ * HRV (SDNN) mediana DA NOITE para a idade e o sexo: as duas curvas da mesma figura S1, dos mesmos participantes, lidas do
+ * desenho do PDF. Só serve para comparar com a HRV medida dormindo (`vfcDaNoite`): a do dia todo mistura leituras acordado.
+ */
+export function vfcEsperada(idade, sexo) {
+  return interpolar(sexo === 'F'
+    ? [[18.1, 43.6], [26.8, 40.6], [60.8, 27.3], [71.1, 25], [79.6, 24.1]]
+    : [[18.1, 51.2], [33.2, 40.8], [58.8, 28.9], [79.6, 28.2]], idade)
+}
+
+/**
+ * VO₂ máx: vale a mediana dos `janela` dias que terminam na última medida. Passados `janela` dias sem medida nova, ela perde
+ * força em linha reta e, em `fim`, sai. `aviso`: a partir de quantos dias a tela chama a atenção para a idade da medida.
+ */
 export const VO2 = { janela: 30, fim: 90, aviso: 14 }
 
 function valores(dados, campo, dia, janela) {
@@ -77,6 +91,61 @@ export function ultimaMedida(dados, campo, dia, limite = 730) {
     if (ok(v)) return { valor: v, dia: d, ha: i }
   }
   return null
+}
+
+const HORA = 3600e3
+// o relógio de parede como eixo: é a hora local que importa, sem fuso
+const instante = txt => Date.parse(`${txt.slice(0, 10)}T${txt.slice(11, 16)}:00Z`)
+
+/** A HRV vem por hora, sem o minuto da leitura: a hora com este tanto de minutos acordado pode ter sido lida acordado, e sai. */
+export const ACORDADO_MIN = 10
+const _acordado = new WeakMap()
+/**
+ * Minutos acordado em cada hora cheia do relógio de parede: Map('fonte|instante da hora' → min). Conta o trecho "Awake" e o
+ * buraco sem trecho nenhum entre dois pedaços do mesmo sono (até 2 h, a regra de motor/sono.js): ali também se estava de pé.
+ */
+function acordadoPorHora(trechos) {
+  let m = _acordado.get(trechos)
+  if (m) return m
+  m = new Map()
+  const somar = (fonte, ini, fim) => {
+    for (let h = Math.floor(ini / HORA) * HORA; h < fim; h += HORA) {
+      const chave = `${fonte}|${h}`
+      m.set(chave, (m.get(chave) || 0) + (Math.min(fim, h + HORA) - Math.max(ini, h)) / 60000)
+    }
+  }
+  const coberto = new Map()                                      // até onde cada fonte já tem trecho
+  const emOrdem = trechos.filter(t => t.estagio !== 'In Bed')
+    .map(t => ({ fonte: t.fonte || '', acordado: t.estagio === 'Awake', ini: instante(t.inicio), fim: instante(t.fim) }))
+    .filter(t => t.fim > t.ini).sort((a, b) => a.ini - b.ini)
+  for (const { fonte, acordado, ini, fim } of emOrdem) {
+    const ate = coberto.get(fonte)
+    if (ini > ate && ini - ate <= 2 * HORA) somar(fonte, ate, ini)
+    if (acordado) somar(fonte, ini, fim)
+    coberto.set(fonte, ate > fim ? ate : fim)
+  }
+  _acordado.set(trechos, m)
+  return m
+}
+
+/**
+ * A HRV da noite que termina em `dia`: a média das horas cheias dormidas no sono principal (`dados.horas[dia][h].vfc`).
+ * Hora em que a pessoa ficou `ACORDADO_MIN` minutos ou mais acordada não entra: a leitura pode ser de quando estava de pé.
+ * null sem sono medido pelo relógio ou sem leitura dentro dele.
+ */
+export function vfcDaNoite(dados, noites, dia) {
+  const n = noites[dia]
+  if (!n || n.soNaCama || !dados.horas) return null
+  const fim = instante(n.fim)
+  const acordado = Array.isArray(dados.trechosSono) ? acordadoPorHora(dados.trechosSono) : null
+  const vs = []
+  for (let t = Math.ceil(instante(n.inicio) / HORA) * HORA; t + HORA <= fim; t += HORA) {
+    if (acordado && (acordado.get(`${n.fonte || ''}|${t}`) || 0) >= ACORDADO_MIN) continue
+    const d = new Date(t)
+    const v = ((dados.horas[d.toISOString().slice(0, 10)] || [])[d.getUTCHours()] || {}).vfc
+    if (ok(v)) vs.push(v)
+  }
+  return vs.length ? media(vs) : null
 }
 
 const _sri = new WeakMap()
@@ -131,17 +200,20 @@ export const FATORES = [
   // acima ou abaixo da mediana valem uns 4 anos, a escala que a Apple usa
   { id: 'vo2max', nome: 'VO₂ máx', grupo: 'Condicionamento', un: 'ml/kg·min', casas: 1, peso: 0.7, teto: 5, erro: 3.2, erroSem: 5, fonte: 'kodama', fonteRef: 'ahms',
     dica: 'está entre os que mais pesam. Caminhada ou corrida ao ar livre de 20 min com o relógio costuma gerar nova medida; esteira não gera',
+    dicaFraca: 'caminhada ou corrida ao ar livre de 20 min com o relógio costuma gerar nova medida; esteira não gera',
     falta: `uma medida de VO₂ máx nos últimos ${VO2.fim} dias (caminhada ou corrida ao ar livre de 20 min)`,
     ler: c => {
-      const m = ultimaMedida(c.dados, 'vo2max', c.dia, VO2.fim - 1)
+      // medida rara: procura-se até `agora` e a idade dela se conta até `agora`, não até o fim da janela dos fatores diários
+      const m = ultimaMedida(c.dados, 'vo2max', c.agora, VO2.fim - 1)
       if (!m) return null
-      // a estimativa do relógio balança de um treino para o outro: no mês vale a mediana, não a última
-      const vs = valores(c.dados, 'vo2max', c.dia, VO2.janela + 1)
-      const valor = vs.length ? mediana(vs) : m.valor
+      // a estimativa do relógio balança de um treino para o outro: vale a mediana do mês que termina na última medida, não ela
+      // sozinha. A janela anda com a medida, não com o dia que se olha: sem medida nova o valor fica parado e só a força cai
+      const vs = valores(c.dados, 'vo2max', m.dia, VO2.janela + 1)
+      const valor = mediana(vs)
       const forca = m.ha <= VO2.janela ? 1 : (VO2.fim - m.ha) / (VO2.fim - VO2.janela)
       const ref = vo2Esperado(c.idade, c.sexo)
       return {
-        valor, ref, hr: Math.pow(0.87, (valor - ref) / 3.5), medidoEm: m.dia, ha: m.ha, forca, medidas: vs.length || 1, validade: VO2.fim,
+        valor, ref, hr: Math.pow(0.87, (valor - ref) / 3.5), medidoEm: m.dia, ha: m.ha, forca, medidas: vs.length, validade: VO2.fim,
         avisar: m.ha >= VO2.aviso, refNome: 'típico da sua idade',
       }
     } },
@@ -164,15 +236,22 @@ export const FATORES = [
       const v = mediana(vs)
       return { valor: v, ref: 22, hr: Math.pow(1.09, (22 - v) / 10), n: vs.length, unN: 'treinos', refNome: 'referência' }
     } },
-  { id: 'vfc', nome: 'HRV (SDNN)', grupo: 'Coração', un: 'ms', casas: 0, peso: 1, teto: 1.5, erro: 1, erroSem: 1, fonte: 'hrv',
-    dica: 'sobe com sono regular, menos álcool e treino bem dosado. Pesa pouco: falta estudo que ligue o valor do pulso a anos',
-    falta: '7 dias de HRV no último mês',
+  // a régua da Apple é a da HRV dormindo, então o que entra aqui é a HRV da noite, não a do dia todo. No estudo do risco, 1% a
+  // mais de SDNN vai com cerca de 1% a menos de risco de um evento do coração; é outro desfecho (não é morte por qualquer
+  // causa) e não foi medido com relógio, então entra um quinto disso (o 0,2) e o teto é baixo
+  { id: 'vfc', nome: 'HRV da noite', grupo: 'Coração', un: 'ms', casas: 0, peso: 1, teto: 1.5, erro: 1, erroSem: 1, fonte: 'hillebrand', fonteRef: 'ahms',
+    dica: 'sobe com sono regular, menos álcool e treino bem dosado. Pesa pouco: o estudo é sobre risco do coração e não foi feito com relógio',
+    falta: '7 noites com HRV no último mês, dormindo com o relógio',
     ler: c => {
-      const vs = valores(c.dados, 'vfc', c.dia, 30)
+      const vs = []
+      for (let i = 0; i < 30; i++) {
+        const v = vfcDaNoite(c.dados, c.noites, somarDias(c.dia, -i))
+        if (ok(v)) vs.push(v)
+      }
       if (vs.length < 7) return null
       const v = mediana(vs)
-      const ref = interpolar([[30, 41], [70, 21]], c.idade)      // já sem os ~8 ms que o relógio mede a menos
-      return { valor: v, ref, hr: Math.exp(-0.2 * (v - ref) / ref), n: vs.length, unN: 'dias', refNome: 'típico da sua idade' }
+      const ref = vfcEsperada(c.idade, c.sexo)
+      return { valor: v, ref, hr: Math.exp(-0.2 * (v - ref) / ref), n: vs.length, unN: 'noites', refNome: 'típico da sua idade' }
     } },
   { id: 'passos', nome: 'Passos por dia', grupo: 'Movimento', un: '', casas: 0, peso: 0.5, teto: 3, erro: 0.7, erroSem: 1.5, fonte: 'paluch',
     dica: 'o ganho é maior saindo do pouco: de 4 para 7 mil vale mais que de 9 para 12 mil', falta: '10 dias de passos no último mês',
@@ -221,8 +300,8 @@ export const FATORES = [
   { id: 'imc', nome: 'IMC', grupo: 'Corpo', un: 'kg/m²', casas: 1, peso: 0.7, teto: 5, erro: 0.7, erroSem: 2, fonte: 'bmi',
     dica: 'não distingue músculo de gordura. Registre o peso de vez em quando para a conta acompanhar você', falta: 'altura e peso',
     ler: c => {
-      const alt = ok(c.alturaCm) ? c.alturaCm : (ultimaMedida(c.dados, 'alturaCm', c.dia, 3650) || {}).valor
-      const p = c.peso || ultimaMedida(c.dados, 'pesoKg', c.dia)
+      const alt = ok(c.alturaCm) ? c.alturaCm : (ultimaMedida(c.dados, 'alturaCm', c.agora, 3650) || {}).valor
+      const p = c.peso || ultimaMedida(c.dados, 'pesoKg', c.agora)
       if (!alt || !p) return null
       const v = p.valor / Math.pow(alt / 100, 2)
       const hr = v > 25 ? Math.pow(1.34, (v - 25) / 5) : v < 20 ? Math.pow(1.34, (20 - v) / 5) : 1
@@ -257,11 +336,16 @@ export const DE_FORA = [
  * perfil = {nascimento 'AAAA-MM-DD', sexo 'M'|'F', alturaCm?}; peso = {valor, dia, ha} ou, sem data, {valor, fixo: true}; opcional.
  * → estado 'pronto' {idade, bio, dif, margem, fatores, faltam, parcial} | 'sem-perfil' | 'sem-dados'
  * `parcial`: a conta saiu sem VO₂ máx recente. Vale, mas falta nela o fator mais ligado ao condicionamento.
+ *
+ * São dois dias. `dia` é onde terminam as janelas dos fatores de todo dia (passos, FC em repouso, sono…): o último dia com
+ * dado. `agora` (por padrão o mesmo) é o dia do calendário: até ele se contam a idade da pessoa e a idade das medidas raras, o
+ * VO₂ máx e o peso. Assim quem fica semanas sem enviar não perde os fatores de todo dia (a idade não muda sozinha), mas a
+ * medida rara envelhece de verdade, e a que chegou depois de `dia` já vale.
  */
-export function idadeBiologica(dados, noites, dia, perfil, peso = null) {
-  const idade = perfil && idadeEm(perfil.nascimento, dia)
+export function idadeBiologica(dados, noites, dia, perfil, peso = null, agora = dia) {
+  const idade = perfil && idadeEm(perfil.nascimento, agora)
   if (!idade || idade < 18 || !['M', 'F'].includes(perfil.sexo)) return { estado: 'sem-perfil', fatores: [], faltam: [] }
-  const c = { dados, noites, dia, idade, sexo: perfil.sexo, alturaCm: perfil.alturaCm, peso }
+  const c = { dados, noites, dia, agora, idade, sexo: perfil.sexo, alturaCm: perfil.alturaCm, peso }
   const fatores = []
   const faltam = []
   let erro2 = 4                                  // o modelo, sozinho, já erra uns 2 anos
@@ -282,13 +366,15 @@ export function idadeBiologica(dados, noites, dia, perfil, peso = null) {
   return { estado: 'pronto', idade, bio: idade + dif, dif, margem: Math.sqrt(erro2), fatores, faltam, parcial: !fatores.some(f => f.id === 'vo2max') }
 }
 
-/** A idade biológica de 30 em 30 dias, até `dia` (só onde dá para calcular). */
-export function historicoDaIdade(dados, noites, dia, perfil, pesoEm = () => null, pontos = 12) {
+/** A idade biológica de 30 em 30 dias, até `dia` (só onde dá para calcular). O último ponto é a conta de `dia` com o `agora`
+ *  dela (ver idadeBiologica), em `ate`; nos outros, o dia do ponto vale pelos dois. */
+export function historicoDaIdade(dados, noites, dia, perfil, pesoEm = () => null, pontos = 12, agora = dia) {
   const saida = []
   for (let i = pontos - 1; i >= 0; i--) {
     const d = somarDias(dia, -30 * i)
-    const r = idadeBiologica(dados, noites, d, perfil, pesoEm(d))
-    if (r.estado === 'pronto') saida.push({ dia: d, ...r })
+    const ate = i ? d : agora
+    const r = idadeBiologica(dados, noites, d, perfil, pesoEm(ate), ate)
+    if (r.estado === 'pronto') saida.push({ dia: d, ate, ...r })
   }
   return saida
 }

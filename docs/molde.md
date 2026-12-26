@@ -25,7 +25,7 @@ Estes arquivos são a segurança do conjunto. Copie, troque só nome/prefixo/por
 - os e-mails: todos no modelo de `cartas.py`. Troque `NOME`, `COR`, `BAIXAR` e as frases do convite, e desenhe o banner do app
   com `ferramentas/banner.ps1 -Nome Outro -Cor '#b99cff'` (sai em `servidor/zay/cartas_img/banner.png` e vai dentro do e-mail)
 - `implantar/`, `app/` (janela do PC e instalador), `ferramentas/dev.py` e `assinatura.ps1`
-- de `web/src/interface/`: `areas/entrada/`, `areas/ajustes/`, `areas/ia/`, `areas/iphone/avisos.jsx` e `acao.js`; de `web/src/nucleo/`: `ponte.js` e
+- de `web/src/interface/`: `areas/entrada/`, `areas/ajustes/`, `areas/ia/`, `areas/iphone/avisos.jsx`, `termo.jsx` e `acao.js`; de `web/src/nucleo/`: `ponte.js` e
   `sessao.js` (até a 0.7.0 as telas de conta moravam em `web/src/conta/`)
 - os testes de contas, acesso, administração, cofre, IA e implantação
 
@@ -36,7 +36,7 @@ Achou um defeito no que veio copiado? Conserte no seu projeto e diga no relatór
 - `motor/`: as regras do app, trazidas da versão local **sem reescrever**, com os testes dela
 - `pessoa.py`: os bancos da pessoa, sempre abertos pelo cofre. Um SQLCipher por pessoa
 - as telas do app, trazidas da versão local com a identidade visual dela
-- o termo do cadastro: diz a verdade sobre os dados daquele app (`TERMO` muda junto)
+- o termo do cadastro: diz a verdade sobre os dados daquele app (`VERSAO_DO_TERMO` e `TERMO` mudam juntos, e `NOVIDADES` diz o que entrou)
 - `ia.py`: o que vai para a IA e como é validado
 
 ## Regras de produto

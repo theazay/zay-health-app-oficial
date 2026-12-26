@@ -13,6 +13,8 @@ let assinar
 vi.mock('react', async original => ({ ...await original(), useSyncExternalStore: (a, foto) => { assinar = a; return foto() }, useLayoutEffect() {} }))
 // o que a tela desenhou, com as funções que o HTML não mostra: [tipo, props]
 const { desenhados } = vi.hoisted(() => ({ desenhados: [] }))
+let conta = { termo: '2026-12-25.2' }
+vi.mock('../src/nucleo/sessao.js', async original => ({ ...await original(), useSessao: () => ({ pessoa: conta }) }))
 vi.mock('react/jsx-dev-runtime', async original => {
   const r = await original()
   return { ...r, jsxDEV: (tipo, props, ...x) => { desenhados.push([tipo, props]); return r.jsxDEV(tipo, props, ...x) } }
@@ -60,6 +62,19 @@ describe('para onde um recado leva', () => {
     const c = { ...CATALOGO, consultas: { ...CATALOGO.consultas, peso: { tela: 'habitos' }, atividade: { tela: 'treinos' }, treinos: { tela: 'treinos' } } }
     expect(L.destinosDe(['habitos'], ['peso'], c).map(d => d.rota)).toEqual(['perfil'])
     expect(L.destinosDe(['treinos'], ['atividade', 'treinos'], c).map(d => d.rota)).toEqual(['falta', 'treinar'])
+  })
+  it('a consulta um a um leva à mesma pergunta que o resumo do assunto dela', () => {
+    const tela = { peso: 'habitos', pesagens: 'habitos', atividade: 'treinos', movimento_dia_a_dia: 'treinos', treinos: 'treinos', treino_a_treino: 'treinos', sono: 'sono', noite_a_noite: 'sono',
+      recuperacao: 'coracao', coracao_dia_a_dia: 'coracao', agua: 'alimentacao', agua_dia_a_dia: 'alimentacao' }
+    const c = { ...CATALOGO, consultas: Object.fromEntries(Object.entries(tela).map(([id, t]) => [id, { tela: t }])) }
+    const leva = id => L.destinosDe([tela[id]], [id], c)
+    for (const [resumo, umAUm] of [['peso', 'pesagens'], ['atividade', 'movimento_dia_a_dia'], ['treinos', 'treino_a_treino'], ['sono', 'noite_a_noite'], ['recuperacao', 'coracao_dia_a_dia'], ['agua', 'agua_dia_a_dia']]) {
+      expect(leva(umAUm), umAUm).toEqual(leva(resumo))
+      const fonte = readFileSync(new URL('../../servidor/zay/agentes_app.py', import.meta.url), 'utf8')
+      expect(fonte).toMatch(new RegExp(`"${umAUm}": \\{[^}]*?\\}[^}]*?"tela": "${tela[umAUm]}"`, 's'))
+    }
+    expect(leva('pesagens')[0].rota).toBe('perfil')
+    expect(leva('movimento_dia_a_dia')[0].rota).toBe('falta')
   })
   it('tela desconhecida leva ao começo, sem repetir e sem quebrar', () => {
     expect(rotas(['central', 'constructor', 'sono', 'sono'])).toEqual(['hoje', 'dormi'])
@@ -593,7 +608,7 @@ describe('a tela', () => {
   it('a conversa mostra quem falou, para onde leva e a frase de privacidade', () => {
     const t = textoDaJanela('conversa')
     expect(t).toMatch(/^Conversa/)
-    for (const x of ['Água abaixo da meta', 'novo', 'Faltam 1.600 ml de água', 'Bebi e comi bem?', 'A IA recusou a chave: confira em Ajustes > IA.', 'Do app vão só resumos em números. Não é diagnóstico.']) expect(t).toContain(x)
+    for (const x of ['Água abaixo da meta', 'novo', 'Faltam 1.600 ml de água', 'Bebi e comi bem?', 'A IA recusou a chave: confira em Ajustes > IA.', 'Do app vão só os números de que a pergunta precisa. Não é diagnóstico.']) expect(t).toContain(x)
   })
   it('com a IA desligada, recados e agentes continuam à vista', async () => {
     await ligar({ ia: false })
@@ -621,6 +636,31 @@ describe('a tela', () => {
     expect(textoDe(html(x.corpo))).toContain('Continuando de onde você parou.')
     expect(textoDe(html(x.corpo))).toContain('O que você escreve aqui vai para a IA que você escolheu.')
     expect(janela('agente', { dados: L.paraEditar({}), chave: 'agente:novo' }).titulo).toBe('Novo agente')
+  })
+  it('quem não aceitou o termo novo vê quais consultas dependem dele, e o que elas mandam até lá', () => {
+    const corpo = () => html(janela('agente', { dados: L.paraEditar({}), chave: 'agente:novo' }).corpo)
+    // a lista da tela é a do servidor
+    const fonte = readFileSync(new URL('../../servidor/zay/agentes_app.py', import.meta.url), 'utf8')
+    const consultas = fonte.slice(fonte.indexOf('\nCONSULTAS = {')).split(/\n {4}"(\w+)": \{/).slice(1)
+    const doServidor = consultas.filter((_, i) => i % 2 === 0).filter((_, i) => /"detalhe": True/.test(consultas[i * 2 + 1]))
+    expect(doServidor).toEqual(L.UM_A_UM)
+    expect(textoDe(corpo())).not.toMatch(/termo novo/i)
+    try {
+      conta = { termo: '2026-12-25.1' }
+      const marcadas = [...corpo().matchAll(/<button type="button" role="checkbox"[^>]*>.*?<b>([^<]*)<\/b>(.*?)<\/button>/gs)].filter(m => m[2].includes('Precisa do termo novo')).map(m => m[1])
+      expect(marcadas).toEqual(L.UM_A_UM.map(id => CATALOGO.consultas[id].nome))
+      expect(textoDe(corpo())).toContain(L.FRASES.semDetalhe)
+      desenhados.length = 0
+      corpo()
+      const abrir = vi.spyOn(loja.acoes, 'abrir').mockImplementation(() => {})
+      desenhados.find(([, p]) => p && p.children === 'Ler o termo novo')[1].onClick()
+      expect(abrir).toHaveBeenCalledWith('termo', { empilha: true })          // por cima: o formulário continua embaixo
+      // salvando, não: o formulário não se fecharia, e salvar de novo criaria outro agente igual
+      const [Consultas, props] = desenhados.find(([T]) => T.name === 'Consultas')
+      const botao = indo => { desenhados.length = 0; html(React.createElement(Consultas, { ...props, indo })); return desenhados.find(([, p]) => p && p.children === 'Ler o termo novo')[1].disabled }
+      expect([props.indo, botao(false), botao(true)]).toEqual([false, false, true])
+      abrir.mockRestore()
+    } finally { conta = { termo: '2026-12-25.2' } }
   })
   it('com o texto fechado para a IA, o pedido do modelo é só leitura', async () => {
     await ligar({ textoLivre: false })

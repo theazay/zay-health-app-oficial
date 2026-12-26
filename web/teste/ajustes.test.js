@@ -196,7 +196,7 @@ describe('apagar uma conta', () => {
   })
   it('quem desiste no cadastro lê sobre as cópias de segurança a mesma frase do termo, que ele acabou de ler', () => {
     const frase = 'As cópias de segurança vencem depois, no prazo de quem administra o servidor.'
-    expect(ler('../entrada/termo.jsx')).toContain(frase)
+    expect(ler('../../termo.jsx')).toContain(frase)
     expect(ler('../entrada/cadastro.jsx')).toContain(`foiEmbora('A conta foi apagada. ${frase}')`)
   })
   it('a própria e a de outra pessoa nascem com o botão desligado, e o que vai ao servidor é o que foi digitado', () => {

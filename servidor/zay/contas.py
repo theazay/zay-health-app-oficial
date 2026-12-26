@@ -289,6 +289,17 @@ class Contas:
                         (nome, aceite_versao, agora(), pessoa_id))
             self.anotar("cadastro completo", pessoa_id, f"termo {aceite_versao}", con=con)
 
+    def termo_aceito(self, pessoa_id):
+        """A versão do termo que a pessoa aceitou por último, ou None."""
+        p = self.pessoa(pessoa_id)
+        return p and p["aceite_versao"]
+
+    def aceitar(self, pessoa_id, versao):
+        """O termo mudou e a pessoa, que já tinha conta, aceitou o novo."""
+        with self._con() as con:
+            con.execute("UPDATE pessoas SET aceite_versao = ?, aceite_em = ? WHERE id = ?", (versao, agora(), pessoa_id))
+            self.anotar("termo aceito", pessoa_id, f"termo {versao}", con=con)
+
     def renomear(self, pessoa_id, nome):
         with self._con() as con:
             con.execute("UPDATE pessoas SET nome = ? WHERE id = ?", (nome, pessoa_id))
@@ -349,7 +360,7 @@ class Contas:
         with self._con() as con:
             t = agora()
             r = con.execute(
-                "SELECT s.id, s.pessoa_id, s.criada_em, s.usada_em, p.email, p.nome, p.estado, p.dono FROM sessoes s"
+                "SELECT s.id, s.pessoa_id, s.criada_em, s.usada_em, p.email, p.nome, p.estado, p.dono, p.aceite_versao FROM sessoes s"
                 " JOIN pessoas p ON p.id = s.pessoa_id WHERE s.token = ? AND p.bloqueada = 0 AND s.usada_em >= ? AND s.criada_em >= ?",
                 (resumo(token), t - SESSAO_PARADA, t - SESSAO_TOTAL)).fetchone()
             if not r:

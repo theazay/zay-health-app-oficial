@@ -6,7 +6,7 @@
 - Vai só um RESUMO em números, reconstruído aqui campo a campo: nada de nome, texto livre nem medida bruta. Nos botões de explicar, o
   navegador não escreve o pedido. A resposta é texto para ler; nada dela entra no banco.
 - Os agentes (agentes.py) também saem por aqui, em `agente`. Dos DADOS do app vai só o resultado das consultas de
-  agentes_app.py, que é resumo em números conferido campo a campo lá. Vai também o que a pessoa ESCREVE ao agente (a
+  agentes_app.py: só números, conferidos campo a campo lá, e um a um só para quem aceitou o termo que fala disso. Vai também o que a pessoa ESCREVE ao agente (a
   mensagem na conversa, com as últimas como contexto, a descrição de um rascunho e o pedido do agente): é texto dela, e o
   termo avisa. Vale a mesma escolha da pessoa, conferida na hora de cada pedido.
 - Os endereços são fixos: provedor com endereço livre deixaria uma conta usar o servidor para bater em outras máquinas.

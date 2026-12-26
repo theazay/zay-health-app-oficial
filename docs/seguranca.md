@@ -93,7 +93,7 @@ Quem liga os avisos (Ajustes > Avisos, no app instalado) recebe uma notificaçã
 - Cada pessoa usa a própria chave. Ela mora no `diario.db` dela (SQLCipher, com a chave só daquela conta), vai apenas ao
   provedor escolhido e nunca volta para a tela, nem no "Baixar tudo". Quem administra o servidor com root consegue lê-la.
 - Ligar e desligar fica no histórico da conta. Ter chave guardada não liga nada.
-- Dos dados do app vai só um resumo em números, reconstruído campo a campo em `servidor/zay/ia.py`: nome, e-mail, texto de
+- Nos botões de explicar, dos dados do app vai só um resumo em números, reconstruído campo a campo em `servidor/zay/ia.py`: nome, e-mail, texto de
   refeição e medida bruta não passam nem que a tela mande. O que a pessoa escreve a um agente também vai (ver Agentes). Os endereços dos provedores são fixos no código.
 - O que a empresa de IA faz com o resumo segue os termos dela, não os nossos.
 
@@ -108,9 +108,14 @@ recado. O motor (`servidor/zay/agentes.py`) é igual em todos os apps Zay; o que
 - **O que muda: um resumo pode sair sem a pessoa estar olhando.** Por isso há um segundo interruptor, em Ajustes > IA,
   "Agentes podem trabalhar sozinhos", que nasce desligado. Sem ele, só o botão "Testar agora" chama a IA. Agente novo nasce
   pausado, e há teto de agentes, de execuções por dia e de tokens por mês. O termo do cadastro diz isto.
-- **Vai só resumo em números.** Cada consulta (sono, treinos, água, recuperação, peso, atividade) devolve uma forma fechada,
-  conferida campo a campo: médias, contagens e totais. Não passam nome, e-mail, medida bruta, nome de treino, rota nem o
-  texto do diário. Isto vale para os DADOS do app; o que a pessoa escreve é outro assunto (ver abaixo).
+- **Vão só números, em dois tamanhos.** Cada consulta devolve uma forma fechada, conferida campo a campo. O resumo (sono,
+  treinos, água, recuperação, peso, atividade) são totais, médias, a noite mais curta, as medidas mais recentes, a água e a
+  meta dela, e o primeiro e o último peso do período. O um a um são as linhas de cada treino, noite, dia ou pesagem, com os campos que
+  o termo lista, e só sai para quem aceitou esse termo (`TERMO_DO_DETALHE`): conta mais antiga continua mandando só o
+  resumo até aceitar, e da comida, que não tem resumo, não manda nada. Não passam nome, e-mail, medida bruta, nome de
+  treino, rota nem o texto do diário. Isto vale para os DADOS do app; o que a pessoa escreve é outro assunto (ver abaixo).
+- **O aceite é do texto lido.** A página manda a versão que mora junto do texto que mostrou (`VERSAO_DO_TERMO`), e o servidor
+  só guarda se for a de agora. A tela diz de quem é a conta antes de aceitar.
 - **O recado fica no app.** `/api/hub/agentes` não existe aqui e `agentes_app.py` declara `DISCORD = False`: o motor recusa
   agente com `discord` e não entrega nada. Do Health, pelo Hub, só sai a água. Um teste garante.
 - **Número inventado não aparece.** O texto da IA é conferido contra os resultados; número que não veio deles, ou resposta
@@ -162,7 +167,7 @@ saúde, não entra em conta nenhuma e não apaga ninguém.
 
 | Direito | Onde |
 |---|---|
-| Consentir | Cadastro, com a versão do termo e a data registradas |
+| Consentir | Cadastro, com a versão do termo e a data registradas. Termo novo: a tela mostra o que mudou e pergunta; sem aceitar, o que ele libera não sai |
 | Ver e levar os dados | Ajustes > Conta > Baixar tudo. Vai tudo: resumo, diário, marcas, preferências, agentes e recados, avisos, conta e cada envio original |
 | Corrigir | Nome, nascimento, sexo, altura e peso em Sobre mim; o diário, na própria tela. E-mail em Ajustes > Conta |
 | Apagar | Conta > apagar (ou "Não concordo", no cadastro). Some do servidor na hora; ver abaixo os backups |

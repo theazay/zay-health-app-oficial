@@ -1,10 +1,10 @@
 // SESSÃO: quem está usando. Decide a tela de fora (entrar, cadastro) e a de dentro (a interface).
 // O cookie da sessão é HttpOnly: esta página nunca o vê, só pergunta ao servidor quem é.
 import { useSyncExternalStore } from 'react'
-import { carregar, definirConta, esquecerTudo, postar, quandoPerderSessao } from './ponte.js'
+import { carregar, definirConta, esquecerTudo, pegar, postar, quandoPerderSessao } from './ponte.js'
 import { entrou, saindo } from './aparelho.js'
 
-/** fase: 'abrindo' | 'fora-do-ar' | 'entrar' | 'cadastro' | 'dentro' */
+/** fase: 'abrindo' | 'fora-do-ar' | 'entrar' | 'cadastro' | 'termo' (mudou, e a pessoa ainda não respondeu) | 'dentro' */
 let estado = { fase: 'abrindo', pessoa: null, logins: {}, termo: '', aviso: '' }
 const ouvintes = new Set()
 const mudar = m => { estado = { ...estado, ...m }; ouvintes.forEach(f => f()) }
@@ -38,24 +38,62 @@ export function lerAviso(dentro = false) {
 /** A pessoa corrigiu o nome ou o e-mail: a tela muda sem recarregar tudo. */
 export const mudarPessoa = m => mudar({ pessoa: { ...estado.pessoa, ...m } })
 
+/* ---- o termo que mudou depois do cadastro ---- */
+const CHAVE_TERMO = 'zay-termo-depois'                   // "agora não": { de quem: a qual versão }. Vale neste aparelho; não guarda mais nada
+const adiados = () => { try { return JSON.parse(localStorage.getItem(CHAVE_TERMO)) || {} } catch { return {} } }
+/** Falta aceitar o termo de agora? É o que a tela diz em Ajustes > IA; quem decide o que sai é o servidor. */
+export const faltaAceitar = ({ pessoa, termo }) => !!pessoa && pessoa.termo !== undefined && pessoa.termo !== termo
+
+// na pergunta do termo a tela da outra conta é igual: sem dizer isto, o segundo toque aceitaria por ela
+const OUTRA_CONTA = 'Outra conta entrou neste navegador. Confira de quem é antes de aceitar.'
+
+function comecar() {
+  mudar({ fase: 'dentro', aviso: estado.aviso === OUTRA_CONTA ? '' : estado.aviso })
+  carregar()
+  entrou(estado.pessoa)
+}
+/** `versao`: a do texto que a pessoa leu (interface/termo.jsx). Se o servidor já pede outra, ele recusa e manda recarregar. */
+export async function aceitarTermo(versao) {
+  const { termo } = await postar('/api/conta/termo', { termoLido: versao })
+  mudarPessoa({ termo })
+  if (estado.fase === 'termo') comecar()                 // por Ajustes > IA o app já está aberto
+}
+export function adiarTermo() {
+  try { localStorage.setItem(CHAVE_TERMO, JSON.stringify({ ...adiados(), [estado.pessoa.etiqueta]: estado.termo })) } catch { /* sem storage: pergunta de novo ao abrir */ }
+  comecar()
+}
+/** Aceitou em outro aparelho? Ajustes > IA pergunta ao abrir, para não dizer daqui o que já não vale. Sem rede, fica como estava. */
+export async function relerTermo() {
+  if (!faltaAceitar(estado)) return
+  const { etiqueta, termo } = estado.pessoa
+  const { pessoa } = await pegar('/api/sessao').catch(() => ({}))
+  // outra pessoa entrou, ou esta aceitou daqui enquanto a resposta vinha: o que chegou é velho
+  const amesma = estado.pessoa && estado.pessoa.etiqueta === etiqueta && estado.pessoa.termo === termo
+  if (pessoa && pessoa.etiqueta === etiqueta && amesma) mudarPessoa({ termo: pessoa.termo })
+}
+
 export async function conferirSessao() {
   try {
     const r = await fetch('/api/sessao', { cache: 'no-store' })
     if (!r.ok) throw new Error()
     const s = await r.json()
-    const fase = !s.pessoa ? 'entrar' : s.pessoa.estado === 'nova' ? 'cadastro' : 'dentro'
+    const fase = !s.pessoa ? 'entrar' : s.pessoa.estado === 'nova' ? 'cadastro'
+      : faltaAceitar(s) && adiados()[s.pessoa.etiqueta] !== s.termo ? 'termo' : 'dentro'
     definirConta(s.pessoa && s.pessoa.etiqueta)
-    mudar({ fase, pessoa: s.pessoa, logins: s.logins, termo: s.termo, aviso: lerAviso(fase === 'dentro') || estado.aviso })
-    if (fase === 'dentro') { carregar(); entrou(s.pessoa) }
+    // o recado de antes só segue se ainda vale: "a sua sessão terminou" é de quem não entrou, e o da outra conta é da pergunta do termo
+    const vale = estado.aviso === OUTRA_CONTA ? fase === 'termo' : !(s.pessoa && estado.fase === 'entrar')
+    const antes = vale ? estado.aviso : ''
+    mudar({ fase, pessoa: s.pessoa, logins: s.logins, termo: s.termo, aviso: lerAviso(fase === 'dentro') || antes })
+    if (fase === 'dentro') comecar()
   } catch {
     mudar({ fase: 'fora-do-ar' })
   }
 }
 
 quandoPerderSessao(motivo => {
-  if (estado.fase !== 'dentro') return
+  if (estado.fase !== 'dentro' && estado.fase !== 'termo') return
   esquecerTudo()
-  mudar({ fase: 'abrindo', pessoa: null, aviso: motivo === 'outra-conta' ? '' : 'A sua sessão terminou. Entre de novo.' })
+  mudar({ fase: 'abrindo', pessoa: null, aviso: motivo === 'outra-conta' ? OUTRA_CONTA : 'A sua sessão terminou. Entre de novo.' })
   conferirSessao()
 })
 

@@ -1,9 +1,26 @@
 // Versão do Zay Health e o HISTÓRICO (quem mostra é Ajustes · Sobre).
 // Regra da família: funcionalidade nova visível = bump aqui + entrada no TOPO do histórico.
 // A versão do servidor (servidor/zay/__init__.py) anda junto: servidor/teste/test_app.py confere.
-export const ZAY_HEALTH_VERSAO = '0.8.0'
+export const ZAY_HEALTH_VERSAO = '0.9.0'
 
 export const HISTORICO = [
+  {
+    versao: '0.9.0', data: '25/12/2026', titulo: 'Um treino de cada vez',
+    itens: [
+      'A conversa e os agentes agora veem os seus números um a um: cada treino, cada noite, cada dia e cada pesagem, e o que você comeu em calorias e nutrientes. O treino mais novo já vem comparado com os anteriores iguais a ele.',
+      'O termo do cadastro mudou para dizer isso, e o app pergunta a quem já tem conta. Sem aceitar, tudo funciona igual e a IA recebe só o resumo. Continuam sem sair o seu nome, o e-mail, o lugar dos treinos, o texto das refeições e a medição minuto a minuto.',
+      'Avisos no iPhone: corrigido o envio que a Apple recusava. O teste em Ajustes > Avisos agora diz quando não deu certo.',
+      'Idade biológica: o VO₂ máx agora é a mediana dos últimos 30 dias, com a data à vista. Sem medida nova, ele conta cada vez menos a partir do dia 31 e sai da conta aos 90.',
+      'O VO₂ máx é comparado com uma referência da Apple para a sua idade e sexo, medida pelo relógio, e pesa menos na conta. O peso das metas, que não tem data, conta pela metade, e dormir mais de 8 horas pesa um pouco mais.',
+      'Por isso a idade biológica de quase todo mundo muda sem o corpo ter mudado, em geral para menos. O mês a mês foi refeito com a conta nova.',
+      'A HRV da idade biológica agora é a da noite. Quem não dorme com o relógio fica sem esse fator, e pode ficar sem a resposta se tiver poucas medidas.',
+      'Automação nova no iPhone, “VO₂ máx e peso (reforço)”: a cada 6 horas busca as duas medidas dos últimos 7 dias e recupera a que não chegou. Quem já ligou o iPhone cria só ela, em Ajustes > iPhone > Ligar um iPhone, sem desvincular o aparelho de hoje.',
+      'A FC máxima das zonas agora também baixa, quando você marca esforço 9 ou 10 em três treinos aeróbicos no ano e o coração não chega à da fórmula da idade. A janela do treino diz de onde veio o número.',
+      'Em “O que é VO₂ máx?”, as faixas são as da sua idade e sexo.',
+      'Na janela do treino, as zonas dizem que quem calcula é o app e mostram os números para pôr no relógio, se você quiser as mesmas zonas nos dois.',
+      'Marca nova: a linha de baixo do Z vira batimento. No iPhone, o ícone só troca se você tirar o app da Tela de Início e pôr de novo.',
+    ],
+  },
   {
     versao: '0.8.0', data: '25/12/2026', titulo: 'Onze perguntas',
     itens: [

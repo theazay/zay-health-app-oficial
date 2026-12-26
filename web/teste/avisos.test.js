@@ -45,7 +45,7 @@ function mundo({ ua = IPHONE, standalone = true, push = true, permissao = 'defau
       if (rota === '/api/avisos/aparelho') m.servidor.aparelhos = [...m.servidor.aparelhos.filter(a => !a.este), { id: idDe(corpo.endpoint), nome: 'site · iPhone', este: true }]
       if (rota === '/api/avisos/aparelho/desligar') m.servidor.aparelhos = m.servidor.aparelhos.filter(a => a.id !== (corpo.id || idDe(corpo.endpoint)))
       if (rota === '/api/avisos/visto') return { ok: true, naoLidos: 0 }
-      if (rota === '/api/avisos/teste') return { enviados: m.servidor.aparelhos.length, falhas: 0, estado: JSON.parse(JSON.stringify(m.servidor)) }
+      if (rota === '/api/avisos/teste') return { enviados: m.servidor.aparelhos.length, falhas: 0, ...m.teste, estado: JSON.parse(JSON.stringify(m.servidor)) }
       return JSON.parse(JSON.stringify(m.servidor))
     },
   })
@@ -246,6 +246,43 @@ describe('desligar e sair', () => {
     const r = await avisos.testar()
     expect(r.enviados).toBe(1)
     expect(r.estado.esteLigado).toBe(true)
+    expect(avisos.depoisDoTeste(r)).toEqual({ recado: 'Teste enviado. Ele chega em alguns segundos.', erro: '' })
+  })
+  it('o teste que não chegou a este aparelho é erro e diz por quê; nunca vira recado', async () => {
+    await avisos.ligar()
+    const frases = new Set()
+    for (const teste of [{ motivo: 'recusado' }, { motivo: 'falhou' }, { motivo: 'sumiu' }]) {
+      m.teste = { enviados: 0, falhas: 1, ...teste }
+      const d = avisos.depoisDoTeste(await avisos.testar())
+      expect(d.recado, teste.motivo).toBe('')
+      expect(d.erro, teste.motivo).toMatch(/^O teste não saiu: /)
+      frases.add(d.erro)
+    }
+    expect(frases.size).toBe(3)
+    m.teste = { enviados: 0, falhas: 1 }                                          // servidor de antes, sem o motivo
+    expect(avisos.depoisDoTeste(await avisos.testar()).erro).toMatch(/não conseguiu falar/)
+    m.teste = { enviados: 1, falhas: 1, motivo: 'recusado' }                      // saiu para outro aparelho da pessoa, e não para este
+    expect(avisos.depoisDoTeste(await avisos.testar()).erro).toMatch(/recusou/)
+    m.teste = { enviados: 0, falhas: 1, motivo: 'motivo-novo' }
+    expect(avisos.depoisDoTeste(await avisos.testar()).erro).toMatch(/^O teste não saiu: /)
+  })
+  it('a assinatura morta é desfeita: "Ligar avisos" cria outra, em vez de religar a morta', async () => {
+    await avisos.ligar()
+    const morta = m.sub
+    m.teste = { enviados: 0, falhas: 1, motivo: 'sumiu' }                         // quem sumiu foi outro: este continua na lista do servidor
+    expect((await avisos.testar()).estado.esteLigado).toBe(true)
+    expect(morta.unsubscribe).not.toHaveBeenCalled()
+    m.servidor.aparelhos = []
+    m.teste = { enviados: 0, falhas: 1, motivo: 'recusado' }
+    await avisos.testar()
+    expect(morta.unsubscribe).not.toHaveBeenCalled()                              // só a que o serviço diz que não existe mais
+    m.teste = { enviados: 0, falhas: 1, motivo: 'sumiu' }
+    expect((await avisos.testar()).estado.esteLigado).toBe(false)
+    expect(morta.unsubscribe).toHaveBeenCalledTimes(1)
+    await avisos.aoAbrir()
+    expect(m.sub).toBe(null)                                                      // e nada religa sozinho
+    expect((await avisos.ligar()).esteLigado).toBe(true)
+    expect(m.sub.endpoint).not.toBe(morta.endpoint)
   })
 })
 

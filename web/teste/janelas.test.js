@@ -200,6 +200,13 @@ describe('para onde o foco volta quando a janela fecha', () => {
     expect(M.volta(lista, body)).toBe(null)
     expect(M.volta([], body)).toBe(null)
   })
+  it('a seção que ficou sem botão nenhum segura o lugar no título dela, fora da ordem do Tab', () => {
+    const titulo = {}
+    const secao = el(null, { secao: true, querySelector: sel => (sel.startsWith('h1') ? titulo : null) })
+    const abriu = el(secao, { isConnected: false })
+    expect(M.volta(M.comAsSecoes(abriu), document.body)).toBe(titulo)
+    expect(titulo.tabIndex).toBe(-1)
+  })
   it('o Esc dado no recado também devolve; a tela que a janela abriu fica com o foco que pôs no título', () => {
     const abriu = el(null)
     expect(M.volta([abriu], { closest: sel => sel === '.z-recado' })).toBe(abriu)

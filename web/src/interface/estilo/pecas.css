@@ -79,3 +79,11 @@
 }
 .p-perguntas .z-passos span { color: var(--tinta-2); }
 .p-perguntas .z-passos .z-b { grid-column: 2; justify-self: start; margin-top: 6px; }
+
+/* o termo e o que mudou nele (termo.jsx): na tela de fora e numa janela */
+.p-perguntas .z-termo { display: grid; gap: 18px; min-width: 0; }
+.p-perguntas .z-termo h2 { font-size: 20px; line-height: 1.2; }
+.p-perguntas .z-termo ul, .p-perguntas .z-mudou ul { display: grid; gap: 12px; }
+.p-perguntas .z-termo li, .p-perguntas .z-mudou li { color: var(--tinta-2); font-size: 15px; line-height: 1.5; }
+.p-perguntas .z-termo li b, .p-perguntas .z-mudou li b { color: var(--tinta); font-weight: 600; }
+.p-perguntas .z-mudou { display: grid; gap: 16px; min-width: 0; }

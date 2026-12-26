@@ -39,7 +39,7 @@ export function useAvisos(app) {
     mudar: preferencias => fazer('gravando', () => avisos.mudar(preferencias)),
     testar: async () => {
       const r = await fazer('testando', avisos.testar)
-      if (r && vivo.current) setRecado(r.enviados ? 'Teste enviado. Ele chega em alguns segundos.' : 'O teste não saiu: o serviço de avisos do aparelho não respondeu. Tente de novo.')
+      if (r && vivo.current) { const d = avisos.depoisDoTeste(r); setErro(d.erro); setRecado(d.recado) }
       return r
     },
   }

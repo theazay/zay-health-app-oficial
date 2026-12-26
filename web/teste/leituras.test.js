@@ -263,7 +263,7 @@ describe('o guia das medidas', () => {
     expect(I.idadeCrua(e).fatores.find(f => f.id === 'vo2max').ref).toBeCloseTo(tipico, 6)
     expect(G.reguaDe('vo2max', null, tipico).zonas.map(z => z.ate)).toEqual([tipico - 3.5, tipico + 3.5, tipico + 7, Infinity])
     const tela = guia('vo2max', e)
-    expect(tela).toContain('mediana de quem usa Apple Watch')
+    expect(tela).toContain('mediana da sua idade e sexo num estudo da Apple, entre participantes que usam o relógio')
     expect(tela).toContain('as mesmas da idade biológica')
     expect(tela).not.toContain('28 é baixo')
     expect(tela).not.toContain('referência geral para adultos')

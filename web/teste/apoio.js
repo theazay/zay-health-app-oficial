@@ -43,6 +43,8 @@ export function fazerEstado({ n = 60, ate = '2026-12-20', dia = ate, real = ate,
     const r = mudar ? mudar(o, d, i, faltam) : undefined
     if (r !== null) dias[d] = o                                             // `mudar` devolve null: dia sem nenhuma medida
     horas[d] = Array.from({ length: 24 }, (_, h) => ({ passos: h > 7 && h < 22 ? 500 : 0, energia: h > 7 && h < 22 ? 32 : 2, fc: [50 + h, 58 + h, 70 + h] }))
+    // a HRV chega por hora: três leituras de madrugada, dentro do sono (é delas que sai a HRV da noite), iguais à do dia
+    if (Number.isFinite(o.vfc)) for (const h of [1, 3, 5]) horas[d][h].vfc = o.vfc
     const s = sono ? sono(d, i, faltam) : { deitou: -45 + 15 * ruido(i, semente + 20), horas: 7.4 + 0.4 * ruido(i, semente + 21) }
     if (s) trechos.push(...noite(d, s))
   }

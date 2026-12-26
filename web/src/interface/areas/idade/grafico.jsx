@@ -14,7 +14,13 @@ function rotulos(pts, largura) {
   return pts.map((p, k) => ((n - k) % cada === 0 && (k === n || mesCurto(p.dia) !== mesCurto(pts[k + 1].dia)) ? mesCurto(p.dia) : ''))
 }
 
-/** pts = [{ dia, bio, idade, n, parcial }] · `aoAbrir(dia)`: o que o clique (ou o segundo toque) faz. */
+/** A última linha da dica do ponto: quantos fatores entraram e, quando o VO₂ máx faltou ou já era antigo, isso também. */
+export const fatoresDoPonto = p => `${p.n} fatores medidos${p.parcial ? ', sem VO₂ máx' : Number.isFinite(p.vo2Pct) ? `, VO₂ máx contando ${p.vo2Pct}%` : ''}`
+
+/** O dia do ponto. O último é a conta de agora: quando os dados param antes, ele diz os dois dias. */
+export const diaDoPonto = p => (p.ate > p.dia ? `${dataCurta(p.ate)}, com dados até ${dataCurta(p.dia)}` : dataCurta(p.dia))
+
+/** pts = [{ dia, ate, bio, idade, n, parcial, vo2Pct }] · `aoAbrir(dia)`: o que o clique (ou o segundo toque) faz. */
 export default function MesAMes({ pts, altura = 210, aoAbrir }) {
   const [box, W] = useLargura()
   const x1 = W - DIR
@@ -41,7 +47,7 @@ export default function MesAMes({ pts, altura = 210, aoAbrir }) {
           {p && <g><line x1={X(i)} x2={X(i)} y1={TOPO} y2={y1} className="g-mira" /><circle cx={X(i)} cy={Y(p.bio)} r="4.5" className="g-foco" /></g>}
         </svg>
         <Leitura>
-          {p && <Dica x={X(i)} W={W}><b>{numero(p.bio, 1)} anos</b><span>{dataCurta(p.dia)}, calendário {numero(p.idade, 1)}</span><span>{p.n} fatores medidos{p.parcial ? ', sem VO₂ máx' : ''}</span></Dica>}
+          {p && <Dica x={X(i)} W={W}><b>{numero(p.bio, 1)} anos</b><span>{diaDoPonto(p)}</span><span>calendário {numero(p.idade, 1)}</span><span>{fatoresDoPonto(p)}</span></Dica>}
         </Leitura>
       </div>
       <p className="g-nota">{comoLer()}</p>

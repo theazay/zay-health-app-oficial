@@ -117,6 +117,12 @@ export function Janela({ titulo, classe, presa, fechar, children, chave }) {
  */
 let ultimo = []
 export const comAsSecoes = el => (el ? [el, ...comAsSecoes(el.parentElement && el.parentElement.closest('section'))] : [])
+/** Seção sem botão nenhum (o de abrir o termo some quando ele é aceito): o título dela segura o lugar de quem usa teclado. */
+function noTitulo(secao) {
+  const h = secao.querySelector('h1, h2, h3')
+  if (h) h.tabIndex = -1
+  return h
+}
 /**
  * Para onde o foco volta: quem abriu ou, se ele sumiu (a refeição foi apagada), o primeiro botão da seção que ficou. Se a
  * janela levou a outra tela, que já pôs o foco no título dela (`agora`), ele fica lá.
@@ -125,7 +131,7 @@ export function volta([a, ...secoes], agora) {
   if (agora !== document.body && !noRecado(agora)) return null
   if (a && a.isConnected) return a
   const secao = secoes.find(k => k.isConnected)
-  return secao ? secao.querySelector('button:not(:disabled)') : null
+  return secao ? secao.querySelector('button:not(:disabled)') || noTitulo(secao) : null
 }
 if (typeof document !== 'undefined') {
   document.addEventListener('pointerdown', ev => { ultimo = comAsSecoes(ev.target.closest && ev.target.closest('button, a, [tabindex]')) }, { capture: true, passive: true })

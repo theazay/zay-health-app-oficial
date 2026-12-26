@@ -32,7 +32,7 @@ export const GUIA = {
   },
   vfc: {
     oque: 'HRV é a variação, em milissegundos, do tempo entre uma batida e outra. Um coração descansado não bate como metrônomo: varia mais. O Apple Watch mede o SDNN em leituras curtas ao longo do dia.',
-    ler: ['Mais alta que o seu normal costuma acompanhar boa recuperação.', 'Vários dias abaixo do normal: cansaço, pouco sono, álcool, estresse ou o corpo combatendo algo.', 'Em adultos, 20 a 60 ms é comum no relógio; o que vale é você contra você.'],
+    ler: ['Mais alta que o seu normal costuma acompanhar boa recuperação.', 'Vários dias abaixo do normal: cansaço, pouco sono, álcool, estresse ou o corpo combatendo algo.', 'Em adultos, 20 a 60 ms é comum no relógio; o que vale é você contra você.', 'Na idade biológica entra só a HRV da noite: por isso o número de lá pode ser outro.'],
     exemplo: 'Ex.: se o seu normal é 40 ms, 50 ms é um bom dia; 28 ms por três dias seguidos pede descanso.',
     pessoal: base => pessoal(base, { abaixo: 'atencao', acima: 'bom' }),
   },
@@ -181,7 +181,7 @@ export const GUIA = {
     tipico: t => ({
       dominio: [15, 60],
       zonas: [z(t - 3.5, 'abaixo do típico', 'atencao'), z(t + 3.5, 'típico da sua idade', 'ok'), z(t + 7, 'acima do típico', 'bom'), z(Infinity, 'bem acima do típico', 'bom')],
-      ler: ['O típico é a mediana de quem usa Apple Watch, na sua idade e sexo. A faixa do meio vai de 3,5 abaixo a 3,5 acima dele.', 'Sobe com treino aeróbico regular: é uma das medidas que mais respondem a exercício.'],
+      ler: ['O típico é a mediana da sua idade e sexo num estudo da Apple, entre participantes que usam o relógio e não relataram doença do coração nem do pulmão. A faixa do meio vai de 3,5 abaixo a 3,5 acima dele.', 'Sobe com treino aeróbico regular: é uma das medidas que mais respondem a exercício.'],
       nota: 'Faixas pela sua idade e sexo, as mesmas da idade biológica.',
     }),
   },

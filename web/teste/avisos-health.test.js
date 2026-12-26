@@ -10,7 +10,7 @@ import { fingirNavegador, textoDe } from './apoio.js'
 import { FRASES } from '../src/avisos/avisos.js'
 import { ABAS, PERGUNTAS, lerEndereco } from '../src/interface/rotas.js'
 import { acoesDosAgentes } from '../src/nucleo/agentes-loja.js'
-import { CONVERSA, irPeloAviso } from '../src/nucleo/toque-aviso.js'
+import { CONVERSA, guardarToque, irPeloAviso } from '../src/nucleo/toque-aviso.js'
 
 const SRC = join(import.meta.dirname, '..', 'src')
 const ler = f => readFileSync(join(SRC, f), 'utf8')
@@ -175,6 +175,20 @@ describe('o toque num aviso', () => {
     abrir.mockRestore()
   })
 
+  it('numa tela de fora (o termo que mudou, a carga) o toque espera no endereço, e a interface o lê ao abrir', () => {
+    const abrir = vi.spyOn(acoesDosAgentes, 'abrir').mockImplementation(() => {})
+    const janela = { location: { hash: '#/dormi' } }
+    guardarToque('/#/conversa', janela)
+    expect(janela.location.hash).toBe('#/conversa')
+    expect(abrir).not.toHaveBeenCalled()
+    abrir.mockRestore()
+    expect(ler('nucleo/toque-aviso.js')).toContain('useEffect(() => (fora ? ouvirToque(guardarToque) : undefined), [fora])')
+    // ouve exatamente enquanto a casca não desenha a interface, que tem o ouvido dela
+    const casca = ler('main.jsx')
+    expect(casca).toContain("useToqueForaDaInterface(s.fase !== 'dentro' || e.fase !== 'pronto' || !e.dias.length)")
+    expect(casca.indexOf('useToqueForaDaInterface(s.fase')).toBeLessThan(casca.indexOf("if (s.fase === 'fora-do-ar'"))
+  })
+
   it('com o app fechado o aparelho abre /#/conversa: a interface abre a conversa e devolve o endereço à tela inicial', () => {
     const fonte = ler('nucleo/toque-aviso.js')
     expect(fonte).toMatch(/String\(rota\)\.split\('\/'\)\[0\] !== CONVERSA/)
@@ -189,7 +203,8 @@ describe('o toque num aviso', () => {
 describe('a sessão e os avisos', () => {
   it('entrar confere de quem é a assinatura deste navegador; sair desliga antes de a sessão acabar', () => {
     const sessao = ler('nucleo/sessao.js')
-    expect(sessao).toMatch(/if \(fase === 'dentro'\) \{ carregar\(\); entrou\(s\.pessoa\) \}/)
+    expect(sessao).toMatch(/if \(fase === 'dentro'\) comecar\(\)/)
+    expect(sessao).toMatch(/function comecar\(\) \{\s+mudar\(\{ fase: 'dentro', aviso: [^}]+ \}\)\s+carregar\(\)\s+entrou\(estado\.pessoa\)\s+\}/)
     const sair = sessao.slice(sessao.indexOf('export async function sair()'))
     expect(sair.indexOf('await saindo()')).toBeGreaterThan(0)
     expect(sair.indexOf('await saindo()')).toBeLessThan(sair.indexOf("await postar('/api/sair')"))
@@ -204,9 +219,9 @@ describe('a sessão e os avisos', () => {
   })
 
   it('o termo do cadastro diz o que o aviso manda, e a quem', () => {
-    const termo = readdirSync(join(SRC, 'interface/areas/entrada')).filter(f => /\.jsx?$/.test(f)).map(f => ler(`interface/areas/entrada/${f}`)).join('\n')
+    const termo = ler('interface/termo.jsx')
     expect(termo).toContain('só vai o que você ligar: a IA, o Zay Hub ou os avisos no aparelho')
     expect(termo).toContain('só um aviso fixo (“Um agente terminou”), a hora e quantos avisos você ainda não viu, cifrados. Nenhuma medida nem nome vai junto.')
-    expect(ler('../../servidor/zay/web.py')).toMatch(/TERMO = "2026-12-25\.1"/)
+    expect(ler('../../servidor/zay/web.py')).toMatch(/TERMO = "2026-12-25\.2"/)
   })
 })

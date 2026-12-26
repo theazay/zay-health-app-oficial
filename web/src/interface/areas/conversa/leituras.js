@@ -7,13 +7,16 @@ import { diaEmTexto, proximaVez, quandoEmTexto, rascunhoVazio, resumoDoRascunho,
 const PARA_ONDE = 'O que você escreve aqui vai para a IA que você escolheu.'
 const SEM_TEXTO = 'Aqui, o que você escreve não vai para a IA.'
 export const FRASES = {
-  conversa: `${PARA_ONDE} Do app vão só resumos em números. Não é diagnóstico.`,
-  conversaFechada: `${SEM_TEXTO} Os agentes mandam só resumos em números. Não é diagnóstico.`,
-  pedido: `${PARA_ONDE} Do app, ela recebe só resumos em números.`,
+  conversa: `${PARA_ONDE} Do app vão só os números de que a pergunta precisa. Não é diagnóstico.`,
+  conversaFechada: `${SEM_TEXTO} Os agentes mandam só números. Não é diagnóstico.`,
+  pedido: `${PARA_ONDE} Do app, ela recebe só os números do que ele olha.`,
   pedidoDoModelo: `${SEM_TEXTO} Este agente usa o pedido do modelo pronto, escrito pelo app. Você muda o que ele olha, quando trabalha e a condição.`,
   pedidoDaCondicao: `${SEM_TEXTO} Sem modelo pronto, a IA recebe só o aviso da condição e os números do que ele olha.`,
-  consultas: 'Só resumos em números, até 6. Ele não vê o que você escreveu no diário nem as medidas completas.',
+  consultas: 'Até 6, e só números. Ele não vê o que você escreveu no diário, o lugar dos treinos nem a medição minuto a minuto.',
+  semDetalhe: 'As que dizem “precisa do termo novo” leem os seus números um a um. Até você aceitar, elas mandam só o resumo do assunto, e a da comida não manda nada.',
 }
+/** As consultas que levam uma linha por treino, noite, dia ou pesagem (`"detalhe": True` em servidor/zay/agentes_app.py; o teste compara). */
+export const UM_A_UM = ['treino_a_treino', 'noite_a_noite', 'coracao_dia_a_dia', 'movimento_dia_a_dia', 'agua_dia_a_dia', 'comida_dia_a_dia', 'pesagens']
 
 /* ------------------------------------------------ a IA desta conta */
 export const iaPronta = estado => !!(estado && estado.ia.ligada && estado.ia.configurada)
@@ -43,7 +46,7 @@ export function avisoDosAgentes(estado) {
   if (!iaPronta(estado)) return { titulo: tituloDaIA(estado), texto: 'Só os agentes com condição simples avisam, com um texto fixo do app.' }
   if (estado.ajustes && !estado.ajustes.sozinhos) {
     return { titulo: 'Os agentes que usam IA só rodam quando você pede',
-      texto: 'Para trabalharem no horário, ligue “Agentes podem trabalhar sozinhos”. Isso manda um resumo em números à IA sem você estar olhando.' }
+      texto: 'Para trabalharem no horário, ligue “Agentes podem trabalhar sozinhos”. Isso manda à IA os números que cada um olha, sem você estar olhando.' }
   }
   return null
 }
@@ -92,8 +95,9 @@ const PERGUNTA = {
   alimentacao: { rota: 'comi', nome: 'Bebi e comi bem?' }, habitos: { rota: 'falta', nome: 'O que falta hoje?' }, tendencias: { rota: 'mudou', nome: 'O que mudou em mim?' },
 }
 const INICIO = { rota: 'hoje', nome: 'Como estou hoje?' }
-/** O servidor manda a tela da interface antiga; duas consultas moram hoje em outro lugar: o peso em Sobre mim, os passos em "O que falta hoje?". */
-const DA_CONSULTA = { peso: { rota: 'perfil', nome: 'O meu peso' }, atividade: PERGUNTA.habitos }
+/** O servidor manda a tela da interface antiga; dois assuntos moram hoje em outro lugar: o peso em Sobre mim, os passos em "O que falta hoje?". */
+const PESO = { rota: 'perfil', nome: 'O meu peso' }
+const DA_CONSULTA = { peso: PESO, pesagens: PESO, atividade: PERGUNTA.habitos, movimento_dia_a_dia: PERGUNTA.habitos }
 
 /** As telas de uma mensagem → os botões dela, sem repetir. `consultas`: os ids que ela usou, se der para saber. */
 export function destinosDe(telas, consultas, catalogo) {

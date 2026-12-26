@@ -55,7 +55,7 @@ O que saber:
 
 A conferência automática usa o motor do Safari no computador. Isto aqui só o iPhone de verdade confirma:
 
-1. **Instalar e abrir pelo ícone:** o ícone é o da marca (o pulso na barra de cima do Z, em fundo escuro); abre sem as
+1. **Instalar e abrir pelo ícone:** o ícone é o da marca (o Z com o batimento no pé, em fundo escuro); abre sem as
    barras do Safari; nada escondido atrás do recorte de cima nem da barra de baixo.
 2. **Entrar pelo código por e-mail** dentro do app instalado: teclado de números e o código sugerido em cima do teclado.
 3. **Entrar pelo Google ou pela Apple:** se abrir uma folha, ao voltar o app tem de estar dentro, ou oferecer o código.
