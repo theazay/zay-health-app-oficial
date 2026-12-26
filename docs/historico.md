@@ -6,6 +6,11 @@ versão de um computador só tem a etiqueta `local-v1.5.0`.
 
 ## Versão com contas
 
+### 0.9.3 · 26/12/2026 · O campo de perguntar no pé da tela
+
+- No iPhone, o campo “Perguntar outra coisa” e o botão de registrar ficam no pé da tela quando você volta de outro app. Antes, depois de digitar em outro app e voltar, os dois podiam ficar parados no meio da tela.
+- Se você sair do app com o teclado aberto, ele volta com o teclado fechado. O que estava escrito continua no campo.
+
 ### 0.9.2 · 26/12/2026 · Avisos que continuam chegando
 
 - Avisos no iPhone: se o aparelho deixar de receber, o app tenta ligar os avisos de novo quando você o abre. Se não conseguir, Ajustes > Avisos mostra “Avisos desligados”, e “Ligar avisos” resolve. Antes a tela dizia “ligado” e nada chegava.

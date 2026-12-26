@@ -25,6 +25,7 @@ import { useUmGesto } from './movimento.js'
 import { responder } from './respostas.js'
 import { ABAS } from './rotas.js'
 import { Tela, classesDa, cx, useMedidas, useMesmaParte, useTela } from './tela.js'
+import { useTeclado } from './teclado.js'
 import { telaDeToque } from './toque.js'
 import './estilo/casca.css'
 
@@ -283,32 +284,6 @@ function Fone({ R }) {
 }
 
 /* ------------------------------------------------ a raiz */
-/** A folha encolheu por cima do campo que a pessoa acabou de tocar: ele volta à vista. */
-function campoAVista() {
-  const a = document.activeElement
-  if (a && a.matches('.z-jan-j input, .z-jan-j textarea')) a.scrollIntoView({ block: 'nearest' })
-}
-/** O teclado do iPhone cobre a página sem encolhê-la: quem fica no pé da tela (o campo de perguntar, as janelas) precisa saber a altura dele. */
-function useTeclado() {
-  useEffect(() => {
-    const vv = window.visualViewport
-    const raiz = document.documentElement
-    if (!vv) return undefined
-    const medir = ev => {
-      const coberto = Math.round(window.innerHeight - vv.height - vv.offsetTop)
-      const aberto = window.innerHeight - vv.height > 120 && vv.scale < 1.05
-      raiz.classList.toggle('zh-teclado', aberto)
-      raiz.style.setProperty('--teclado', aberto ? `${Math.max(0, coberto)}px` : '0px')
-      raiz.style.setProperty('--topo-visivel', aberto ? `${Math.round(vv.offsetTop)}px` : '0px')
-      // Só quando a altura muda, para não brigar com quem rola a folha. Dois quadros depois: antes disso ela ainda tem a altura velha
-      if (aberto && ev && ev.type === 'resize') requestAnimationFrame(() => requestAnimationFrame(campoAVista))
-    }
-    medir()
-    vv.addEventListener('resize', medir)
-    vv.addEventListener('scroll', medir)
-    return () => { vv.removeEventListener('resize', medir); vv.removeEventListener('scroll', medir); raiz.classList.remove('zh-teclado') }
-  }, [])
-}
 const CAMPO = 'input, textarea, [contenteditable], [role="listbox"], [role="combobox"]'
 /** Setas trocam o dia; Esc volta para o começo. Com janela aberta ou campo em edição, as teclas são deles. */
 function useTeclas() {

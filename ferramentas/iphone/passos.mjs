@@ -111,6 +111,27 @@ const medidas = (sufixo, conta) => passo(`medidas${sufixo}`, 'mudou', async ({ p
   await fechar(pagina)
 }, conta)
 
+// O TECLADO DO IPHONE. O navegador de teste não tem teclado: a área visível (`visualViewport`) é trocada por uma de mentira, que
+// encolhe quando o passo manda (`window.__teclado(px)`). Nada disto muda o app: é só o que o navegador responde a ele.
+async function fingirTeclado(pagina) {
+  await pagina.addInitScript(() => {
+    let coberto = 0
+    const vv = new EventTarget()
+    Object.defineProperties(vv, {
+      height: { get: () => window.innerHeight - coberto }, width: { get: () => window.innerWidth },
+      offsetTop: { value: 0 }, offsetLeft: { value: 0 }, pageTop: { get: () => window.scrollY }, pageLeft: { value: 0 }, scale: { value: 1 },
+    })
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true })
+    window.__teclado = px => { coberto = px; vv.dispatchEvent(new Event('resize')) }
+  })
+}
+/** O pé de `seletor` tem de estar a `quanto` px do pé da tela. */
+async function noPe(pagina, seletor, quanto, quando) {
+  await pagina.waitForTimeout(200)
+  const d = await pagina.evaluate(s => Math.round(window.innerHeight - document.querySelector(s).getBoundingClientRect().bottom), seletor)
+  if (d !== quanto) throw new Error(`${quando}: ${seletor} ficou a ${d} px do pé da tela, e não a ${quanto}`)
+}
+
 const JANELAS = [
   passo('agua-um-toque', '', async ({ pagina, medir }) => {            // registrar água é o gesto mais comum: um toque, direto da lista
     await pagina.locator('.bl-r').first().click()
@@ -214,6 +235,39 @@ const JANELAS = [
     await pagina.locator(JANELA).waitFor({ state: 'detached' })
     await desvincular(pagina, medir, 'iphone-desvincular')            // volta ao que era: só o aparelho de sempre
   }, 'dona', { limpo: true }),
+  // O pé da lista (perguntar e registrar) e o teclado. O iPhone às vezes devolve o app, depois de a pessoa digitar noutro, com a
+  // área visível encolhida do tamanho de um teclado e nada em foco (WebKit 323322): o pé não pode subir para o meio da tela.
+  { nome: 'janelas-teclado', conta: 'dona', limpo: true, fazer: async ({ pagina, ir, medir }) => {
+    await fingirTeclado(pagina)
+    await ir('')
+    await pagina.waitForSelector('.fo-p')
+    const A = await pagina.evaluate(() => window.innerHeight)
+    const [fantasma, teclado] = [Math.round(A * 0.38), Math.round(A * 0.35)]         // os dois passam de 120 px também no iPhone deitado
+    const encolher = px => pagina.evaluate(px => window.__teclado(px), px)
+    const campo = pagina.locator('.fo-p input')
+    await encolher(fantasma)
+    await noPe(pagina, '.fo-p', 0, 'área visível encolhida sem campo em edição')
+    await medir('teclado-area-encolhida')
+    await abrirPor(pagina, pagina.locator('.fo-r'))                   // a folha aberta nesse estado vai até o pé da tela
+    await noPe(pagina, '.z-jan', 0, 'folha aberta com a área visível encolhida')
+    await fechar(pagina)
+    await campo.focus()                                               // o teclado de verdade: há um campo em edição
+    await encolher(teclado)
+    await noPe(pagina, '.fo-p', teclado, 'campo de perguntar em edição')
+    await pagina.evaluate(() => document.activeElement.blur())        // largado o campo, a área continua encolhida e o iPhone não avisa nada
+    await noPe(pagina, '.fo-p', 0, 'campo largado sem aviso da área visível')
+    await campo.focus()
+    await noPe(pagina, '.fo-p', teclado, 'campo de perguntar em edição outra vez')
+    await pagina.evaluate(() => {                                     // sai do app com o teclado aberto e volta
+      const dizer = v => { Object.defineProperty(document, 'visibilityState', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) }
+      dizer('hidden')
+      dizer('visible')
+      delete document.visibilityState
+    })
+    await noPe(pagina, '.fo-p', 0, 'volta ao app com a área ainda encolhida')
+    if (await pagina.evaluate(() => document.activeElement !== document.body)) throw new Error('saiu do app com o teclado aberto e o campo continuou em edição')
+    await encolher(0)
+  } },
   conversa('-exagero', 'exagero'),
   treino('-exagero', 'exagero'),
   medidas('-exagero', 'exagero'),

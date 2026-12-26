@@ -86,6 +86,8 @@ A conferência automática usa o motor do Safari no computador. Isto aqui só o 
 19. **Desligar pela lista:** com os avisos ligados no iPhone e em outro aparelho, desligue o iPhone pela lista do outro.
     Ao abrir o app no iPhone, Ajustes > Avisos mostra "Avisos desligados", e fica assim até o toque em "Ligar avisos".
 20. **Mandar um teste, deitado:** com o iPhone deitado, a resposta do teste aparece sem precisar rolar.
+21. **Voltar de outro app:** digite alguma coisa em outro app e volte para o Health pela troca de apps. O campo
+    "Perguntar outra coisa" e o "+" continuam no pé da tela, também depois de rolar a lista.
 
 ## O que ficou de fora
 
@@ -107,6 +109,7 @@ A conferência automática usa o motor do Safari no computador. Isto aqui só o 
 | O que é do dedo e do aparelho (em pé até 640 px; deitado é tela baixa de toque) | `web/src/interface/iphone.css`, sempre o último estilo a entrar |
 | Recuos do aparelho (`--sat`, `--sar`, `--sab`, `--sal`) | `web/src/casca-app.css`; o resto só usa as variáveis |
 | Gráfico lido com o dedo (tocar lê, tocar de novo abre) | `web/src/interface/toque.js` |
+| A altura do teclado, para o que fica preso no pé (`--teclado`, `--topo-visivel`) | `web/src/interface/teclado.js` |
 | Rótulos de eixo que não se encavalam | `web/src/interface/eixos.js` |
 | Arquivo pela folha de compartilhar | `web/src/nucleo/arquivo.js` |
 | Casca guardada e "Sem conexão" | `web/src/sw.js` (registrado por `web/src/nucleo/instalado.js`) |
@@ -126,6 +129,9 @@ Regras que os testes cobram (`web/teste/iphone.test.js`, `web/teste/sw.test.js`,
 - Campo de digitar com 16 px no celular; a página pode ser ampliada com dois dedos. O que se toca tem 44 px.
 - No celular quem rola é a página, e o que fica preso no pé sobe com o teclado. Com uma janela aberta, o recado fica no
   lugar do título dela.
+- O teclado só conta com um campo em edição (`web/teste/teclado.test.js`): o iPhone às vezes devolve o app com a área
+  visível encolhida do tamanho de um teclado que não está na tela, e o pé não sobe por isso. A conta é refeita quando o
+  foco muda e quando a pessoa volta ao app; quem sai com o teclado aberto larga o campo.
 - O `sw.js` só responde pela página e por `/assets/`. `/api/`, `/hae`, `/entrar/` e qualquer gravação passam direto para a rede.
 - Os ícones saem do mesmo desenho da marca (`node ferramentas/iphone/icones.mjs`, a partir de `web/src/favicon.svg`); não
   se redesenha. Mudou a marca, rode de novo.
@@ -164,7 +170,9 @@ tela mostrar cada estado (pronto para ligar, permissão negada, ligado, teste en
 é o toque em "Ligar avisos", com uma assinatura inventada que o servidor guarda como guardaria a de um iPhone; o começo
 do endereço inventado diz o que o serviço de mentira responde, e assim a tela chega ao teste recusado, à assinatura
 morta, ao religado e ao desligado pela lista. Em todo teste o botão é posto no pé da tela antes do toque, e o roteiro
-falha se a resposta nascer fora do que se vê. O que um passo cria ele desfaz (o gole de água, o vínculo novo, o aparelho
+falha se a resposta nascer fora do que se vê. Teclado ele também não tem: num passo a área visível é trocada por uma de
+mentira, que encolhe sem nada em foco, com o campo em edição e na volta ao app, e o roteiro falha se o pé da lista sair
+do pé da tela quando não há teclado. O que um passo cria ele desfaz (o gole de água, o vínculo novo, o aparelho
 ligado), para todo aparelho ver os mesmos dados. As fotos saem fora do repositório.
 
 Os oito aparelhos do conferidor têm um só deitado, o maior. `15-deitado` (852 × 393) e `se-deitado` (667 × 375) são
