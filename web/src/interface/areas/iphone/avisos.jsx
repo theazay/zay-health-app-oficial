@@ -48,7 +48,7 @@ function NesteAparelho({ a, e, erro }) {
           <B tom="cheio" icone="sino" disabled={parado || !pode} onClick={a.ligar}>{a.ocupado === 'ligando' ? 'Ligando…' : 'Ligar avisos'}</B>
         </>
       )}
-      <Feito>{a.recado}</Feito>
+      <Feito aVista>{a.recado}</Feito>
       <Erro aVista>{erro}</Erro>
       <p className="z-p z-fraco">{O_QUE_DIZ}</p>
     </Bloco>

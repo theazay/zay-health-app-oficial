@@ -13,7 +13,8 @@ Cria seis contas e escreve em <temp>/zay-health-iphone-<porta>/sessoes.json o co
   nova      entrou e ainda não fez o cadastro
 
 Avisos no aparelho: a dona tem dois aparelhos ligados e a do exagero os dez do limite, com endereços inventados; o serviço
-de push é de mentira (responde "entregue" sem sair da máquina). O endereço do aparelho de cada sessão vai em sessoes.json.
+de push é de mentira (responde "entregue" sem sair da máquina; ao endereço inventado-recusa... responde 400 e ao
+inventado-morta..., 410, para o roteiro ver o teste que não sai). O endereço do aparelho de cada sessão vai em sessoes.json.
 Com --sem-avisos nenhum aparelho é ligado (nem as sessões a mais que isso pede): serve para comparar o computador de antes e
 de depois com os mesmos dados (pc.mjs).
 
@@ -56,6 +57,13 @@ def aparelho_de_push(nome):
     chave = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
     return {"endpoint": f"https://web.push.apple.com/inventado-{nome}", "chaves": {"p256dh": avisos.b64u(chave), "auth": avisos.b64u(bytes(range(16)))},
             "fuso": "America/Sao_Paulo"}
+
+
+def push_falso(endereco, cabecalhos, corpo):
+    """O serviço de push de mentira: "Mandar um teste" não sai da máquina. O começo do nome inventado escolhe a resposta, para o
+    roteiro chegar ao teste recusado (400) e à assinatura que o serviço deu como morta (410)."""
+    nome = endereco.rsplit("/", 1)[-1]
+    return 400 if nome.startswith("inventado-recusa") else 410 if nome.startswith("inventado-morta") else 201
 
 
 def ia_falsa(req):
@@ -393,7 +401,7 @@ def montar(porta, site, com_avisos=True):
     motor.relogio = lambda: datetime(FIM.year, FIM.month, FIM.day, 18, 20, tzinfo=UTC)
     avisar = app.state.avisos
     avisar.relogio = motor.relogio
-    avisar.amb.rede = lambda endereco, cabecalhos, corpo: 201     # o serviço de push de mentira: "Mandar um teste" não sai da máquina
+    avisar.amb.rede = push_falso
     s = Semeador(app, base)
     perfil = {"nascimento": "1990-05-10", "sexo": "F", "alturaCm": 170}
     dona = s.entrar("dono@exemplo.com", codigos, {"nome": "Ana Lima", **perfil})

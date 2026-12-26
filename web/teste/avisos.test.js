@@ -9,6 +9,7 @@ const b64u = bytes => Buffer.from(bytes).toString('base64url')
 const CHAVE = b64u(Uint8Array.from({ length: 65 }, (_, i) => (i * 7) % 256))
 const OUTRA_CHAVE = b64u(Uint8Array.from({ length: 65 }, (_, i) => (i * 11) % 256))
 const idDe = endereco => createHash('sha256').update(endereco).digest('hex').slice(0, 16)
+const marcaDe = sub => idDe(`${sub.endpoint}\n${sub.toJSON().keys.p256dh}`)
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'
 const PC = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'
 
@@ -130,6 +131,38 @@ describe('ligar', () => {
     expect(await avisos.idDoAparelho(endereco)).toBe(idDe(endereco))
     expect(await avisos.idDoAparelho(endereco)).toMatch(/^[0-9a-f]{16}$/)
   })
+  it('a marca da assinatura é a mesma conta que o servidor faz', async () => {
+    // o mesmo exemplo está em servidor/teste/test_avisos_motor.py: se um lado mudar a conta, a morta deixa de ser reconhecida
+    const p256dh = 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4'
+    const sub = chave => ({ toJSON: () => ({ endpoint: 'https://web.push.apple.com/QGuQyavXutnMH_abc-123', keys: { p256dh: chave, auth: 'AUTH' } }) })
+    expect(await avisos.marcaDaAssinatura(sub(p256dh))).toBe('7d148e930d070103')
+    expect(await avisos.marcaDaAssinatura(sub(`${p256dh}=`))).toBe('7d148e930d070103')      // com ou sem enchimento
+    expect(await avisos.marcaDaAssinatura(sub('OUTRA'))).not.toBe('7d148e930d070103')         // a chave entra na conta
+  })
+  it('a assinatura que o serviço de avisos deu como morta é desfeita, e outra entra no lugar', async () => {
+    m.sub = assinaturaFalsa('https://web.push.apple.com/morta')
+    const morta = m.sub
+    m.servidor.mortas = ['0000000000000000', marcaDe(morta)]
+    const estado = await avisos.ligar()
+    expect(morta.unsubscribe).toHaveBeenCalledTimes(1)
+    expect(postados('/api/avisos/aparelho').map(p => p.corpo.endpoint)).toEqual([m.sub.endpoint])
+    expect(m.sub.endpoint).not.toBe(morta.endpoint)
+    expect(estado.esteLigado).toBe(true)
+  })
+  it('a morta que o navegador não deixa desfazer não derruba o "Ligar avisos"', async () => {
+    m.sub = assinaturaFalsa('https://web.push.apple.com/morta')
+    m.sub.unsubscribe = vi.fn(async () => { throw new Error('o navegador não deixou') })
+    m.servidor.mortas = [marcaDe(m.sub)]
+    expect((await avisos.ligar()).esteLigado).toBe(true)
+  })
+  it('assinatura viva não é desfeita por haver outras mortas', async () => {
+    m.sub = assinaturaFalsa('https://web.push.apple.com/viva')
+    const viva = m.sub
+    m.servidor.mortas = [marcaDe(assinaturaFalsa('https://web.push.apple.com/outra')), idDe(viva.endpoint)]
+    await avisos.ligar()
+    expect(viva.unsubscribe).not.toHaveBeenCalled()
+    expect(postados('/api/avisos/aparelho').map(p => p.corpo.endpoint)).toEqual([viva.endpoint])
+  })
 })
 
 describe('ao abrir o app', () => {
@@ -191,6 +224,73 @@ describe('ao abrir o app', () => {
     expect(velha.unsubscribe).toHaveBeenCalled()
     expect(b64u(m.assinou.applicationServerKey)).toBe(OUTRA_CHAVE)
     expect(postados('/api/avisos/aparelho').length).toBe(1)
+  })
+  it('o serviço deu a assinatura como morta (o aviso voltou 404 ou 410): desfaz e assina outra, em vez de religar a morta', async () => {
+    mundo({ permissao: 'granted' })
+    await avisos.ligar()
+    const morta = m.sub
+    m.servidor.aparelhos = []                              // o servidor apagou o aparelho quando o aviso voltou
+    m.servidor.mortas = [marcaDe(morta)]
+    const estado = await avisos.aoAbrir()                  // (o navegador de mentira dá nome à assinatura pelo número de pedidos: sem zerar)
+    expect(morta.unsubscribe).toHaveBeenCalledTimes(1)
+    expect(m.sub.endpoint).not.toBe(morta.endpoint)
+    expect(postados('/api/avisos/aparelho').map(p => p.corpo.endpoint)).toEqual([morta.endpoint, m.sub.endpoint])
+    expect(m.pediuPermissao).toBe(1)                       // ela já tinha ligado aqui: nada é perguntado de novo
+    expect(estado.esteLigado).toBe(true)
+    const nova = m.sub
+    await avisos.aoAbrir()                                 // a nova está viva: fica como está
+    expect(nova.unsubscribe).not.toHaveBeenCalled()
+    expect(postados('/api/avisos/aparelho').length).toBe(2)
+  })
+  it('assinatura morta com a permissão tirada nos ajustes: nada é religado nem assinado', async () => {
+    mundo({ permissao: 'granted' })
+    await avisos.ligar()
+    const morta = m.sub
+    m.servidor.aparelhos = []
+    m.servidor.mortas = [marcaDe(morta)]
+    globalThis.Notification.permission = 'denied'
+    m.pedidos.length = 0
+    await avisos.aoAbrir()
+    expect(m.pushManager.subscribe).toHaveBeenCalledTimes(1)
+    expect(m.pedidos.filter(p => p.corpo)).toEqual([])
+  })
+  it('desligado pela lista, de outro aparelho: a assinatura daqui é desfeita e nada religa sozinho; só o toque liga de novo', async () => {
+    mundo({ permissao: 'granted' })
+    await avisos.ligar()
+    const minha = m.sub
+    m.servidor.aparelhos = []                              // ela desligou este aparelho pela lista, em outro
+    m.servidor.desligadas = [idDe('https://web.push.apple.com/de-outro'), idDe(minha.endpoint)]
+    let estado = await avisos.aoAbrir()
+    expect(minha.unsubscribe).toHaveBeenCalledTimes(1)
+    expect(m.sub).toBe(null)
+    expect(m.guardado.has('zay-avisos-conta')).toBe(false)
+    expect(estado.esteLigado).toBe(false)
+    await avisos.aoAbrir()                                 // e continua assim nas aberturas seguintes
+    expect(postados('/api/avisos/aparelho').length).toBe(1)
+    expect(m.pushManager.subscribe).toHaveBeenCalledTimes(1)
+    estado = await avisos.ligar()                          // "Ligar avisos", pelo toque, neste aparelho
+    expect(estado.esteLigado).toBe(true)
+    expect(postados('/api/avisos/aparelho').length).toBe(2)
+  })
+  it('desligado pela lista e o navegador não deixa desfazer: mesmo assim nada é religado', async () => {
+    mundo({ permissao: 'granted' })
+    await avisos.ligar()
+    m.sub.unsubscribe = vi.fn(async () => { throw new Error('o navegador não deixou') })
+    m.servidor.aparelhos = []
+    m.servidor.desligadas = [idDe(m.sub.endpoint)]
+    const estado = await avisos.aoAbrir()
+    expect(estado.esteLigado).toBe(false)
+    expect(m.guardado.has('zay-avisos-conta')).toBe(false)
+    expect(postados('/api/avisos/aparelho').length).toBe(1)
+  })
+  it('o toque em "Ligar avisos" no aparelho desligado pela lista liga com a assinatura que ele já tem', async () => {
+    m.sub = assinaturaFalsa('https://web.push.apple.com/a-de-sempre')
+    const minha = m.sub
+    m.servidor.desligadas = [idDe(minha.endpoint)]
+    const estado = await avisos.ligar()
+    expect(minha.unsubscribe).not.toHaveBeenCalled()
+    expect(postados('/api/avisos/aparelho').map(p => p.corpo.endpoint)).toEqual([minha.endpoint])
+    expect(estado.esteLigado).toBe(true)
   })
   it('a pessoa tirou a permissão nos ajustes: não tenta assinar', async () => {
     mundo({ permissao: 'granted' })

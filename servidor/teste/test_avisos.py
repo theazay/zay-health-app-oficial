@@ -95,6 +95,7 @@ def test_o_que_a_tela_recebe_e_aqui_nao_existe_mostrar_detalhes(a):
     assert [(t["id"], t["nome"], t["ligado"]) for t in e["tipos"]] == [("agente", "Resultado de agente", True)]
     assert e["silencio"] == {"ligado": True, "de": "22:00", "ate": "08:00"} and e["aparelhos"] == [] and e["naoLidos"] == 0
     assert e["detalhes"] is None                         # a tela não desenha a opção
+    assert e["mortas"] == [] and e["desligadas"] == []   # o que a tela lê ao abrir para não religar o que morreu ou foi desligado
     ap = ligar(a, n)
     e = n.get("/api/avisos").json()
     assert e["aparelhos"] == [{"id": avisos._id(ap["endpoint"]), "nome": "site · aparelho desconhecido", "ligadoEm": "2026-11-13T21:00:00Z", "ultimoEnvio": None, "este": True}]
@@ -315,6 +316,65 @@ def test_mandar_um_teste_tem_teto_so_vai_para_quem_pediu_e_tambem_nao_leva_dado(
     assert {x["endereco"] for x in a.push.recebidos} == {ap["endpoint"]}
     assert {(x["titulo"], x["texto"], x["caminho"]) for x in a.push.recebidos} == {("Zay Health", "Aviso de teste: está funcionando.", "/")}
     assert bia.post("/api/avisos/teste", json={}, headers=CAB).status_code == 200      # o teto é por pessoa
+
+
+def test_assinatura_que_o_servico_deu_como_morta_nao_volta_pela_porta(a):
+    """O aviso volta 410 e o servidor tira o aparelho. O app, ao abrir, mandava a mesma assinatura de volta, e a tela dizia
+    "ligado" sem chegar nada. Do aparelho que morreu fica só uma marca de 16 dígitos, no banco da própria pessoa."""
+    ana, bia = entrar(a), entrar(a, BIA)
+    ap = ligar(a, ana)
+    a.push.responde[ap["endpoint"]] = 410
+    r = ana.post("/api/avisos/teste", json={}, headers=CAB).json()
+    assert r["enviados"] == 0 and r["motivo"] == "sumiu" and a.push.pedidos == [ap["endpoint"]]
+    e = ana.get("/api/avisos").json()
+    assert e == r["estado"] and e["aparelhos"] == [] and len(e["mortas"]) == 1 and re.fullmatch(r"[0-9a-f]{16}", e["mortas"][0])
+    for fora in (ap["endpoint"], ap["chaves"]["p256dh"], ap["chaves"]["auth"]):      # a marca não leva ao aparelho
+        assert fora not in json.dumps(e)
+    de_novo = ana.post("/api/avisos/aparelho", json=ap, headers=CAB)
+    assert de_novo.status_code == 409 and de_novo.json()["motivo"] == "morta" and ana.get("/api/avisos").json()["aparelhos"] == []
+    assert bia.get("/api/avisos").json()["mortas"] == []                              # a lembrança é de cada pessoa
+    con = a.pessoas.de(a.contas.id_do_email(ANA)).abrir("diario.db")
+    assert [tuple(x) for x in con.execute("SELECT marca FROM avisos_mortas")] == [(e["mortas"][0],)]
+    con.close()
+    ligar(a, ana)                                                                      # a assinatura nova que o app faz no lugar
+    assert len(ana.get("/api/avisos").json()["aparelhos"]) == 1
+    sozinhos(ana)
+    diario(ana, "19:00")
+    a.ia.fala = FALAS[1]
+    assert [dito(x) for x in passar(a, "2026-11-13 19:01")] == [UM]                    # e o aviso do agente chega por ela
+
+
+def test_desligar_outro_aparelho_pela_lista_avisa_a_tela_dele_para_nao_religar(a):
+    """O PC desliga o celular pela lista. O navegador do celular continua com a assinatura e, ao abrir, a mandava de volta."""
+    celular, bia = entrar(a), entrar(a, BIA)
+    pc = a.por_email(ANA)
+    do_celular, _ = ligar(a, celular), ligar(a, pc)
+    aid = avisos._id(do_celular["endpoint"])
+    assert bia.post("/api/avisos/aparelho/desligar", json={"id": aid}, headers=CAB).json()["desligadas"] == []       # não é de Bia
+    e = pc.post("/api/avisos/aparelho/desligar", json={"id": aid}, headers=CAB).json()
+    assert len(e["aparelhos"]) == 1 and e["desligadas"] == [aid]
+    assert celular.get("/api/avisos").json()["desligadas"] == [aid]                   # é o que a tela do celular lê ao abrir
+    r = celular.post("/api/avisos/aparelho", json=do_celular, headers=CAB)             # o toque em "Ligar avisos", no celular
+    assert r.status_code == 200 and len(r.json()["aparelhos"]) == 2 and r.json()["desligadas"] == []
+    # desligar no próprio aparelho (pelo endereço: o navegador já desfez a assinatura) e sair da conta não entram na lista:
+    # a mesma conta entrando de novo no mesmo navegador religa sem perguntar
+    assert celular.post("/api/avisos/aparelho/desligar", json={"endpoint": do_celular["endpoint"]}, headers=CAB).json()["desligadas"] == []
+    assert pc.post("/api/sair", headers=CAB).status_code == 200
+    e = celular.get("/api/avisos").json()
+    assert e["aparelhos"] == [] and e["desligadas"] == []
+
+
+def test_o_banco_de_quem_ligou_na_versao_anterior_ganha_as_tabelas_novas_e_segue_ligado(a):
+    n = entrar(a)
+    ap = ligar(a, n)
+    con = a.pessoas.de(a.contas.id_do_email(ANA)).abrir("diario.db")
+    for tabela in ("avisos_mortas", "avisos_desligadas"):                              # como a 0.9.1 deixou o banco
+        con.execute(f"DROP TABLE {tabela}")
+    con.commit()
+    con.close()
+    e = n.get("/api/avisos").json()
+    assert [x["id"] for x in e["aparelhos"]] == [avisos._id(ap["endpoint"])] and e["mortas"] == [] and e["desligadas"] == []
+    assert n.post("/api/avisos/teste", json={}, headers=CAB).json()["motivo"] == ""
 
 
 def test_apagar_a_conta_tira_da_agenda_e_nada_mais_sai(a):

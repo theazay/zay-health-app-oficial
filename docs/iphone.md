@@ -45,6 +45,9 @@ O que saber:
   sai junto, num aviso só, quando ele acaba.
 - Até 10 aparelhos por conta, cada um com o próprio "Desligar". **Sair da conta** desliga os avisos daquele aparelho;
   conta suspensa ou apagada não recebe nada.
+- O aparelho desligado pela lista, de outro aparelho, fica desligado até alguém tocar em "Ligar avisos" nele.
+- Se o aparelho deixar de receber (o serviço de notificações dá a assinatura dele como morta), o app tenta ligar de novo
+  ao abrir. Se não conseguir, a tela mostra "Avisos desligados" e "Ligar avisos" resolve num toque.
 - O aviso passa pelo serviço de notificações do próprio aparelho (Apple, Google, Mozilla ou Microsoft), cifrado de ponta a
   ponta. Para isso o **servidor precisa alcançar a internet** (https). O iPhone recebe mesmo com a Tailscale desligada;
   para abrir o app ela continua sendo necessária.
@@ -80,6 +83,9 @@ A conferência automática usa o motor do Safari no computador. Isto aqui só o 
     nem nome. Tocar nele abre o app na conversa, com o recado.
 17. **Número no ícone:** aparece com o aviso e some ao abrir o app.
 18. **Silêncio e sair:** dentro do horário de silêncio nada chega; depois de sair da conta, também não.
+19. **Desligar pela lista:** com os avisos ligados no iPhone e em outro aparelho, desligue o iPhone pela lista do outro.
+    Ao abrir o app no iPhone, Ajustes > Avisos mostra "Avisos desligados", e fica assim até o toque em "Ligar avisos".
+20. **Mandar um teste, deitado:** com o iPhone deitado, a resposta do teste aparece sem precisar rolar.
 
 ## O que ficou de fora
 
@@ -129,6 +135,9 @@ Regras que os testes cobram (`web/teste/iphone.test.js`, `web/teste/sw.test.js`,
   recado sai do servidor.
 - O servidor só fala com serviço de notificação conhecido; a pessoa do aviso vem da sessão, nunca do pedido; sair,
   encerrar a sessão, suspender ou apagar a conta desliga.
+- A assinatura que o serviço deu como morta não volta pela porta, e a lembrança dela é de cada pessoa; o aparelho desligado
+  pela lista vai em `desligadas`, e o que se desliga sozinho ou sai da conta, não. Este aparelho se desliga com `desligar`
+  e os outros com `desligarOutro(id)`. A resposta de "Mandar um teste" rola até a vista.
 - O app são onze perguntas, e a lista não ganha item: agentes moram na conversa, avisos em Ajustes.
 
 ### Conferir as telas
@@ -151,8 +160,12 @@ O servidor de conferência cria seis contas e medidas de mentira numa pasta temp
 dados com buracos, conta vazia e conta sem cadastro) e não toca em banco nem configuração de verdade. Os aparelhos de
 aviso que ele liga têm endereço inventado e o serviço de notificação é de mentira: nada sai da máquina. O navegador de
 teste não instala o app nem recebe notificação; o roteiro só o faz responder como um iPhone com o app instalado, para a
-tela mostrar cada estado (pronto para ligar, permissão negada, ligado, teste enviado). O que um passo cria ele desfaz (o
-gole de água, o vínculo novo), para todo aparelho ver os mesmos dados. As fotos saem fora do repositório.
+tela mostrar cada estado (pronto para ligar, permissão negada, ligado, teste enviado). Na conta de poucos dias quem liga
+é o toque em "Ligar avisos", com uma assinatura inventada que o servidor guarda como guardaria a de um iPhone; o começo
+do endereço inventado diz o que o serviço de mentira responde, e assim a tela chega ao teste recusado, à assinatura
+morta, ao religado e ao desligado pela lista. Em todo teste o botão é posto no pé da tela antes do toque, e o roteiro
+falha se a resposta nascer fora do que se vê. O que um passo cria ele desfaz (o gole de água, o vínculo novo, o aparelho
+ligado), para todo aparelho ver os mesmos dados. As fotos saem fora do repositório.
 
 Os oito aparelhos do conferidor têm um só deitado, o maior. `15-deitado` (852 × 393) e `se-deitado` (667 × 375) são
 deste roteiro e só entram pedidos pelo nome.

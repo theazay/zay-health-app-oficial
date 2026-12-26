@@ -26,7 +26,7 @@ beforeAll(async () => {
 const ESTADO = {
   contrato: 1, chave: 'x', limite: 10, naoLidos: 0, detalhes: null, situacao: 'pronto', instalado: true, esteLigado: false,
   tipos: [{ id: 'agente', nome: 'Resultado de agente', descricao: 'Quando um agente seu termina na hora marcada e tem algo a dizer.', ligado: true }],
-  silencio: { ligado: true, de: '22:00', ate: '08:00' }, aparelhos: [],
+  silencio: { ligado: true, de: '22:00', ate: '08:00' }, aparelhos: [], mortas: [], desligadas: [],
 }
 const GANCHO = { erro: '', recado: '', ocupado: '', ligar() {}, desligar() {}, desligarOutro() {}, mudar() {}, testar() {} }
 const desenhar = (e = {}, a = {}) => renderToString(React.createElement(Conteudo, { a: { ...GANCHO, ...a }, e: { ...ESTADO, ...e } }))
@@ -137,6 +137,27 @@ describe('os Avisos, dentro de Ajustes', () => {
     expect(fonte).toMatch(/onClick=\{a\.ligar\}/)
     expect(fonte).toMatch(/onClick=\{a\.testar\}/)
     expect(fonte).not.toMatch(/Notification\.|requestPermission|useEffect/)   // nada é pedido sozinho ao abrir a tela
+  })
+
+  it('este aparelho se desliga pelo navegador dele; os outros, pela lista, e só esses ficam lembrados como desligados', () => {
+    // `desligar` desfaz a assinatura daqui e avisa o servidor pelo endereço; `desligarOutro(id)` vai pelo id, e é o id que o
+    // servidor guarda em `desligadas` para o outro aparelho não religar sozinho ao abrir o app. Trocar um pelo outro quebra as duas regras.
+    const fonte = ler(TELA)
+    const [neste, outro] = [fonte.slice(fonte.indexOf('function NesteAparelho'), fonte.indexOf('function Hora')), fonte.slice(fonte.indexOf('function Outro'), fonte.indexOf('const esteAntes'))]
+    expect(neste).toMatch(/onClick=\{a\.desligar\}/)
+    expect(neste).not.toMatch(/desligarOutro/)
+    expect(outro).toMatch(/\{!x\.este && \(\s+<Confirmar [^>]*onSim=\{\(\) => a\.desligarOutro\(x\.id\)\}/)
+    expect(outro).not.toMatch(/a\.desligar\b(?!Outro)/)
+  })
+
+  it('a resposta de "Mandar um teste" rola até a vista: com o iPhone deitado ela nascia abaixo do que se vê', () => {
+    const fonte = ler(TELA)
+    expect(fonte).toMatch(/<Feito aVista>\{a\.recado\}<\/Feito>/)
+    expect(fonte).toMatch(/<Erro aVista>\{erro\}<\/Erro>/)
+    expect(ler('interface/areas/iphone/pecas.jsx')).toMatch(/if \(aVista && children\) ref\.current\.scrollIntoView\(\{ block: 'nearest' \}\)/)
+    for (const peca of ['ip-feito', 'ip-erro']) {                                 // e para acima da barra do iPhone, não debaixo dela
+      expect(ler('interface/areas/iphone/estilo.css'), peca).toMatch(new RegExp(`\\.${peca} \\{[^}]*scroll-margin-bottom: calc\\(20px \\+ var\\(--sab\\)\\)`))
+    }
   })
 
   it('cabe no celular: as horas lado a lado, os botões e os assuntos com 44 px ou mais', () => {

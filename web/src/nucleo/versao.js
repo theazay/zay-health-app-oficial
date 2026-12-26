@@ -1,9 +1,17 @@
 // Versão do Zay Health e o HISTÓRICO (quem mostra é Ajustes · Sobre).
 // Regra da família: funcionalidade nova visível = bump aqui + entrada no TOPO do histórico.
 // A versão do servidor (servidor/zay/__init__.py) anda junto: servidor/teste/test_app.py confere.
-export const ZAY_HEALTH_VERSAO = '0.9.1'
+export const ZAY_HEALTH_VERSAO = '0.9.2'
 
 export const HISTORICO = [
+  {
+    versao: '0.9.2', data: '26/12/2026', titulo: 'Avisos que continuam chegando',
+    itens: [
+      'Avisos no iPhone: se o aparelho deixar de receber, o app tenta ligar os avisos de novo quando você o abre. Se não conseguir, Ajustes > Avisos mostra “Avisos desligados”, e “Ligar avisos” resolve. Antes a tela dizia “ligado” e nada chegava.',
+      'O aparelho que você desliga pela lista, em Ajustes > Avisos, fica desligado até você tocar em “Ligar avisos” nele. Antes ele voltava sozinho quando o app era aberto nele.',
+      'Com o iPhone deitado, a resposta de “Mandar um teste” aparece na tela. Antes ela ficava abaixo do que se via.',
+    ],
+  },
   {
     versao: '0.9.1', data: '26/12/2026', titulo: 'O nome do app ao lado da logo',
     itens: [

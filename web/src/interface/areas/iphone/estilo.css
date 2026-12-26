@@ -26,7 +26,7 @@
 .p-perguntas .ip-estado p { color: var(--tinta-2); }
 
 .p-perguntas .ip-erro { color: var(--perigo); overflow-wrap: anywhere; scroll-margin-bottom: calc(20px + var(--sab)); }
-.p-perguntas .ip-feito { display: flex; gap: 8px; color: var(--bom); }
+.p-perguntas .ip-feito { display: flex; gap: 8px; color: var(--bom); scroll-margin-bottom: calc(20px + var(--sab)); }
 .p-perguntas .ip-feito .ico { margin-top: 3px; }
 
 /* o que se leva a outro aparelho */

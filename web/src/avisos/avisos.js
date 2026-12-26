@@ -7,6 +7,10 @@
 //    neste navegador? A assinatura antiga é desfeita e nada é religado por ela (`aoAbrir`).
 //  - A MESMA CONTA ENTROU DE NOVO (a sessão venceu, trocou de login)? Religa sem perguntar: ela já tinha ligado aqui.
 //  - SAIR DESLIGA: `aoSair` desfaz a assinatura deste navegador antes de a sessão acabar.
+//  - ASSINATURA MORTA NÃO VOLTA: a que o serviço de avisos deu como morta (o servidor diz quais, em `mortas`) é desfeita e
+//    outra entra no lugar, em `ligar` e em `aoAbrir`. Sem isso o app religava a morta a cada abertura e nada chegava.
+//  - DESLIGADO PELA LISTA FICA DESLIGADO: se a pessoa desligou este aparelho de outro (o servidor diz, em `desligadas`),
+//    `aoAbrir` desfaz a assinatura daqui e não religa. Só o toque em "Ligar avisos", neste aparelho, liga de novo.
 //  - O TOQUE NO AVISO só leva a caminho do próprio app (`caminhoSeguro`).
 //  - Endereço e chaves do aparelho só vão para o servidor do app (POST /api/avisos/aparelho) e nunca voltam de lá.
 
@@ -68,10 +72,17 @@ function deB64u(texto) {
   const s = atob(String(texto).replace(/-/g, '+').replace(/_/g, '/'))
   return Uint8Array.from(s, c => c.charCodeAt(0))
 }
-/** O aparelho na lista do servidor: os 16 primeiros dígitos do SHA-256 do endereço (o servidor faz a mesma conta). */
-export async function idDoAparelho(endereco) {
-  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endereco))
+async function resumo(texto) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto))
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 16)
+}
+/** O aparelho na lista do servidor: os 16 primeiros dígitos do SHA-256 do endereço (o servidor faz a mesma conta). */
+export const idDoAparelho = endereco => resumo(endereco)
+/** A assinatura na lista `mortas` do servidor: o mesmo resumo, do endereço e da chave pública dela (o servidor faz a mesma
+ *  conta). Assinatura nova tem chave nova: mesmo que o endereço se repita, a marca é outra. */
+export async function marcaDaAssinatura(sub) {
+  const j = sub.toJSON()
+  return resumo(`${j.endpoint}\n${String(j.keys.p256dh).replace(/=+$/, '')}`)
 }
 
 // ---- o navegador ----
@@ -93,6 +104,16 @@ function corpoDe(sub) {
   return { endpoint: j.endpoint, chaves: { p256dh: j.keys.p256dh, auth: j.keys.auth }, ...(fuso ? { fuso } : {}) }
 }
 const assinar = (reg, chave) => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: deB64u(chave) })
+/** A assinatura deste navegador que ainda serve, ou null. A que foi feita com a chave de outro servidor e a que o serviço de
+ *  avisos deu como morta são desfeitas aqui: quem chama assina outra. Se a morta não sair, o servidor a recusa. */
+async function aindaServe(sub, estado) {
+  if (!sub) return null
+  if (!daChave(sub, estado.chave)) { await sub.unsubscribe(); return null }
+  const marca = await marcaDaAssinatura(sub).catch(() => '')
+  if (!(estado.mortas || []).includes(marca)) return sub
+  try { await sub.unsubscribe() } catch { /* fica para a próxima abertura */ }
+  return null
+}
 
 async function montar(estado, sub) {
   const meu = sub ? await idDoAparelho(sub.endpoint) : ''
@@ -115,10 +136,9 @@ export async function ligar() {
   const permissao = await Notification.requestPermission()
   if (permissao !== 'granted') throw new ErroAvisos(permissao === 'denied' ? 'negada' : 'adiada')
   const reg = await registro()
-  const { chave } = await ponte.pegar('/api/avisos')
-  let sub = await reg.pushManager.getSubscription()
-  if (sub && !daChave(sub, chave)) { await sub.unsubscribe(); sub = null }      // assinada com a chave de outro servidor
-  if (!sub) sub = await assinar(reg, chave)
+  const antes = await ponte.pegar('/api/avisos')
+  let sub = await aindaServe(await reg.pushManager.getSubscription(), antes)
+  if (!sub) sub = await assinar(reg, antes.chave)
   const estado = await ponte.postar('/api/avisos/aparelho', corpoDe(sub))
   lembrar(ponte.etiqueta())
   return montar(estado, sub)
@@ -178,6 +198,8 @@ export async function visto() {
 /** Ao abrir o app com a pessoa dentro. Confere de quem é a assinatura deste navegador e põe o servidor de acordo:
  *  - de outra conta (ou de ninguém): desfaz, e nada é ligado por esta pessoa;
  *  - desta conta, mas o servidor não a tem nesta sessão (ela entrou de novo), ou trocou de chave: religa sem perguntar;
+ *  - desta conta, mas o serviço de avisos a deu como morta: desfaz e assina outra, sem perguntar (ela já tinha ligado aqui);
+ *  - desta conta, mas ela desligou este aparelho pela lista, de outro: desfaz, e nada religa até ela tocar em "Ligar avisos";
  *  - zera o número do ícone se havia aviso não lido. Devolve o estado, ou null se este navegador não recebe avisos. */
 export async function aoAbrir() {
   const s = situacao()
@@ -190,10 +212,15 @@ export async function aoAbrir() {
     sub = null
   }
   let estado = await ponte.pegar('/api/avisos')
+  if (sub && (estado.desligadas || []).includes(await idDoAparelho(sub.endpoint))) {
+    try { await sub.unsubscribe() } catch { /* sem a etiqueta, a próxima abertura tenta de novo e nada é religado */ }
+    lembrar('')
+    sub = null
+  }
   if (lembrado() === eu && s === 'pronto' && Notification.permission === 'granted') {
     const reg = await nav().serviceWorker.getRegistration()
     if (reg && reg.pushManager) {
-      if (sub && !daChave(sub, estado.chave)) { await sub.unsubscribe(); sub = null }
+      sub = await aindaServe(sub, estado)
       const nova = !sub
       if (!sub) sub = await assinar(reg, estado.chave)
       const meu = await idDoAparelho(sub.endpoint)

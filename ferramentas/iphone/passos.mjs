@@ -226,18 +226,33 @@ const JANELAS = [
 
 // AVISOS NO APARELHO. O navegador de teste não instala o app nem recebe push: a tela comum (o assunto "avisos", acima) sai como
 // no Safari, explicando como instalar. Para os outros estados a página é levada a acreditar que está na Tela de Início, com a
-// permissão dita e, se houver `endereco`, com a assinatura do aparelho que o servidor de conferência já ligou para esta sessão.
+// permissão dita e uma assinatura de mentira:
+//   `endereco`  a do aparelho que o servidor de conferência já ligou para esta sessão (desfazê-la aqui não muda nada);
+//   `novos`     os nomes dos endereços que "Ligar avisos" recebe, um a cada assinatura, com chave de verdade: o servidor liga o
+//               aparelho como ligaria um iPhone, e o começo do nome diz o que o serviço de push de mentira responde
+//               (servidor.py: recusa = 400, morta = 410). Esta se desfaz como a de verdade.
 // Nada disto muda o app: é só o que o navegador responde a ele. Cada passo abre um navegador limpo (o fingimento não vaza).
-async function fingirInstalado(pagina, { permissao = 'default', endereco = null } = {}) {
-  await pagina.addInitScript(({ permissao, endereco }) => {
-    const sub = endereco ? { endpoint: endereco, options: {}, toJSON: () => ({ endpoint: endereco, keys: { p256dh: '', auth: '' } }), unsubscribe: async () => true } : null
-    const reg = { pushManager: { getSubscription: async () => sub, subscribe: async () => { throw new Error('sem push no navegador de teste') } } }
+async function fingirInstalado(pagina, { permissao = 'default', endereco = null, novos = null } = {}) {
+  await pagina.addInitScript(({ permissao, endereco, novos }) => {
+    const b64u = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    let atual = endereco ? { endpoint: endereco, options: {}, toJSON: () => ({ endpoint: endereco, keys: { p256dh: '', auth: '' } }), unsubscribe: async () => true } : null
+    let n = 0
+    async function assinar(opcoes) {
+      if (!novos || n >= novos.length) throw new Error('sem push no navegador de teste')
+      const par = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])
+      const keys = { p256dh: b64u(await crypto.subtle.exportKey('raw', par.publicKey)), auth: b64u(crypto.getRandomValues(new Uint8Array(16))) }
+      const endpoint = `https://web.push.apple.com/inventado-${novos[n++]}-${b64u(crypto.getRandomValues(new Uint8Array(9)))}`
+      const sub = { endpoint, options: opcoes, toJSON: () => ({ endpoint, keys }), unsubscribe: async () => { if (atual === sub) atual = null; return true } }
+      atual = sub
+      return sub
+    }
+    const reg = { pushManager: { getSubscription: async () => atual, subscribe: assinar } }
     const sw = { getRegistration: async () => reg, ready: Promise.resolve(reg), register: async () => reg, addEventListener() {}, removeEventListener() {} }
     Object.defineProperty(navigator, 'standalone', { value: true, configurable: true })
     Object.defineProperty(navigator, 'serviceWorker', { value: sw, configurable: true })
     window.PushManager = window.PushManager || function PushManager() {}
     window.Notification = { permission: permissao, requestPermission: async () => permissao }
-  }, { permissao, endereco })
+  }, { permissao, endereco, novos })
 }
 const avisos = (nome, fingir, fazer, conta = 'dona') => ({ nome: `avisos-${nome}`, conta, limpo: true, fazer: async t => {
   await fingirInstalado(t.pagina, fingir(t))
@@ -245,6 +260,42 @@ const avisos = (nome, fingir, fazer, conta = 'dona') => ({ nome: `avisos-${nome}
   await t.pagina.waitForSelector('.ip-grade')
   await fazer(t)
 } })
+/** O que o servidor diz dos avisos desta sessão, e o que o navegador de mentira ainda guarda. */
+const comoFicou = pagina => pagina.evaluate(async () => {
+  const reg = await navigator.serviceWorker.getRegistration()
+  const sub = await reg.pushManager.getSubscription()
+  const e = await (await fetch('/api/avisos', { headers: { 'X-Zay-Painel': '1' } })).json()
+  return { aparelhos: e.aparelhos.length, mortas: e.mortas.length, desligadas: e.desligadas.length, assinado: !!sub, lembrado: localStorage.getItem('zay-avisos-conta') }
+})
+/** Toca em "Mandar um teste" com o botão no pé da parte que se vê, que é onde a resposta mais facilmente nasce fora da tela, e
+ *  cobra que ela esteja à vista (inteira, e não debaixo de uma barra). `papel`: 'status' (saiu) ou 'alert' (não saiu). */
+async function testar(pagina, papel, trecho) {
+  const b = botao(pagina, 'Mandar um teste')
+  await b.waitFor()
+  await pagina.evaluate(sab => {
+    const alvo = [...document.querySelectorAll('.ip-grade button')].find(x => /Mandar um teste/.test(x.innerText))
+    window.scrollBy(0, alvo.getBoundingClientRect().bottom - (window.innerHeight - sab - 8))
+  }, pagina.__zay.r.sab)
+  await pagina.waitForTimeout(150)
+  await b.click()
+  const resposta = pagina.locator(`.ip-grade [role="${papel}"]`, { hasText: trecho }).first()
+  await resposta.waitFor({ timeout: 10000 })
+  await pagina.waitForTimeout(350)
+  const fora = await resposta.evaluate(e => {
+    const r = e.getBoundingClientRect()
+    const visto = y => { const em = document.elementFromPoint(r.left + r.width / 2, y); return !!em && (em === e || e.contains(em)) }
+    return visto(r.top + 2) && visto(r.bottom - 2) ? '' : `de ${Math.round(r.top)} a ${Math.round(r.bottom)} numa tela de ${window.innerHeight}`
+  })
+  if (fora) throw new Error(`a resposta do teste nasceu fora da parte que se vê (${fora})`)
+}
+const ligarAqui = async pagina => { await botao(pagina, 'Ligar avisos').click(); await pagina.getByText('Avisos ligados').waitFor({ timeout: 10000 }) }
+/** Desfaz o que o passo ligou: a conta volta a não ter aparelho, e todo aparelho do roteiro a encontra igual. */
+async function desligarAqui(pagina) {
+  await botao(pagina, 'Desligar').click()
+  await pagina.getByText('Avisos desligados').waitFor({ timeout: 10000 })
+  const f = await comoFicou(pagina)
+  if (f.aparelhos || f.assinado || f.lembrado) throw new Error(`"Desligar" deixou algo para trás: ${JSON.stringify(f)}`)
+}
 const AVISOS = [
   avisos('pronto', () => ({}), async ({ pagina, medir }) => {
     await medir('avisos-pronto')                                      // dá para ligar: o botão está vivo
@@ -256,8 +307,7 @@ const AVISOS = [
   avisos('ligado', ({ avisos }) => ({ permissao: 'granted', endereco: avisos.dona }), async ({ pagina, medir }) => {
     await botao(pagina, 'Mandar um teste').waitFor()
     await medir('avisos-ligado')
-    await botao(pagina, 'Mandar um teste').click()
-    await pagina.locator('.ip-grade [role="status"]').first().waitFor()
+    await testar(pagina, 'status', 'Teste enviado')
     await medir('avisos-teste')
   }),
   avisos('silencio', () => ({}), async ({ pagina, medir }) => {
@@ -276,6 +326,60 @@ const AVISOS = [
     await pagina.waitForTimeout(300)
     await medir('avisos-exagero-todos')
   }, 'exagero'),
+  // Daqui para baixo quem liga é o toque em "Ligar avisos", numa conta sem aparelho nenhum (a de poucos dias): o servidor de
+  // verdade guarda o aparelho, manda o teste ao serviço de mentira e a tela mostra o que ele respondeu. Cada passo desliga no fim.
+  avisos('recusado', () => ({ permissao: 'granted', novos: ['recusa'] }), async ({ pagina, medir }) => {
+    await ligarAqui(pagina)
+    await testar(pagina, 'alert', 'recusou o pedido')                 // o teste que não saiu é alerta, nunca "Teste enviado"
+    if (await pagina.locator('.ip-grade [role="status"]').count()) throw new Error('o teste foi recusado e a tela diz que ele saiu')
+    await medir('avisos-teste-recusado')
+    await desligarAqui(pagina)
+  }, 'pouco'),
+  avisos('morta', () => ({ permissao: 'granted', novos: ['morta', 'boa'] }), async ({ pagina, medir }) => {
+    await ligarAqui(pagina)
+    await testar(pagina, 'alert', 'deixou de receber os avisos')      // o serviço deu a assinatura como morta: o servidor tirou o aparelho
+    let f = await comoFicou(pagina)
+    if (f.aparelhos || f.assinado || !f.mortas) throw new Error(`a assinatura morreu e ficou: ${JSON.stringify(f)}`)
+    if (await botao(pagina, 'Ligar avisos').isDisabled()) throw new Error('a assinatura morreu e o botão "Ligar avisos" não voltou')
+    await medir('avisos-teste-morto')
+    await ligarAqui(pagina)                                           // o toque assina outra: a morta o servidor não aceitaria de volta
+    await testar(pagina, 'status', 'Teste enviado')
+    f = await comoFicou(pagina)
+    if (f.aparelhos !== 1 || !f.assinado) throw new Error(`"Ligar avisos" não religou depois da assinatura morta: ${JSON.stringify(f)}`)
+    await medir('avisos-religado')
+    await desligarAqui(pagina)
+  }, 'pouco'),
+  avisos('desligado-pela-lista', () => ({ permissao: 'granted', novos: ['boa', 'boa'] }), async ({ pagina, ir, medir }) => {
+    await ligarAqui(pagina)
+    // outro aparelho da conta o desliga pela lista (pelo id, como a tela de lá faz). O navegador daqui continua com a assinatura.
+    const antes = await pagina.evaluate(async () => {
+      const cab = { 'X-Zay-Painel': '1', 'Content-Type': 'application/json' }
+      const e = await (await fetch('/api/avisos', { headers: cab })).json()
+      const id = e.aparelhos[0].id
+      const r = await fetch('/api/avisos/aparelho/desligar', { method: 'POST', headers: cab, body: JSON.stringify({ id }) })
+      const depois = await r.json()
+      return { codigo: r.status, aparelhos: depois.aparelhos.length, lembrado: depois.desligadas.includes(id) }
+    })
+    if (antes.codigo !== 200 || antes.aparelhos || !antes.lembrado) throw new Error(`desligar pela lista: ${JSON.stringify(antes)}`)
+    // a pessoa volta para o app: ele desfaz a assinatura e não religa sozinho
+    const voltar = async () => {
+      await pagina.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+      await pagina.waitForTimeout(900)
+      return comoFicou(pagina)
+    }
+    let f = await voltar()
+    if (f.aparelhos || f.assinado || f.lembrado) throw new Error(`desligado pela lista, o aparelho religou ao voltar para o app: ${JSON.stringify(f)}`)
+    f = await voltar()                                                // e de novo: sem a etiqueta nada é religado
+    if (f.aparelhos || f.assinado) throw new Error(`desligado pela lista, o aparelho religou na segunda volta: ${JSON.stringify(f)}`)
+    await ir('conta')
+    await ir('avisos')
+    await pagina.getByText('Avisos desligados').waitFor({ timeout: 10000 })
+    await medir('avisos-desligado-pela-lista')
+    await ligarAqui(pagina)                                           // só o toque, neste aparelho, liga de novo (com outra assinatura)
+    f = await comoFicou(pagina)
+    if (f.aparelhos !== 1 || !f.assinado || !f.lembrado) throw new Error(`"Ligar avisos" depois de desligado pela lista: ${JSON.stringify(f)}`)
+    await desligarAqui(pagina)
+  }, 'pouco'),
 ]
 
 const FORA = [
@@ -346,6 +450,6 @@ const da = (lista, conta) => lista.filter(p => p.conta === conta)
 export const PASSOS = [
   ...da(TELAS, 'dona'), ...da(JANELAS, 'dona'), ...da(AVISOS, 'dona'),
   ...da(TELAS, 'exagero'), ...da(JANELAS, 'exagero'), ...da(AVISOS, 'exagero'),
-  ...da(TELAS, 'pouco'), ...da(TELAS, 'falha'),
+  ...da(TELAS, 'pouco'), ...da(AVISOS, 'pouco'), ...da(TELAS, 'falha'),
   ...FORA,
 ]

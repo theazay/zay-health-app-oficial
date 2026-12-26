@@ -6,6 +6,12 @@ versão de um computador só tem a etiqueta `local-v1.5.0`.
 
 ## Versão com contas
 
+### 0.9.2 · 26/12/2026 · Avisos que continuam chegando
+
+- Avisos no iPhone: se o aparelho deixar de receber, o app tenta ligar os avisos de novo quando você o abre. Se não conseguir, Ajustes > Avisos mostra “Avisos desligados”, e “Ligar avisos” resolve. Antes a tela dizia “ligado” e nada chegava.
+- O aparelho que você desliga pela lista, em Ajustes > Avisos, fica desligado até você tocar em “Ligar avisos” nele. Antes ele voltava sozinho quando o app era aberto nele.
+- Com o iPhone deitado, a resposta de “Mandar um teste” aparece na tela. Antes ela ficava abaixo do que se via.
+
 ### 0.9.1 · 26/12/2026 · O nome do app ao lado da logo
 
 - Ao lado da logo agora está escrito “ZAY HEALTH”, com “status window” embaixo, como nos outros apps da casa. A tela de entrar também leva o nome.

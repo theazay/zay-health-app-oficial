@@ -87,7 +87,7 @@ class ServicoFalso:
         falta = dito["exp"] - self.mundo.agora.timestamp()
         assert 0 < falta <= 24 * 3600                    # a Apple recusa assinatura que vale mais de um dia
         assert cabecalhos["Content-Encoding"] == "aes128gcm" and int(cabecalhos["TTL"]) > 0
-        # sem `Topic`: o teste que o levava voltou da Apple com 400 (ver o começo de avisos.py)
+        # sem `Topic` e com `Urgency: high`: com "teste" num e "normal" no outro, o teste voltou da Apple com 400 (ver o começo de avisos.py)
         assert set(cabecalhos) == {"Authorization", "TTL", "Urgency", "Content-Encoding", "Content-Type"} and cabecalhos["Urgency"] == "high"
         chave, auth = self.chaves[endereco]
         self.recebidos.append({"endereco": endereco, "sub": dito["sub"], "k": m.group(2), "cabecalhos": cabecalhos, **json.loads(decifrar(corpo, chave, auth))})
@@ -400,6 +400,45 @@ def test_desligar_este_aparelho_pelo_endereco_e_outro_pelo_id(mundo):
             mundo.motor.desligar(mundo.ana, "s-ana", ruim)
 
 
+def test_aparelho_desligado_pela_lista_fica_lembrado_ate_ser_ligado_de_novo(mundo):
+    """O navegador do aparelho desligado de longe continua com a assinatura. É por `desligadas` que a tela dele sabe que não
+    deve religar sozinha; sem isto o desligar durava só até ele abrir o app."""
+    mundo.sessoes["ana"] = {"s-ana", "s-pc"}
+    a, b = mundo.ligar(), mundo.ligar(sessao="s-pc")
+    e = mundo.motor.desligar(mundo.ana, "s-ana", {"id": avisos._id(b["endpoint"])})
+    assert [x["id"] for x in e["aparelhos"]] == [avisos._id(a["endpoint"])] and e["desligadas"] == [avisos._id(b["endpoint"])]
+    assert mundo.motor.estado(mundo.ana, "s-pc")["desligadas"] == e["desligadas"]        # o desligado fica sabendo
+    assert mundo.motor.estado(mundo.bia, "s-bia")["desligadas"] == [] and "desligadas" not in mundo.motor.exportar(mundo.ana)
+    assert mundo.linhas("ana", "SELECT * FROM avisos_desligadas") == [(avisos._id(b["endpoint"]), "2026-03-02T13:00:00Z")]
+    e = mundo.motor.ligar(mundo.ana, "s-pc", "site · PC", b)             # "Ligar avisos" nele, pelo toque: liga e esquece
+    assert len(e["aparelhos"]) == 2 and e["desligadas"] == []
+
+
+def test_so_o_desligado_pela_lista_fica_lembrado(mundo):
+    mundo.sessoes["ana"] = {"s-ana", "s-pc"}
+    a, b = mundo.ligar(), mundo.ligar(sessao="s-pc")
+    assert mundo.motor.desligar(mundo.ana, "s-ana", {"endpoint": a["endpoint"]})["desligadas"] == []     # o próprio navegador: já desfez a dele
+    assert mundo.motor.desligar(mundo.ana, "s-ana", {"id": "0" * 16})["desligadas"] == []                # id que não está na lista
+    mundo.sessoes["ana"] = {"s-ana"}                                     # a sessão do outro acabou: entrar de novo religa, de propósito
+    e = mundo.motor.estado(mundo.ana, "s-ana")
+    assert e["aparelhos"] == [] and e["desligadas"] == []
+    mundo.sessoes["ana"] = {"s-ana", "s-pc"}
+    mundo.push.responde[b["endpoint"]] = 410                             # e a que o serviço deu como morta é outra lista
+    mundo.motor.ligar(mundo.ana, "s-pc", "site · PC", b)
+    assert mundo.motor.testar(mundo.ana, "s-ana")["estado"]["desligadas"] == []
+
+
+def test_os_desligados_lembrados_tem_teto_e_o_mais_antigo_sai(mundo, monkeypatch):
+    monkeypatch.setattr(avisos, "MAX_DESLIGADAS", 2)
+    mundo.sessoes["ana"] = {"s-ana", "s1", "s2", "s3"}
+    ids = []
+    for n in (1, 2, 3):
+        ids.append(avisos._id(mundo.ligar(sessao=f"s{n}")["endpoint"]))
+        mundo.motor.desligar(mundo.ana, "s-ana", {"id": ids[-1]})
+        mundo.agora += timedelta(minutes=1)
+    assert mundo.motor.estado(mundo.ana, "s-ana")["desligadas"] == [ids[2], ids[1]]
+
+
 # ------------------------------------------------------- um fato, um aviso ---
 
 def test_ligar_nao_despeja_o_que_ja_existia(mundo):
@@ -701,6 +740,93 @@ def test_aparelho_que_o_servico_diz_que_nao_existe_e_apagado(mundo, codigo):
     assert mundo.push.pedidos.count(a["endpoint"]) == 1  # o que sumiu não recebe pedido de novo
 
 
+def marca(a):
+    return avisos._marca(a["endpoint"], a["chaves"]["p256dh"])
+
+
+@pytest.mark.parametrize("codigo", [404, 410])
+def test_assinatura_que_o_servico_deu_como_morta_nao_e_religada(mundo, codigo):
+    """Sem isto o app, ao abrir, religava a mesma assinatura, o aviso seguinte a apagava de novo, e a pessoa via "ligado" sem
+    receber nada."""
+    mundo.sessoes["ana"] = {"s-ana", "s-de-novo"}
+    a = mundo.ligar()
+    mundo.push.responde[a["endpoint"]] = codigo
+    mundo.app.estado["fatos"] = [fato(1)]
+    mundo.passar(10)
+    e = mundo.motor.estado(mundo.ana, "s-ana")
+    assert e["aparelhos"] == [] and e["mortas"] == [marca(a)]
+    for sessao in ("s-ana", "s-de-novo"):                # a mesma sessão, ou ela entrou de novo: a morta não volta
+        with pytest.raises(Erro) as erro:
+            mundo.motor.ligar(mundo.ana, sessao, "site · iPhone", {**a, "fuso": "Asia/Tokyo"})
+        assert erro.value.codigo == 409 and erro.value.mais == {"motivo": "morta"} and "Ligar avisos" in erro.value.texto
+    assert mundo.motor.estado(mundo.ana, "s-ana")["aparelhos"] == []
+    assert mundo.motor.exportar(mundo.ana)["preferencias"]["fuso"] == "America/Sao_Paulo"       # o pedido recusado não mudou nada
+    mundo.passar(10)
+    assert mundo.push.pedidos.count(a["endpoint"]) == 1  # e a morta não recebe pedido de novo
+    b = mundo.ligar()                                    # a assinatura nova que a tela faz no lugar: entra
+    assert [x["id"] for x in mundo.motor.estado(mundo.ana, "s-ana")["aparelhos"]] == [avisos._id(b["endpoint"])]
+    assert mundo.motor.estado(mundo.ana, "s-ana")["mortas"] == [marca(a)]
+
+
+def test_assinatura_nova_no_endereco_da_morta_tem_outra_chave_e_entra(mundo):
+    a = mundo.ligar()
+    mundo.push.responde[a["endpoint"]] = 410
+    assert mundo.motor.testar(mundo.ana, "s-ana")["estado"]["mortas"] == [marca(a)]      # o teste também lembra a que sumiu
+    nova = {**mundo.push.aparelho(), "endpoint": a["endpoint"]}
+    mundo.motor.ligar(mundo.ana, "s-ana", "site · iPhone", nova)
+    assert len(mundo.motor.estado(mundo.ana, "s-ana")["aparelhos"]) == 1
+    with pytest.raises(Erro):
+        mundo.motor.ligar(mundo.ana, "s-ana", "site · iPhone", {**a, "chaves": {**a["chaves"], "p256dh": a["chaves"]["p256dh"] + "="}})
+
+
+def test_da_assinatura_morta_fica_so_a_marca(mundo):
+    a = mundo.ligar()
+    mundo.push.responde[a["endpoint"]] = 410
+    mundo.motor.testar(mundo.ana, "s-ana")
+    (m, quando), = mundo.linhas("ana", "SELECT * FROM avisos_mortas")
+    assert re.fullmatch(r"[0-9a-f]{16}", m) and m != avisos._id(a["endpoint"]) and quando == "2026-03-02T13:00:00Z"
+    texto = json.dumps([mundo.motor.estado(mundo.ana, "s-ana"), mundo.motor.exportar(mundo.ana), mundo.linhas("ana", "SELECT * FROM avisos_mortas")])
+    assert a["endpoint"] not in texto and a["endpoint"].rsplit("/", 1)[1] not in texto and a["chaves"]["p256dh"] not in texto
+    assert a["chaves"]["auth"] not in texto and "mortas" not in mundo.motor.exportar(mundo.ana)
+    assert mundo.motor.estado(mundo.bia, "s-bia")["mortas"] == []       # é da pessoa: a outra não vê
+
+
+def test_a_marca_da_assinatura_e_a_conta_que_a_tela_faz():
+    """O mesmo exemplo está em web/teste/avisos.test.js: se um lado mudar a conta, a tela deixa de reconhecer a morta."""
+    p256dh = "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"
+    assert avisos._marca("https://web.push.apple.com/QGuQyavXutnMH_abc-123", p256dh) == "7d148e930d070103"
+
+
+@pytest.mark.parametrize("resposta", [400, 403, 429, 500, avisos.Falha()])
+def test_so_a_que_o_servico_diz_que_nao_existe_e_dada_como_morta(mundo, resposta):
+    a = mundo.ligar()
+    mundo.push.responde[a["endpoint"]] = resposta
+    r = mundo.motor.testar(mundo.ana, "s-ana")
+    assert r["estado"]["mortas"] == [] and len(r["estado"]["aparelhos"]) == 1
+    mundo.motor.ligar(mundo.ana, "s-ana", "site · iPhone", a)            # recusa e falha não impedem de religar a mesma
+
+
+def test_desligar_nao_da_a_assinatura_como_morta(mundo):
+    a = mundo.ligar()
+    assert mundo.motor.desligar(mundo.ana, "s-ana", {"endpoint": a["endpoint"]})["mortas"] == []
+    mundo.motor.ligar(mundo.ana, "s-ana", "site · iPhone", a)
+    assert len(mundo.motor.estado(mundo.ana, "s-ana")["aparelhos"]) == 1
+
+
+def test_as_mortas_lembradas_tem_teto_e_a_mais_antiga_sai(mundo, monkeypatch):
+    monkeypatch.setattr(avisos, "MAX_MORTAS", 3)
+    todas = []
+    for _ in range(5):
+        todas.append(mundo.ligar())                      # a mesma sessão: cada uma entra no lugar da anterior
+        mundo.push.responde[todas[-1]["endpoint"]] = 410
+        mundo.motor.testar(mundo.ana, "s-ana")
+        mundo.agora += timedelta(minutes=1)
+    assert mundo.motor.estado(mundo.ana, "s-ana")["mortas"] == [marca(a) for a in reversed(todas[2:])]
+    mundo.motor.ligar(mundo.ana, "s-ana", "site · iPhone", todas[0])    # esquecida: entra, e o envio seguinte a tira de novo
+    with pytest.raises(Erro):
+        mundo.motor.ligar(mundo.ana, "s-ana", "site · iPhone", todas[4])
+
+
 @pytest.mark.parametrize("resposta", [500, 503, 429, 403, 301, avisos.Falha(), TimeoutError("demorou"), RuntimeError("https://web.push.apple.com/segredo")])
 def test_servico_fora_do_ar_nao_perde_o_aviso_nem_o_aparelho_e_nao_conta_nada_no_registro(mundo, resposta, capsys):
     a = mundo.ligar()
@@ -910,6 +1036,9 @@ def test_as_rotas_fazem_o_caminho_inteiro(site):
     assert r["enviados"] == 1 and mundo.push.recebidos[0]["texto"] == "Aviso de teste: está funcionando."
     assert n.post("/api/avisos/visto", json={}, headers=ana).json() == {"ok": True, "naoLidos": 0}
     assert n.post("/api/avisos/aparelho/desligar", json={"endpoint": a["endpoint"]}, headers=ana).json()["aparelhos"] == []
+    b = mundo.ligar()
+    assert n.post("/api/avisos/aparelho/desligar", json={"id": avisos._id(b["endpoint"])}, headers=ana).json()["desligadas"] == [avisos._id(b["endpoint"])]
+    assert n.post("/api/avisos/aparelho", json=b, headers=ana).json()["desligadas"] == []
     assert ("ana", "avisos-teste") in site.limites and ("ana", "avisos-aparelho") in site.limites
 
 
@@ -920,6 +1049,11 @@ def test_as_rotas_dizem_o_erro_com_o_codigo_certo(site):
     assert n.post("/api/avisos/preferencias", json={"tipos": {"inventado": True}}, headers=ana).status_code == 400
     r = n.post("/api/avisos/teste", json={}, headers=ana)
     assert r.status_code == 409 and r.json()["motivo"] == "sem-aparelho"
+    a = site.mundo.ligar()
+    site.mundo.push.responde[a["endpoint"]] = 410
+    assert n.post("/api/avisos/teste", json={}, headers=ana).json()["motivo"] == "sumiu"
+    r = n.post("/api/avisos/aparelho", json=a, headers=ana)
+    assert r.status_code == 409 and r.json()["motivo"] == "morta" and n.get("/api/avisos", headers=ana).json()["aparelhos"] == []
 
 
 def test_nenhuma_rota_aceita_pessoa_nem_sessao_no_pedido(site):

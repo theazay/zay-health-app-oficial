@@ -18,13 +18,25 @@ O que o motor garante, seja qual for o app:
 - LIGAR NÃO DESPEJA: ligar o primeiro aparelho, ou religar um tipo, não manda o que já existia antes.
 - O APARELHO VALE ENQUANTO VALE A SESSÃO QUE O LIGOU: sair, encerrar a sessão por outro aparelho, suspender a conta ou a sessão
   vencer desliga os avisos dele. Resposta 404 ou 410 do serviço apaga o aparelho. Até MAX_APARELHOS por pessoa.
+- ASSINATURA MORTA NÃO VOLTA: a que o serviço respondeu com 404 ou 410 fica lembrada (só um resumo do endereço e da chave dela,
+  em `avisos_mortas`), e `ligar` a recusa. Sem isso o app, ao abrir, religava a mesma assinatura morta, o aviso seguinte a
+  apagava de novo, e a pessoa via "ligado" sem receber nada. A tela lê `mortas` no estado, desfaz a morta no navegador e assina
+  outra. Assinatura nova, mesmo com o endereço antigo, tem outra chave: nunca é recusada por isto.
+- DESLIGADO PELA LISTA FICA DESLIGADO: o aparelho que a pessoa desligou de outro (pelo id, na lista) fica lembrado em
+  `avisos_desligadas` (só o id que a lista já mostra) e vai no estado, em `desligadas`. O navegador dele continua com a
+  assinatura; ao abrir, a tela a desfaz e não religa sozinha. Sem isso o desligar durava só até aquele aparelho abrir o app.
+  "Ligar avisos" nele, pelo toque, liga de novo e apaga a lembrança. Sessão que acabou NÃO entra aqui: a mesma conta entrando
+  de novo no mesmo navegador religa sem perguntar, de propósito.
 - Aparelho, preferências e histórico moram no banco da pessoa (o que `Ambiente.banco` abrir). O registro do servidor leva só o
   tipo do erro, o código da resposta e o motivo que o serviço deu, se for uma palavra só ("BadJwtToken"): nunca endereço, texto
   ou chave.
-- SEM `Topic`, que é opcional: em 25/12/2026 o teste, que levava "teste" ali, voltou da Apple com 400, sem o motivo registrado.
-  Outros projetos mediram 400 BadWebPushTopic quando o valor não decodifica como base64, e 5 letras nunca decodificam. O `tag`,
-  no aparelho, troca um aviso por outro onde o navegador deixa (no iPhone, por enquanto, eles se somam).
-- `Urgency: high`: é o que a Apple pede para tentar entregar na hora. Sem ele o aviso pode esperar, e o de teste vence antes.
+- SEM `Topic` E COM `Urgency: high`. Em 25/12/2026 o teste voltou da Apple com 400 num iPhone, sem o motivo registrado (o motor
+  jogava a resposta fora). O pedido levava dois cabeçalhos suspeitos, e os dois saíram, sem prova de qual era:
+  `Topic: teste`: é opcional, e a Apple recusa com BadWebPushTopic o que "não segue a especificação", sem dizer mais. O `tag`,
+  no aparelho, já troca um aviso por outro onde o navegador deixa (no iPhone, por enquanto, eles se somam).
+  `Urgency: normal`: há relato público (rastreador do WebKit, defeito 247128, de 2022) de 400 BadUrgency da Apple justamente com
+  "normal", que passava com "high". "high" é também o que a Apple pede para tentar entregar na hora; sem ele o aviso pode esperar.
+  Se voltar a recusar, o motivo agora fica no registro e a tela do teste diz que foi recusa.
 - O envio roda em threads do motor, fora de qualquer pedido e fora da trava da pessoa: serviço de push lento ou fora do ar não
   atrasa nem derruba o app. O relógio e a rede são injetáveis: teste não espera nem sai do computador.
 """
@@ -59,6 +71,8 @@ except ImportError:                                      # pragma: no cover
 CONTRATO = 1
 FUSO_PADRAO = "America/Sao_Paulo"
 MAX_APARELHOS = 10
+MAX_MORTAS = 40                                          # assinaturas mortas lembradas por pessoa; a mais antiga sai
+MAX_DESLIGADAS = 40                                      # aparelhos desligados pela lista lembrados por pessoa; idem
 SILENCIO = ("22:00", "08:00")                            # o padrão: o que cair aqui sai junto quando acaba
 CADA = 300                                               # de quanto em quanto tempo o motor pergunta ao app, por pessoa com aparelho ligado
 TIQUE = 30.0
@@ -89,6 +103,8 @@ CREATE TABLE IF NOT EXISTS avisos_enviados (chave TEXT PRIMARY KEY, tipo TEXT NO
 CREATE TABLE IF NOT EXISTS avisos_historico (n INTEGER PRIMARY KEY AUTOINCREMENT, quando TEXT NOT NULL, tipos TEXT NOT NULL,
   titulo TEXT NOT NULL, texto TEXT NOT NULL, caminho TEXT NOT NULL, visto INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS avisos_cfg (chave TEXT PRIMARY KEY, valor TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS avisos_mortas (marca TEXT PRIMARY KEY, quando TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS avisos_desligadas (id TEXT PRIMARY KEY, quando TEXT NOT NULL);
 """
 _COLUNAS = "id, endereco, p256dh, auth, sessao, nome, criado, ultimo, falhas"
 
@@ -209,6 +225,12 @@ def conferir_caminho(v):
 def _id(endereco):
     """O aparelho na tela e nas rotas: um resumo do endereço. A tela calcula o mesmo para saber qual é "este aparelho"."""
     return hashlib.sha256(endereco.encode()).hexdigest()[:16]
+
+
+def _marca(endereco, p256dh):
+    """A assinatura, e não só o endereço: um resumo do endereço e da chave pública dela (base64url, sem enchimento). É o que o
+    motor guarda da que o serviço deu como morta: não dá para chegar ao aparelho por ele. A tela calcula o mesmo."""
+    return hashlib.sha256(f"{endereco}\n{p256dh}".encode()).hexdigest()[:16]
 
 
 # ---------------------------------------------------------------- a cifra ---
@@ -470,11 +492,14 @@ class Motor:
                     "tipos": [{"id": t, "nome": d["nome"], "descricao": d["descricao"], "ligado": pref["tipos"][t]} for t, d in self.app.TIPOS.items()],
                     "silencio": pref["silencio"], "detalhes": pref["detalhes"] if self.detalhes else None,
                     "aparelhos": [{"id": a[0], "nome": a[5], "ligadoEm": a[6], "ultimoEnvio": a[7], "este": a[4] == sessao}
-                                  for a in self._aparelhos(con) if a[4] in vivas]}
+                                  for a in self._aparelhos(con) if a[4] in vivas],
+                    "mortas": [r[0] for r in con.execute("SELECT marca FROM avisos_mortas ORDER BY quando DESC, marca")],
+                    "desligadas": [r[0] for r in con.execute("SELECT id FROM avisos_desligadas ORDER BY quando DESC, id")]}
 
     def ligar(self, p, sessao, onde, d):
         """"Ligar avisos" neste aparelho: {"endpoint", "chaves": {"p256dh", "auth"}, "fuso"?}, como o navegador entregou. O aparelho
-        fica preso à sessão que pediu. O mesmo aparelho de novo só atualiza; uma sessão tem um aparelho só.
+        fica preso à sessão que pediu. O mesmo aparelho de novo só atualiza; uma sessão tem um aparelho só. A assinatura que o
+        serviço deu como morta é recusada (409, "morta"): a tela a desfaz e manda outra.
 
         Com "troca" (o endereço antigo), quem pede é o service worker, sem a pessoa na tela, porque o navegador trocou a
         assinatura sozinho: só vale para o aparelho que ESTA sessão já tinha ligado. Assim nada é ligado sem o toque de alguém."""
@@ -490,6 +515,8 @@ class Motor:
             raise ValueError("as chaves do aparelho vieram fora do formato") from None
         aid, agora, vivas = _id(endereco), self.relogio(), self._vivas(p.id)
         with self._con(p, gravar=True) as con:
+            if con.execute("SELECT 1 FROM avisos_mortas WHERE marca = ?", (_marca(endereco, b64u(p256dh)),)).fetchone():
+                raise Erro(409, 'este aparelho deixou de receber os avisos: toque em "Ligar avisos" de novo', motivo="morta")
             pref = self._pref(con)
             if _fuso_valido(d.get("fuso")) and d["fuso"] != pref["fuso"]:
                 self._gravar_pref(con, {**pref, "fuso": d["fuso"]})
@@ -506,20 +533,29 @@ class Motor:
             else:
                 con.execute("INSERT INTO avisos_aparelhos (id, endereco, p256dh, auth, sessao, nome, criado) VALUES (?, ?, ?, ?, ?, ?, ?)",
                             (aid, endereco, b64u(p256dh), b64u(auth), sessao, str(onde)[:80], _iso(agora)))
+            con.execute("DELETE FROM avisos_desligadas WHERE id = ?", (aid,))       # ligado de novo: não está mais desligado pela lista
         if not havia:
             self._base(p, None)
         self.acordar(p.id)
         return self.estado(p, sessao)
 
     def desligar(self, p, sessao, d):
-        """Este aparelho ({"endpoint"}) ou outro da lista ({"id"}). Só os da própria pessoa: o banco aberto é o dela."""
+        """Este aparelho ({"endpoint"}) ou outro da lista ({"id"}). Só os da própria pessoa: o banco aberto é o dela.
+
+        Pelo endereço, quem pede é o navegador do próprio aparelho, que já desfez a assinatura dele. Pelo id, é a lista, de outro
+        aparelho: o navegador do desligado continua com a assinatura e a mandaria de volta ao abrir. Por isso o id fica lembrado."""
         aid = d.get("id") if isinstance(d, dict) else None
+        pela_lista = aid is not None
         if aid is None and isinstance(d, dict) and isinstance(d.get("endpoint"), str):
             aid = _id(d["endpoint"])
         if not isinstance(aid, str) or not _RE_ID.match(aid):
             raise ValueError("aparelho fora do formato")
         with self._con(p, gravar=True) as con:
-            con.execute("DELETE FROM avisos_aparelhos WHERE id = ?", (aid,))
+            tirou = con.execute("DELETE FROM avisos_aparelhos WHERE id = ?", (aid,)).rowcount
+            if tirou and pela_lista:
+                con.execute("INSERT OR REPLACE INTO avisos_desligadas (id, quando) VALUES (?, ?)", (aid, _iso(self.relogio())))
+                con.execute("DELETE FROM avisos_desligadas WHERE id NOT IN (SELECT id FROM avisos_desligadas ORDER BY quando DESC, id LIMIT ?)",
+                            (MAX_DESLIGADAS,))
         return self.estado(p, sessao)
 
     def mudar(self, p, sessao, d):
@@ -576,7 +612,7 @@ class Motor:
         feito = self._mandar(aparelhos, {"titulo": _frase(self.app.NOME, MAX_TITULO), "texto": "Aviso de teste: está funcionando.",
                                          "caminho": getattr(self.app, "CAMINHO", "/"), "tag": "teste", "naoLidos": nao_lidos}, agora, TTL_TESTE)
         with self._con(p, gravar=True) as con:
-            self._anotar(con, feito, agora)
+            self._anotar(con, feito, agora, aparelhos)
         deste = [como for (aid, como), a in zip(feito, aparelhos, strict=True) if a[4] == sessao]
         if not deste and all(como != "ok" for _, como in feito):         # sem aparelho nesta sessão, só interessa se não chegou a nenhum
             deste = [como for _, como in feito]
@@ -688,10 +724,16 @@ class Motor:
         return feito
 
     @staticmethod
-    def _anotar(con, feito, agora):
+    def _anotar(con, feito, agora, aparelhos):
+        """O que deu cada envio, no banco. `aparelhos` são os que receberam o pedido: do que sumiu fica a marca da assinatura (e
+        nada mais dele), para `ligar` não aceitar a mesma de volta."""
+        marcas = {a[0]: _marca(a[1], a[2]) for a in aparelhos}
         for aid, como in feito:
             if como == "sumiu":
                 con.execute("DELETE FROM avisos_aparelhos WHERE id = ?", (aid,))
+                con.execute("INSERT OR REPLACE INTO avisos_mortas (marca, quando) VALUES (?, ?)", (marcas[aid], _iso(agora)))
+                con.execute("DELETE FROM avisos_mortas WHERE marca NOT IN (SELECT marca FROM avisos_mortas ORDER BY quando DESC, marca LIMIT ?)",
+                            (MAX_MORTAS,))
             elif como == "ok":
                 con.execute("UPDATE avisos_aparelhos SET ultimo = ?, falhas = 0 WHERE id = ?", (_iso(agora), aid))
             else:
@@ -726,7 +768,7 @@ class Motor:
             feito = self._mandar(aparelhos, {**aviso, "naoLidos": nao_lidos + 1}, agora)
         saiu = any(como == "ok" for _, como in feito)
         with self._con(p, gravar=True) as con:
-            self._anotar(con, feito, agora)
+            self._anotar(con, feito, agora, aparelhos)
             self._marcar(con, [f for f in novos if not pref["tipos"][f["tipo"]]], "calado", agora)      # tipo desligado: não sai nem depois
             if saiu:                                     # chegou a pelo menos um aparelho: está dito
                 self._marcar(con, mandar, "enviado", agora)

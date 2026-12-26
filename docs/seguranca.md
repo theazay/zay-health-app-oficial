@@ -81,6 +81,10 @@ Quem liga os avisos (Ajustes > Avisos, no app instalado) recebe uma notificaçã
   nasce no servidor e mora no banco de contas, cifrado pela mestra: entra no backup, não vai para registro, tela, git nem
   "Baixar tudo". Quem a assina se identifica pelo endereço público do repositório, nunca por e-mail nem pelo endereço do
   servidor. O "Baixar tudo" leva as preferências, o nome e as datas dos aparelhos e o que foi avisado, sem endereço nem chave.
+- **O que fica do aparelho que saiu:** da assinatura que o serviço deu como morta, só uma marca de 16 dígitos (resumo do
+  endereço e da chave pública dela, em `avisos_mortas`), para ela não ser ligada de novo; do aparelho desligado pela lista,
+  o id que a lista já mostrava (`avisos_desligadas`), para ele não religar sozinho ao abrir o app. As 40 mais recentes de
+  cada, no banco cifrado da pessoa. Endereço e chave, não: pela marca não se chega ao aparelho.
 - **No aparelho:** a parte dos avisos do `sw.js` não ouve `fetch` e não guarda nada. Só mostra o aviso, abre o app ao toque
   e avisa o servidor quando o aparelho troca de assinatura.
 - A cifra do aviso (RFC 8291) é a única que mora fora de `cofre.py`, por ser do motor comum. Usa só o que o servidor já
